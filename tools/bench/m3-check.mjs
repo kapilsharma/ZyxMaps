@@ -251,6 +251,62 @@ try {
   const border = await waitSaved((t) => t.includes("border_1 is border(kind=national):"));
   step("Border tool: a drag draws border_1 (national) in the political layer", { border, ...(await state()) });
   await shot("regions.png");
+
+  // ---- slice 3.6: acceptance on Thettana. Edit with the tools, change the intent, then the seed:
+  // every edit is still in the file and on the map, or reported as an orphan, never lost silently.
+  const TH = "TestMaps/Thettana/thettana.zyxm";
+  const thText = () => fs.readFileSync(path.join(VAULT, TH), "utf8");
+  const waitFile = async (pred) => { for (let i = 0; i < 80; i++) { if (pred(thText())) return true; await sleep(100); } return false; };
+  await c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(TH)}); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20));`);
+  await sleep(500);
+  const waitGen = () => c.eval(`const v = window.__v; const t = performance.now(); await new Promise(r => setTimeout(r, 300)); while (v.progressEl?.style.display !== 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 50)); return v.genInfo.source;`);
+  // rename a generated village and delete a generated river in the inspector way: select + text edits from the engine
+  const village = await c.eval(`const v = window.__v; const f = v.model.features.find(f => f.section === 'generated' && f.type === 'settlement' && f.attrs.kind === 'village'); v.mapEditor.select(f); return f.id;`);
+  await c.eval(`const i = window.__v.contentEl.querySelector('.zyx-maps-inspector input'); i.focus(); i.select();`);
+  await c.send("Input.insertText", { text: "Thornwick" }); await key("Enter", "Enter", 13);
+  const gRiver = await c.eval(`const v = window.__v; const f = v.model.features.find(f => f.section === 'generated' && f.type === 'river'); v.mapEditor.select(f); v.mapEl.focus(); return f.id;`);
+  await key("Delete", "Delete", 46);
+  // a stamp group and a label, placed with the tools
+  await c.eval(`const v = window.__v; v.mapEditor.select(null); const a = v.model.features.find(f => f.id === 'aurelan'); const [sx, sy] = v.cam.toScreen(1400, 400); v.cam.zoomAt(2, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true;`); await sleep(300);
+  await key("s", "KeyS", 83); await c.eval(`const e = window.__v.mapEditor; e.stampSymbol = 'snowy-mountain'; e.stampSize = 26; e.scatter = false;`);
+  const [tx, ty] = await c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(1400, 400); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
+  await mouse("mousePressed", tx, ty, 1); for (let k = 1; k <= 8; k++) await mouse("mouseMoved", tx + k * 10, ty + k * 2, 1); await mouse("mouseReleased", tx + 80, ty + 16);
+  await key("l", "KeyL", 76); await mouse("mousePressed", tx, ty + 120, 1); await mouse("mouseReleased", tx, ty + 120); await typeIn("Frostmarch");
+  const edited = await waitFile((t) => t.includes('name="Thornwick"') && t.includes(`delete ${gRiver}(at=`) && t.includes("stamp(symbol=snowy-mountain") && t.includes('label("Frostmarch"'));
+  await key("v", "KeyV", 86);
+  const onMap = () => c.eval(`const v = window.__v, fs = v.model.features; const lines = v.data.split('\\n'); return { renamed: fs.some(f => f.label === 'Thornwick'), stamps: fs.some(f => f.type === 'stamp'), label: fs.some(f => f.label === 'Frostmarch'), orphans: v.problems.filter(p => p.code === 'ZYXM033').map(p => lines[p.line - 1].trim()), errors: v.problems.filter(p => p.severity === 'error').length };`);
+  step("Thettana: rename a village, delete a river, place stamps and a label", { edited, village, river: gRiver, ...(await onMap()) });
+  // change an intent line in the text, as an author would; the map generates again
+  await c.eval(`const v = window.__v; v.setViewData(v.data.replace('"Cold, empty tundra in the far south."', '"Wet, windy moorland in the far south."'), false); v.requestSave();`);
+  step("Thettana: an intent line changed, regenerated", { source: await waitGen(), ...(await onMap()) });
+  await shot("acceptance-intent.png");
+  // a new seed: everything generated changes; edits stay, or are listed as orphans
+  await c.eval(`window.__v.newSeed();`);
+  const afterSeed = { source: await waitGen(), ...(await onMap()) };
+  const seedText = thText();
+  step("Thettana: a new seed, regenerated", { ...afterSeed, overridesStillInFile: ['name="Thornwick"', `delete ${gRiver}(at=`].every((s) => seedText.includes(s)), stampsAndLabelInFile: seedText.includes("stamp(symbol=snowy-mountain") && seedText.includes('label("Frostmarch"') });
+  await shot("acceptance-seed.png");
+  // orphans (ADR 0006, decision 4): one written by hand, re-attached by clicking a village; another removed
+  const clickEl = async (js) => { const [x, y] = await c.eval(`const el = ${js}; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`); await mouse("mousePressed", x, y, 1); await mouse("mouseReleased", x, y); };
+  await c.eval(`const v = window.__v; v.fit(); v.setViewData(v.data.trimEnd() + '\\n  edit generated.settlement.990(at="5,5", name="Nowhere")\\n  delete generated.river.991(at="6,6")\\n', false); v.requestSave();`);
+  await waitGen(); await sleep(300);
+  const orphanRow = (code) => `[...window.__v.contentEl.querySelectorAll('.zyx-maps-problem')].find(r => r.textContent.includes('ZYXM033') && window.__v.data.split('\\n')[+r.querySelector('.zyx-maps-problem-pos').textContent.split(':')[0] - 1].includes(${JSON.stringify(code)}))`;
+  const orphansBefore = (await onMap()).orphans;
+  await clickEl(`${orphanRow("settlement.990")}.querySelector('button')`);
+  const [vx, vy, vid] = await c.eval(`const v = window.__v; const f = v.model.features.find(f => f.section === 'generated' && f.type === 'settlement' && f.attrs.kind === 'town'); const [sx, sy] = v.cam.toScreen(f.points[0], f.points[1]); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy, f.id];`);
+  await mouse("mousePressed", vx, vy, 1); await mouse("mouseReleased", vx, vy);
+  const reattached = await waitFile((t) => t.includes(`edit ${vid}(at=`) && t.includes('name="Nowhere"') && !t.includes("settlement.990"));
+  await waitGen();
+  step("Orphan re-attached: Re-attach in the problems list, then a click on a town", { orphansBefore, reattached, town: vid, named: await c.eval(`return window.__v.model.features.find(f => f.id === ${JSON.stringify(vid)})?.label`), ...(await onMap()) });
+  await clickEl(`${orphanRow("river.991")}.querySelectorAll('button')[1]`);
+  const removed = await waitFile((t) => !t.includes("river.991"));
+  step("Orphan removed: Remove in the problems list", { removed, ...(await onMap()) });
+  // keep a generated village as hand-drawn from the inspector
+  const kv = await c.eval(`const v = window.__v; const f = v.model.features.find(f => f.section === 'generated' && f.type === 'settlement' && f.attrs.kind === 'village' && f.label); v.mapEditor.select(f); return { id: f.id, name: f.label };`);
+  await clickEl(`[...window.__v.contentEl.querySelectorAll('.zyx-maps-inspector button')].find(b => b.textContent === 'Keep as hand-drawn')`);
+  const kept = await waitFile((t) => new RegExp(`\\n  settlement_\\d+ is settlement\\(name="${kv.name}"`).test(t));
+  await waitGen();
+  step("Keep as hand-drawn: a generated village becomes the author's own", { ...kv, kept, selected: (await state()).selected, sameNameOnMap: await c.eval(`return window.__v.model.features.filter(f => f.label === ${JSON.stringify(kv.name)}).map(f => f.section)`), ...(await onMap()) });
 } finally {
   fs.writeFileSync(path.join(OUT, "m3-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

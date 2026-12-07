@@ -1,0 +1,1926 @@
+{
+ "map": "Thettana",
+ "overrides": 40,
+ "kinds": [
+  "rename settlement",
+  "move settlement",
+  "delete settlement",
+  "rename river",
+  "delete river",
+  "rerank river",
+  "rename forest",
+  "delete forest",
+  "rename road",
+  "delete road",
+  "rename lake"
+ ],
+ "results": [
+  {
+   "rule": "M2 rule: one point, nearest within 2 %",
+   "change": "same inputs",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 233,
+   "applyOverridesMs": 3.8
+  },
+  {
+   "rule": "M2 rule: one point, nearest within 2 %",
+   "change": "one intent line changed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 198,
+   "applyOverridesMs": 3.6
+  },
+  {
+   "rule": "M2 rule: one point, nearest within 2 %",
+   "change": "generator change (cell graph 10 % finer)",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 25,
+   "wrongFeature": 2,
+   "standIn": 9,
+   "orphanedCorrectly": 4,
+   "lost": 0,
+   "targetsKeptTheirId": 6,
+   "byKind": {
+    "rename settlement": {
+     "correct": 6,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 1,
+     "wrongFeature": 1,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 2,
+     "wrongFeature": 1,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    }
+   },
+   "wrong": [
+    "rerank river generated.river.9: wrongFeature (true generated.river.8, got generated.river.1)",
+    "delete road generated.road.70: wrongFeature (true generated.road.53, got generated.road.48)"
+   ],
+   "generateMs": 263,
+   "applyOverridesMs": 2.7
+  },
+  {
+   "rule": "M2 rule: one point, nearest within 2 %",
+   "change": "authored edit elsewhere (Harrow moved, a river drawn)",
+   "overrides": 40,
+   "authored": 31,
+   "authoredUnchanged": 31,
+   "correct": 37,
+   "wrongFeature": 0,
+   "standIn": 2,
+   "orphanedCorrectly": 1,
+   "lost": 0,
+   "targetsKeptTheirId": 31,
+   "byKind": {
+    "rename settlement": {
+     "correct": 7,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 204,
+   "applyOverridesMs": 2.1
+  },
+  {
+   "rule": "M2 rule: one point, nearest within 2 %",
+   "change": "new seed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 12,
+   "wrongFeature": 0,
+   "standIn": 18,
+   "orphanedCorrectly": 10,
+   "lost": 0,
+   "targetsKeptTheirId": 5,
+   "byKind": {
+    "rename settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 204,
+   "applyOverridesMs": 3
+  },
+  {
+   "rule": "one point, lines ranked by their middle",
+   "change": "same inputs",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 200,
+   "applyOverridesMs": 1.1
+  },
+  {
+   "rule": "one point, lines ranked by their middle",
+   "change": "one intent line changed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 187,
+   "applyOverridesMs": 1.4
+  },
+  {
+   "rule": "one point, lines ranked by their middle",
+   "change": "generator change (cell graph 10 % finer)",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 26,
+   "wrongFeature": 1,
+   "standIn": 9,
+   "orphanedCorrectly": 4,
+   "lost": 0,
+   "targetsKeptTheirId": 6,
+   "byKind": {
+    "rename settlement": {
+     "correct": 6,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 2,
+     "wrongFeature": 1,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    }
+   },
+   "wrong": [
+    "delete road generated.road.70: wrongFeature (true generated.road.53, got generated.road.48)"
+   ],
+   "generateMs": 216,
+   "applyOverridesMs": 3
+  },
+  {
+   "rule": "one point, lines ranked by their middle",
+   "change": "authored edit elsewhere (Harrow moved, a river drawn)",
+   "overrides": 40,
+   "authored": 31,
+   "authoredUnchanged": 31,
+   "correct": 37,
+   "wrongFeature": 0,
+   "standIn": 2,
+   "orphanedCorrectly": 1,
+   "lost": 0,
+   "targetsKeptTheirId": 31,
+   "byKind": {
+    "rename settlement": {
+     "correct": 7,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 157,
+   "applyOverridesMs": 1.8
+  },
+  {
+   "rule": "one point, lines ranked by their middle",
+   "change": "new seed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 11,
+   "wrongFeature": 1,
+   "standIn": 18,
+   "orphanedCorrectly": 10,
+   "lost": 0,
+   "targetsKeptTheirId": 5,
+   "byKind": {
+    "rename settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 0,
+     "wrongFeature": 1,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [
+    "delete road generated.road.50: wrongFeature (true generated.road.45, got generated.road.63)"
+   ],
+   "generateMs": 238,
+   "applyOverridesMs": 4
+  },
+  {
+   "rule": "lines by start, middle and end (adopted)",
+   "change": "same inputs",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 517,
+   "applyOverridesMs": 3
+  },
+  {
+   "rule": "lines by start, middle and end (adopted)",
+   "change": "one intent line changed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 463,
+   "applyOverridesMs": 3.8
+  },
+  {
+   "rule": "lines by start, middle and end (adopted)",
+   "change": "generator change (cell graph 10 % finer)",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 27,
+   "wrongFeature": 0,
+   "standIn": 9,
+   "orphanedCorrectly": 4,
+   "lost": 0,
+   "targetsKeptTheirId": 6,
+   "byKind": {
+    "rename settlement": {
+     "correct": 6,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 214,
+   "applyOverridesMs": 1.2
+  },
+  {
+   "rule": "lines by start, middle and end (adopted)",
+   "change": "authored edit elsewhere (Harrow moved, a river drawn)",
+   "overrides": 40,
+   "authored": 31,
+   "authoredUnchanged": 31,
+   "correct": 37,
+   "wrongFeature": 0,
+   "standIn": 2,
+   "orphanedCorrectly": 1,
+   "lost": 0,
+   "targetsKeptTheirId": 31,
+   "byKind": {
+    "rename settlement": {
+     "correct": 7,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 236,
+   "applyOverridesMs": 1.9
+  },
+  {
+   "rule": "lines by start, middle and end (adopted)",
+   "change": "new seed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 12,
+   "wrongFeature": 0,
+   "standIn": 18,
+   "orphanedCorrectly": 10,
+   "lost": 0,
+   "targetsKeptTheirId": 5,
+   "byKind": {
+    "rename settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 220,
+   "applyOverridesMs": 2.1
+  },
+  {
+   "rule": "the same, points within 1 %",
+   "change": "same inputs",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 237,
+   "applyOverridesMs": 2.2
+  },
+  {
+   "rule": "the same, points within 1 %",
+   "change": "one intent line changed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 40,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 0,
+   "lost": 0,
+   "targetsKeptTheirId": 40,
+   "byKind": {
+    "rename settlement": {
+     "correct": 8,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 207,
+   "applyOverridesMs": 4.1
+  },
+  {
+   "rule": "the same, points within 1 %",
+   "change": "generator change (cell graph 10 % finer)",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 27,
+   "wrongFeature": 0,
+   "standIn": 6,
+   "orphanedCorrectly": 7,
+   "lost": 0,
+   "targetsKeptTheirId": 6,
+   "byKind": {
+    "rename settlement": {
+     "correct": 6,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 213,
+   "applyOverridesMs": 1.3
+  },
+  {
+   "rule": "the same, points within 1 %",
+   "change": "authored edit elsewhere (Harrow moved, a river drawn)",
+   "overrides": 40,
+   "authored": 31,
+   "authoredUnchanged": 31,
+   "correct": 37,
+   "wrongFeature": 0,
+   "standIn": 0,
+   "orphanedCorrectly": 3,
+   "lost": 0,
+   "targetsKeptTheirId": 31,
+   "byKind": {
+    "rename settlement": {
+     "correct": 7,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 2,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 5,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 201,
+   "applyOverridesMs": 2.1
+  },
+  {
+   "rule": "the same, points within 1 %",
+   "change": "new seed",
+   "overrides": 40,
+   "authored": 32,
+   "authoredUnchanged": 32,
+   "correct": 12,
+   "wrongFeature": 0,
+   "standIn": 10,
+   "orphanedCorrectly": 18,
+   "lost": 0,
+   "targetsKeptTheirId": 5,
+   "byKind": {
+    "rename settlement": {
+     "correct": 4,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 4,
+     "lost": 0
+    },
+    "move settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "delete settlement": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rename river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "delete river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 1,
+     "orphanedCorrectly": 2,
+     "lost": 0
+    },
+    "rerank river": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 3,
+     "lost": 0
+    },
+    "rename forest": {
+     "correct": 3,
+     "wrongFeature": 0,
+     "standIn": 2,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete forest": {
+     "correct": 0,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 1,
+     "lost": 0
+    },
+    "rename road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "delete road": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 3,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    },
+    "rename lake": {
+     "correct": 1,
+     "wrongFeature": 0,
+     "standIn": 0,
+     "orphanedCorrectly": 0,
+     "lost": 0
+    }
+   },
+   "wrong": [],
+   "generateMs": 172,
+   "applyOverridesMs": 1.7
+  }
+ ]
+}

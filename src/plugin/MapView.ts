@@ -295,6 +295,11 @@ export class MapView extends TextFileView {
       row.createSpan({ cls: "zyx-maps-problem-code", text: p.code });
       row.createSpan({ text: p.message });
       row.onclick = () => this.goToLine(p.line);
+      const type = p.code === "ZYXM033" ? /generated\.([\w-]+)\./.exec(this.data.split("\n")[p.line - 1] ?? "")?.[1] : undefined;
+      if (type) { // an orphaned override: re-attach it to a feature, or remove it (ADR 0006)
+        const re = row.createEl("button", { text: "Re-attach" }); re.onclick = (e) => { e.stopPropagation(); if (this.mode !== "map") this.setMode("map"); this.mapEditor.startReattach(p.line, type); };
+        const rm = row.createEl("button", { text: "Remove" }); rm.onclick = (e) => { e.stopPropagation(); this.mapEditor.removeOverride(p.line); };
+      }
     }
   }
   problemsText() { return formatProblems(this.file?.path ?? "map.zyxm", this.problems); }

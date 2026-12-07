@@ -492,24 +492,59 @@ export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "fi
   const orphans: Stmt[] = [];
   const tolerance = Math.max(m.width, m.height) * 0.02; // 2 % of the map
   for (const o of m.pendingOverrides) {
-    let f = generated.find((x) => x.id === o.name);
-    const atRaw = o.attrs.find((x) => x.key === "at")?.raw.replace(/^"|"$/g, "");
-    const at = atRaw && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(atRaw) ? atRaw.split(",").map(Number) : null;
-    if (at) {
-      const type = o.name!.split(".")[1];
-      // at= decides: the nearest feature of that type within the tolerance; the id only breaks a tie
-      let best: Feature | undefined, bd = tolerance;
-      for (const x of generated) if (x.type === type) { const d = distanceTo(x, at[0], at[1]); if (d < bd) { bd = d; best = x; } }
-      if (f && f.type === type && distanceTo(f, at[0], at[1]) <= bd + 1e-9) best = f;
-      f = best;
-    }
+    const f = matchOverride(o, generated, tolerance);
     if (!f) { orphans.push(o); continue; }
-    if (o.form === "delete") generated = generated.filter((x) => x !== f); else applyEdit(f, o);
+    if (o.form === "delete") { generated = generated.filter((x) => x !== f); continue; }
+    applyEdit(f, o);
+    f.appliedEdits = [...(f.appliedEdits ?? []), { name: o.name!, at: o.attrs.find((x) => x.key === "at")?.raw.replace(/^"|"$/g, "") ?? "" }];
   }
   return { ...m, features: [...features, ...generated], terrain: gen.terrain, orphanOverrides: orphans };
 }
 
 /** Distance from a point to a feature: 0 inside an area, else to its outline, line or point. */
+export interface MatchRule {
+  /** Points (settlements, markers) match within this many map units instead of `tolerance`. */
+  pointTolerance?: number;
+  /** Lines: add this share of the distance from at= to the line's own middle, so of two roads that both pass at=, the one centred there wins. */
+  lineMiddleWeight?: number;
+  /** Ignore the ends in a line's at= (the M2 rule, for the experiment). */
+  middleOnly?: boolean;
+}
+
+/**
+ * The generated feature an override applies to (ADR 0006, decision 3, as tuned in M3).
+ * `at=` is where the feature was when it was edited: one point, or for a line its start, middle and
+ * end. Candidates are the features of that type that pass within `tolerance` of the (middle) point.
+ * A line with ends in at= is then chosen by how far its own start, middle and end are from them, in
+ * either direction; anything else by its distance. The id only breaks a tie. Without at=, the id decides.
+ */
+export function matchOverride(o: Stmt, generated: Feature[], tolerance: number, rule: MatchRule = {}): Feature | undefined {
+  const f = generated.find((x) => x.id === o.name);
+  const atRaw = o.attrs.find((x) => x.key === "at")?.raw.replace(/^"|"$/g, "").trim();
+  if (!atRaw) return f;
+  const at: number[] = [];
+  for (const tok of atRaw.split(/\s+/)) { const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(tok); if (!m) return f; at.push(+m[1], +m[2]); }
+  const ends = at.length === 6 && !rule.middleOnly;
+  const [ax, ay] = at.length === 6 ? [at[2], at[3]] : [at[0], at[1]];
+  const type = o.name!.split(".")[1];
+  const score = (x: Feature) => {
+    const d = distanceTo(x, ax, ay);
+    if (d > (x.kind === "point" && rule.pointTolerance !== undefined ? rule.pointTolerance : tolerance)) return Infinity;
+    if (x.kind !== "line") return d;
+    const p = x.points, n = p.length / 2, i = Math.floor(n / 2) * 2;
+    if (ends) {
+      const fwd = Math.hypot(p[0] - at[0], p[1] - at[1]) + Math.hypot(p[p.length - 2] - at[4], p[p.length - 1] - at[5]);
+      const back = Math.hypot(p[0] - at[4], p[1] - at[5]) + Math.hypot(p[p.length - 2] - at[0], p[p.length - 1] - at[1]);
+      return (Math.min(fwd, back) + Math.hypot(p[i] - ax, p[i + 1] - ay)) / 3 + d;
+    }
+    return rule.lineMiddleWeight ? d + rule.lineMiddleWeight * Math.hypot(p[i] - ax, p[i + 1] - ay) : d;
+  };
+  let best: Feature | undefined, bd = Infinity;
+  for (const x of generated) if (x.type === type) { const d = score(x); if (d < bd) { bd = d; best = x; } }
+  if (f && f.type === type && Number.isFinite(score(f)) && score(f) <= bd + 1e-9) best = f; // the id breaks a tie, never reaches past the tolerance
+  return best;
+}
+
 export function distanceTo(f: Feature, x: number, y: number): number {
   if (f.kind === "point") return Math.hypot(f.points[0] - x, f.points[1] - y);
   if (f.kind === "area") { if (pointInPolygon(x, y, f.points)) return 0; return distanceToLine(x, y, [...f.points, f.points[0], f.points[1]]); }

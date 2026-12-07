@@ -11,7 +11,7 @@
   {
    "name": "drag moves it (override with at=)",
    "saved": true,
-   "ms": 1854,
+   "ms": 1876,
    "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
    "selected": "generated.settlement.12",
    "panel": true,
@@ -245,6 +245,77 @@
    "panel": true,
    "problems": [],
    "source": "worker"
+  },
+  {
+   "name": "Thettana: rename a village, delete a river, place stamps and a label",
+   "edited": true,
+   "village": "generated.settlement.21",
+   "river": "generated.river.1",
+   "renamed": true,
+   "stamps": true,
+   "label": true,
+   "orphans": [],
+   "errors": 0
+  },
+  {
+   "name": "Thettana: an intent line changed, regenerated",
+   "source": "worker",
+   "renamed": true,
+   "stamps": true,
+   "label": true,
+   "orphans": [],
+   "errors": 0
+  },
+  {
+   "name": "Thettana: a new seed, regenerated",
+   "source": "worker",
+   "renamed": true,
+   "stamps": true,
+   "label": true,
+   "orphans": [],
+   "errors": 0,
+   "overridesStillInFile": true,
+   "stampsAndLabelInFile": true
+  },
+  {
+   "name": "Orphan re-attached: Re-attach in the problems list, then a click on a town",
+   "orphansBefore": [
+    "edit generated.settlement.990(at=\"5,5\", name=\"Nowhere\")",
+    "delete generated.river.991(at=\"6,6\")"
+   ],
+   "reattached": true,
+   "town": "generated.settlement.10",
+   "named": "Nowhere",
+   "renamed": true,
+   "stamps": true,
+   "label": true,
+   "orphans": [
+    "delete generated.river.991(at=\"6,6\")"
+   ],
+   "errors": 0
+  },
+  {
+   "name": "Orphan removed: Remove in the problems list",
+   "removed": true,
+   "renamed": true,
+   "stamps": true,
+   "label": true,
+   "orphans": [],
+   "errors": 0
+  },
+  {
+   "name": "Khaq",
+   "id": "generated.settlement.21",
+   "kept": true,
+   "selected": "settlement_1",
+   "sameNameOnMap": [
+    "layer"
+   ],
+   "renamed": true,
+   "stamps": true,
+   "label": true,
+   "orphans": [],
+   "errors": 0
   }
  ],
  "altClick": {

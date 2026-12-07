@@ -2,15 +2,19 @@
 // place; generated ones get an override with their `at=` position; inherited ones are read-only.
 // Engine code: no Obsidian, no DOM.
 import type { Feature } from "../model/map.ts";
-import { anchorOf, translated } from "../geometry/hit.ts";
+import { overrideAnchor, translated } from "../geometry/hit.ts";
 import pc from "polygon-clipping";
+import { TYPES } from "./validator.ts";
 import { strokeShape, paint, type PaintResult } from "../geometry/brush.ts";
 import { pointsOutside } from "../stamps.ts";
-import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer } from "./edit.ts";
+import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer, removeOverride } from "./edit.ts";
 
 export type EditResult = { text: string } | { refused: string };
 
 const round = (v: number) => String(Math.round(v * 10) / 10);
+
+/** The edit override that already applies to a generated feature (the last, if several). */
+const applied = (f: Feature) => f.appliedEdits?.[f.appliedEdits.length - 1];
 
 function guard(f: Feature): string | null {
   if (f.section === "inherited") return "This outline comes from the parent map and is read-only here. Change it on the parent map.";
@@ -19,13 +23,13 @@ function guard(f: Feature): string | null {
 
 export function renameFeature(text: string, f: Feature, name: string): EditResult {
   const g = guard(f); if (g) return { refused: g };
-  if (f.section === "generated") return { text: upsertOverride(text, f.id, anchorOf(f)!, [["name", quoted(name)]]) };
+  if (f.section === "generated") return { text: upsertOverride(text, f.id, overrideAnchor(f), [["name", quoted(name)]], undefined, applied(f)) };
   return { text: setAttr(text, f.id, f.type === "label" ? "" : "name", quoted(name)) };
 }
 
 export function rerankFeature(text: string, f: Feature, rank: number): EditResult {
   const g = guard(f); if (g) return { refused: g };
-  if (f.section === "generated") return { text: upsertOverride(text, f.id, anchorOf(f)!, [["rank", String(rank)]]) };
+  if (f.section === "generated") return { text: upsertOverride(text, f.id, overrideAnchor(f), [["rank", String(rank)]], undefined, applied(f)) };
   return { text: setAttr(text, f.id, "rank", String(rank)) };
 }
 
@@ -34,9 +38,9 @@ export function moveFeature(text: string, f: Feature, dx: number, dy: number): E
   const g = guard(f); if (g) return { refused: g };
   const isPoint = f.kind === "point" || (f.type === "label" && f.attrs.x !== undefined);
   if (f.section === "generated") {
-    const at = anchorOf(f)!; // where the generated feature is, so the override finds it again after regeneration
-    if (isPoint) return { text: upsertOverride(text, f.id, at, [["x", round(f.points[0] + dx)], ["y", round(f.points[1] + dy)]]) };
-    return { text: upsertOverride(text, f.id, at, [], translated(f.points, dx, dy)) };
+    const at = overrideAnchor(f); // where the generated feature is, so the override finds it again after regeneration
+    if (isPoint) return { text: upsertOverride(text, f.id, at, [["x", round(f.points[0] + dx)], ["y", round(f.points[1] + dy)]], undefined, applied(f)) };
+    return { text: upsertOverride(text, f.id, at, [], translated(f.points, dx, dy), applied(f)) };
   }
   if (isPoint) {
     const [x, y] = f.type === "label" ? [+f.attrs.x, +f.attrs.y] : [f.points[0], f.points[1]];
@@ -48,7 +52,7 @@ export function moveFeature(text: string, f: Feature, dx: number, dy: number): E
 
 export function deleteFeatureOnMap(text: string, f: Feature): EditResult {
   const g = guard(f); if (g) return { refused: g };
-  if (f.section === "generated") return { text: deleteGenerated(text, f.id, anchorOf(f)!) };
+  if (f.section === "generated") return { text: deleteGenerated(text, f.id, overrideAnchor(f), f.appliedEdits) };
   return { text: deleteFeature(text, f.id) };
 }
 
@@ -91,7 +95,7 @@ export function removeVertex(text: string, f: Feature, index: number): EditResul
 
 function setFeaturePoints(text: string, f: Feature, points: number[]): EditResult {
   const g = guard(f); if (g) return { refused: g };
-  if (f.section === "generated") return { text: upsertOverride(text, f.id, anchorOf(f)!, [], points) };
+  if (f.section === "generated") return { text: upsertOverride(text, f.id, overrideAnchor(f), [], points, applied(f)) };
   return { text: setPoints(text, f.id, points) };
 }
 
@@ -195,4 +199,33 @@ export function addLabel(text: string, value: string, at: [number, number] | num
   let i = 0; while (i < ls.length && ls[i] === old[i]) i++; // the first changed line: the label, or the new layer's header above it
   if (ls[i]?.trim() !== stmt[0]) i++;
   return { text: t, id: `label@${i + 1}` };
+}
+
+/** The layer a feature kept as hand-drawn goes into, by type. */
+const KEEP_LAYER: Record<string, string> = { settlement: "political", river: "water", road: "roads", forest: "terrain", sea: "terrain", landmass: "terrain", "mountain-range": "terrain", region: "political", border: "political", district: "districts", wall: "streets" };
+
+/**
+ * "Keep as hand-drawn" (ADR 0006, decision 2): a generated feature becomes the author's own, in its
+ * layer, with what is shown now (name, kind, rank, geometry), and its overrides are removed.
+ * Generation leaves authored settlements, rivers, forests and lakes alone, so they are not made again
+ * (M3: measured on Thettana; a delete override would there have removed a neighbouring village).
+ * Roads are made again between the same settlements, so a kept road gets a delete override.
+ */
+export function keepAsDrawn(text: string, f: Feature): { text: string; id: string } | { refused: string } {
+  if (f.section !== "generated") return { refused: "Only generated features can be kept as hand-drawn; this one is already in the file." };
+  const spec = TYPES[f.type]; if (!spec) return { refused: `Unknown type ${f.type}.` };
+  const id = freeId(text, f.type.replace(/-/g, "_"));
+  const r = (v: number) => String(Math.round(v * 10) / 10);
+  const attrs: string[] = [];
+  if (f.label) attrs.push(`name=${quoted(f.label)}`);
+  for (const k of ["kind", "width", "size"]) if (f.attrs[k] !== undefined && spec.attrs[k]) attrs.push(`${k}=${/^[\w.-]+$/.test(f.attrs[k]) ? f.attrs[k] : quoted(f.attrs[k])}`);
+  if (f.attrs.rank !== undefined) attrs.push(`rank=${f.rank}`);
+  let stmt: string[];
+  if (f.kind === "point") stmt = [`${id} is ${f.type}(${[...attrs, `x=${r(f.points[0])}`, `y=${r(f.points[1])}`].join(", ")})`];
+  else stmt = [`${id} is ${f.type}(${attrs.join(", ")}):`, ...coordLinesFor(f.points)];
+  let t = text;
+  for (const k of f.appliedEdits ?? []) t = removeOverride(t, k); // the edits that apply to it, found by at=, not by id
+  if (f.type === "road") t = deleteGenerated(t, f.id, overrideAnchor(f));
+  t = addToLayer(t, KEEP_LAYER[f.type] ?? "drawn", stmt);
+  return { text: t, id };
 }

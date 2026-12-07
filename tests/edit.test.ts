@@ -76,12 +76,13 @@ test("add a feature to a layer, or to a new layer", () => {
 test("overrides of generated features: created, updated, and replaced by a delete", () => {
   let t = upsertOverride(THETTANA, "generated.forest.3", [1200, 400], [["name", quoted("Old Wood")]]);
   assert.match(t, /\noverrides:\n  edit generated.forest.3\(at="1200,400", name="Old Wood"\)\n/);
-  t = upsertOverride(t, "generated.forest.3", [1200, 400], [["rank", "2"]]);
+  const key = { name: "generated.forest.3", at: "1200,400" }; // the edit that applies to the forest (Feature.appliedEdits)
+  t = upsertOverride(t, "generated.forest.3", [1200, 400], [["rank", "2"]], undefined, key);
   assert.match(t, /edit generated.forest.3\(at="1200,400", name="Old Wood", rank=2\)/);
   t = upsertOverride(t, "generated.settlement.4", [900, 800], [["x", "910"], ["y", "805"]]);
   t = upsertOverride(t, "generated.forest.5", [100, 100], [], [1, 1, 2, 1, 2, 2]);
   assert.match(t, /edit generated.forest.5\(at="100,100"\):\n    1,1 2,1 2,2/);
-  t = deleteGenerated(t, "generated.forest.3", [1200, 400]);
+  t = deleteGenerated(t, "generated.forest.3", [1200, 400], [key]);
   assert.ok(!/edit generated.forest.3/.test(t)); assert.match(t, /delete generated.forest.3\(at="1200,400"\)/);
   valid(t);
   const m = buildModel(parse(t).doc);
@@ -183,4 +184,70 @@ test("a drawn line goes into its layer with a fresh id; its points can be moved 
   const r2 = buildModel(parse(c).doc).features.find((f) => f.id === "river_1")!;
   assert.match((removeVertex(c, r2, 1) as { text: string }).text, /river_1 is river\(\):\n    1000,500 1100,600\n/);
   assert.ok("refused" in removeVertex(b.text, m.features.find((f) => f.id === "road_1")!, 0), "a line keeps at least 2 points");
+});
+
+test("a line override carries its start, middle and end; of two roads through at=, the one with those ends wins (ADR 0006, M3)", async () => {
+  const { matchOverride } = await import("../src/engine/generate/pipeline.ts");
+  const { deleteFeatureOnMap } = await import("../src/engine/format/featureEdit.ts");
+  const road = (id: string, points: number[]) => ({ id, type: "road", label: "", section: "generated" as const, layer: null, kind: "line" as const, points, rank: 3, hidden: false, attrs: {}, line: 0 });
+  // two roads share the stretch through 100,100; road A runs west to east, road B north to south
+  const A = road("generated.road.1", [0, 100, 100, 100, 200, 100]), B = road("generated.road.2", [100, 0, 100, 100, 100, 200]);
+  const t = (deleteFeatureOnMap(THETTANA, A) as { text: string }).text;
+  assert.match(t, /delete generated\.road\.1\(at="0,100 100,100 200,100"\)/);
+  valid(t);
+  const o = buildModel(parse(t).doc).pendingOverrides[0];
+  // after regeneration the ids have swapped: the override still finds the west-east road
+  const A2 = { ...A, id: "generated.road.2" }, B2 = { ...B, id: "generated.road.1" };
+  assert.equal(matchOverride(o, [B2, A2], 80)?.points.join(), A.points.join());
+  // nothing within the tolerance: orphaned, even though a feature with the same id exists far away
+  const far = { ...A, points: [3000, 1500, 3100, 1500, 3200, 1500] };
+  assert.equal(matchOverride(o, [far], 80), undefined);
+});
+
+test("keep as hand-drawn: the feature moves into its layer as shown, its overrides go; a road also gets a delete", async () => {
+  const { keepAsDrawn, renameFeature } = await import("../src/engine/format/featureEdit.ts");
+  const { generate, withGenerated } = await import("../src/engine/generate/pipeline.ts");
+  const m = buildModel(parse(THETTANA).doc); const gen = generate(m); const shown = withGenerated(m, gen).features;
+  const v = shown.find((f) => f.section === "generated" && f.type === "settlement")!;
+  let t = (renameFeature(THETTANA, v, "Thornwick") as { text: string }).text;
+  const v2 = withGenerated(buildModel(parse(t).doc), gen).features.find((f) => f.id === v.id)!;
+  const k = keepAsDrawn(t, v2) as { text: string; id: string };
+  assert.equal(k.id, "settlement_1");
+  assert.ok(k.text.includes(`\n  settlement_1 is settlement(name="Thornwick", kind=${v.attrs.kind}, x=`), "kept with its name and kind");
+  assert.ok(!k.text.includes(v.id + "("), "no override of it is left");
+  valid(k.text);
+  const road = shown.find((f) => f.section === "generated" && f.type === "road")!;
+  const r = keepAsDrawn(THETTANA, road) as { text: string; id: string };
+  assert.match(r.text, /\nroads is layer\(\):\n  road_1 is road\(/);
+  assert.ok(r.text.includes(`delete ${road.id}(at="`), "a kept road: the generated one is deleted");
+  valid(r.text);
+  assert.ok("refused" in keepAsDrawn(THETTANA, m.features.find((f) => f.id === "harrow")!));
+});
+
+test("an orphaned override can be removed, or re-attached to another feature", async () => {
+  const { removeOverrideAt, retargetOverride } = await import("../src/engine/format/edit.ts");
+  const t = THETTANA.trimEnd() + '\n\noverrides:\n  edit generated.settlement.99(at="10,10", name="Lost")\n  delete generated.river.98(at="20,20")\n';
+  const n = t.split("\n").findIndex((l) => l.includes("settlement.99")) + 1;
+  const removed = removeOverrideAt(t, n);
+  assert.doesNotMatch(removed, /settlement\.99/); assert.match(removed, /delete generated\.river\.98/);
+  const moved = retargetOverride(t, n, "generated.settlement.3", [1234.5, 678.9])!;
+  assert.match(moved, /\n  edit generated\.settlement\.3\(at="1234\.5,678\.9", name="Lost"\)\n/);
+  valid(moved);
+});
+
+test("after a regeneration renumbers ids, an edit changes the override that applies to the feature, not the one named like it", async () => {
+  const { renameFeature, keepAsDrawn } = await import("../src/engine/format/featureEdit.ts");
+  // "edit generated.settlement.21" applies (by at=) to the village now called generated.settlement.7
+  const t = THETTANA.trimEnd() + '\n\noverrides:\n  edit generated.settlement.21(at="1000,600", name="Thornwick")\n';
+  const village = (id: string, x: number, y: number, applied?: { name: string; at: string }[]) => ({ id, type: "settlement", label: "", section: "generated" as const, layer: null, kind: "point" as const, points: [x, y], rank: 4, hidden: false, attrs: { kind: "village" }, line: 0, appliedEdits: applied });
+  const other = village("generated.settlement.21", 2000, 1200); // a different village, which now has that id
+  const renamed = (renameFeature(t, other, "Elmstead") as { text: string }).text;
+  assert.match(renamed, /edit generated\.settlement\.21\(at="1000,600", name="Thornwick"\)/, "Thornwick's override is untouched");
+  assert.match(renamed, /edit generated\.settlement\.21\(at="2000,1200", name="Elmstead"\)/, "a new override for the other village");
+  valid(renamed);
+  const thorn = village("generated.settlement.7", 1001, 601, [{ name: "generated.settlement.21", at: "1000,600" }]);
+  const again = (renameFeature(t, thorn, "Thornbury") as { text: string }).text;
+  assert.match(again, /edit generated\.settlement\.21\(at="1000,600", name="Thornbury"\)/, "its own override is updated");
+  const kept = keepAsDrawn(renamed, other) as { text: string };
+  assert.match(kept.text, /name="Thornwick"/, "keeping the other village leaves Thornwick's override");
 });

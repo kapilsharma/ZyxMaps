@@ -1,6 +1,6 @@
 # ADR 0006: Overrides: hand edits as ID-keyed edits that survive regeneration
 
-Status: Accepted · Dec 7, 2026. The ID-matching rule (decision 3) is tuned by an experiment in M3.
+Status: Accepted · Dec 7, 2026. The matching rule (decision 3) was tuned by the M3 experiment below (Dec 7, 2026).
 
 ## Context
 
@@ -20,11 +20,13 @@ Hand edits must survive regeneration (G4; PRD success criterion "every hand edit
    - **Authored features** (in layers) are anything a person or an AI agent wrote, or drew from scratch in the editor. Regeneration never changes them, and the generator treats them as fixed inputs ([ADR 0005](0005-generation-pipeline.md)).
    - **Generated features** are rebuilt on every regeneration. In the file they appear only as an ID and, when it matters, a name, inside `generated(...)`.
    - **Overrides** change generated or inherited features: `edit generated.<id>(attrs)` with an optional block of new points, `delete generated.<id>`, and `edit inherited.<name>(...)` for display-only changes in a child map.
-2. **Editing a generated feature in the editor writes an override**, never a change to generated content. Promoting a generated feature to an authored one is an explicit command ("Keep as hand-drawn"). It moves the feature into a layer with its current geometry and removes its overrides.
+2. **Editing a generated feature in the editor writes an override**, never a change to generated content. Promoting a generated feature to an authored one is an explicit command ("Keep as hand-drawn"). It moves the feature into a layer with its current geometry and removes its overrides. (M3: generation leaves authored settlements, rivers, forests and lakes alone, so these are not made again. Roads are made again between the same settlements, so a kept road also gets a `delete` override.)
 3. **Stable IDs.** Generated IDs are short and kind-prefixed (`river.17`, `settlement.204`), assigned in a deterministic order. After regeneration, IDs are **re-matched** to the previous ones before overrides are applied:
    - same kind, closest in place: an overlap of geometry, or for points a distance under a threshold;
    - then the same name, if the feature had one.
    Each override carries its own anchor in the text: `edit generated.river.17(at="1702,655", name="Old Mire")`. Matching therefore needs only the file, which keeps overrides copy-pastable and lets an AI agent write one by position. The editor writes `at=` automatically, and the validator warns when it is missing.
+
+   **As tuned in M3:** `at=` is one point, or for a line its start, middle and end (`at="10,20 40,35 80,30"`). One middle point was ambiguous where roads share a stretch. The candidates are the features of the same type that pass within 2 % of the map of the (middle) point. A line with ends in `at=` is chosen by how close its own start, middle and end are, in either direction; anything else by its distance. The id only breaks a tie, and never reaches past the 2 %. When nothing is that close, the override is orphaned (decision 4). Edits made on the map change the override that applies to the feature (found by `at=`), never one that only names the same id: after a regeneration, ids can be renumbered.
 4. **An override whose target no longer exists is kept, never dropped**, and is reported as a warning with its line number (a new validator code). The editor lists such overrides and lets the user re-attach one to another feature or delete it.
 5. **Order of application:** generate, re-match IDs, apply `delete`, apply `edit` (later lines win), then draw authored layers on top. Undo and redo (D7) work on text edits to the file, so overrides are undone like any other edit.
 
@@ -38,6 +40,24 @@ Hand edits must survive regeneration (G4; PRD success criterion "every hand edit
   2. Regenerate (a) with the same inputs, (b) with one intent line changed, (c) with a different generator version.
   3. Count overrides that stay attached, move to the wrong feature, or are orphaned.
   4. Adjust the matching rule (decision 3) from the results, and mark this ADR Accepted.
+
+## The M3 experiment
+
+[tools/bench/m3-overrides.ts](../../tools/bench/m3-overrides.ts), report in [m3-data/overrides.json](../milestones/m3-data/overrides.json). Thettana, with 32 of the author's own features drawn with the M3 tools: a painted island, a grown coast, a region, a river, a border, stamps and two labels. On top of these, 40 overrides of 11 kinds, written by the editor's own functions: rename, move or delete settlements; rename, delete, re-rank or reshape rivers; rename forests; rename or delete roads; rename lakes. The map is then generated again after each change, and every override is checked. The check finds the feature the override was written for in the new generation by its shape: a point within 1 % of the map, a line within 1.5 % (and a third of its length), or an area overlapping by more than 30 %. That is the true target. The override then counts as correct (it applied to the true target), wrong (it applied to another feature), stand-in (the original is gone and a neighbour took the edit), orphaned (nothing within reach, reported) or lost (the original is there but the override did not find it).
+
+| Change | Correct | Wrong | Stand-in | Orphaned | Lost | Author's features unchanged |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 40 | 0 | 0 | 0 | 0 | 32 of 32 |
+| One intent line | 40 | 0 | 0 | 0 | 0 | 32 of 32 |
+| Generator change (cell graph 10 % finer) | 27 | 0 | 9 | 4 | 0 | 32 of 32 |
+| Author's edit elsewhere (Harrow moved, a river drawn) | 37 | 0 | 2 | 1 | 0 | 31 of 31 |
+| New seed | 12 | 0 | 18 | 10 | 0 | 32 of 32 |
+
+With the M2 rule (one point, nearest within 2 %), the generator change gave 2 wrong features: a road and a river took edits meant for their neighbours. Ranking lines by their middle point fixed one and broke another; start, middle and end gave none in every case. A point tolerance of 1 % instead of 2 % turned 2–8 stand-ins per case into orphans. Those were villages placed one cell away, which an author would call the same village. The tolerance stays 2 %. Stand-ins are mostly roads re-routed after a change and villages placed in another cell. Applying the overrides takes 1–4 ms.
+
+The experiment also found two bugs, both fixed:
+- An override's id reached past the tolerance (an orphan attached to a far feature that had its id).
+- An edit could change another feature's override after ids were renumbered.
 
 ## Alternatives considered
 

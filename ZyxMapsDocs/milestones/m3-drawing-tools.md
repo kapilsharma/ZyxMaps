@@ -1,6 +1,6 @@
 # M3: Drawing tools
 
-Status: in progress · started Dec 7, 2026
+Status: done · Dec 7, 2026
 
 Goal (PRD): land brush, rivers, stamps, roads, labels, selection, undo; hand edits survive regeneration (D1–D8).
 
@@ -18,7 +18,7 @@ Rules from the ADRs:
 | 3.3 | Land and water brush | Paint land and water (D1), merged with the shapes under it by polygon operations; the same brush for forests and districts | Done |
 | 3.4 | Stamps and scatter | Mountains, hills and forests as stamps and scatter brushes (D3); custom stamp sets as SVG files in the project (D8) | Done |
 | 3.5 | Labels and regions | Place labels, including along a curve (D6); borders and named regions (D5, Should) | Done |
-| 3.6 | Acceptance | Hand edits survive regeneration on Thettana: edit, change the seed or intent, regenerate, check every edit (the experiment ADR 0006 asks for) | |
+| 3.6 | Acceptance | Hand edits survive regeneration on Thettana: edit, change the seed or intent, regenerate, check every edit (the experiment ADR 0006 asks for); "Keep as hand-drawn"; re-attach or remove orphaned overrides | Done |
 
 ## Decisions made during M3
 
@@ -50,6 +50,10 @@ Rules from the ADRs:
 - **Labels** (slice 3.5, tool L): a click opens a text box on the map and places `label("Text", x=…, y=…)` in the `labels` layer. A drag draws a curve, smoothed and simplified, and the label follows it: `label("Text"):` with a block of points. Labels stay unnamed statements, as in Thettana; the editor addresses them as `label@<line>`. `along=river_1` (already in the format) now makes the text follow that feature's line.
 - **Curved text** is placed letter by letter on every frame, in screen space like other labels, so it keeps its size limits (1–1.35×) at any zoom. The text is centred on the curve and read left to right whichever way the curve was drawn. When the curve is shorter than the text at the current zoom, the text is drawn straight at the curve's middle. The SVG export uses `<textPath>`.
 - **Regions and borders** (D5): two new feature types. `region` is a named area: a light tint (16 %) and a dashed edge, coloured from a palette by its id unless `color="#rrggbb"` is given, with its name in the area-label style. `border` is a dashed line (national, regional or disputed). Both go into the `political` layer. Regions are painted with the brush (Region, Clear region, world and region maps) and clipped to land; a stroke entirely at sea is refused. Borders are drawn with the Border tool (D), like roads. Generation names new regions but not borders.
+- **The override experiment** (slice 3.6, ADR 0006) tuned the matching rule. A line's `at=` now holds its start, middle and end, and the line is matched by all three. The id never reaches past the 2 % tolerance. Edits on the map find the override that applies to the feature by `at=`, not by id. Results are in [ADR 0006](../adr/0006-overrides.md#the-m3-experiment).
+- **Keep as hand-drawn** (ADR 0006, decision 2): a button in the inspector of a generated feature. It writes the feature into its layer as shown (name, kind, rank, points or x and y) and removes its overrides. Measured on Thettana, generation does not make kept settlements, rivers, forests or lakes again; a delete override there would have removed a neighbouring village 64 units away. Kept roads are made again, so they also get a delete.
+- **Orphaned overrides** (ADR 0006, decision 4): in the problems list, each ZYXM033 has Re-attach and Remove buttons. Re-attach asks for a click on a generated feature of the same type, then points the override at it, with a new `at=`. Removing the last override also removes the empty `overrides:` section.
+- **Clicks on the inspector and toolbar no longer reach the map.** Pressing a button in the inspector first cleared the selection, so the button acted on nothing. The check caught this with "Keep as hand-drawn"; the inspector's Delete button had the same problem.
 
 ## Results (slice 3.1)
 
@@ -123,7 +127,7 @@ Same check, continued (real mouse and keyboard events in a sandboxed Obsidian).
 Open points:
 - Generated mountain ranges still show only as relief and line marks. Drawing generated ranges with mountain symbols at close zoom (Z1) would reuse these symbols.
 - Built-in symbols are drawn after custom sprites are loaded but in their own layer, so a custom symbol and a built-in one do not overlap in strict front-to-back order.
-- Symbol colours are fixed in the engine; they should come from the map style once styles are chosen (M5).
+- Symbol colours are fixed in the engine; they should come from the map style once styles are chosen (M6, parchment style).
 
 ## Results (slice 3.5)
 
@@ -139,5 +143,29 @@ Same check, continued (real mouse and keyboard events in a sandboxed Obsidian). 
 
 Open points:
 - Labels do not avoid each other yet (an open point since M1); a curved label can cross other names.
-- A region's tint is faint over strong relief; styles (M5) should decide.
+- A region's tint is faint over strong relief; styles (M6) should decide.
 - Region names are placed straight at the region's middle; following the region's long axis would look more like a hand-drawn map.
+
+## Results (slice 3.6: acceptance)
+
+**Engine experiment** ([tools/bench/m3-overrides.ts](../../tools/bench/m3-overrides.ts), [m3-data/overrides.json](m3-data/overrides.json)): 32 of the author's features and 40 overrides of 11 kinds on Thettana, regenerated after five kinds of change. Every one of the author's features came back unchanged in every case. Overrides: 40 of 40 attached correctly with the same inputs and after an intent change; none went to a wrong feature or was lost in any case. The full table is in [ADR 0006](../adr/0006-overrides.md#the-m3-experiment).
+
+**In Obsidian** (same check, continued; 32 steps in all, every one as expected, no errors):
+
+| Step | Result |
+| --- | --- |
+| Thettana: rename a generated village "Thornwick" in the inspector, Delete a generated river, place snowy mountains, place a label "Frostmarch" | All in the file and on the map |
+| Change an intent line in the text | Generated again; all four edits still there |
+| New seed | Generated again; the rename, stamps and label still there; the deleted river's override is still in the file; with 2 of the 5 random seeds tried, it was listed as an orphan rather than applied to another river ([screenshot](m3-data/acceptance-seed.png)) |
+| An override written for a village that does not exist | Listed as an orphan; Re-attach, then a click on a town: the override now names that town, which shows the name |
+| Another orphan, Remove | The line is gone |
+| Keep as hand-drawn on a generated village | `settlement_1 is settlement(name=…, kind=village, x=…, y=…)` in `political`; regenerated, its name shows once (no duplicate), and Thornwick's rename is untouched |
+| Engine tests | 92 pass |
+
+Open points:
+- After a big change (new seed, generator change), about a third of the overrides attach to a stand-in, a neighbour of the same type. They are visible on the map but not flagged. The editor could mark overrides that matched far from their `at=`.
+- The check failed twice in about a dozen runs with "Cannot read properties of undefined (reading 'points')": a feature looked up in the page before the map was ready. It did not recur in the last five runs; the check should wait for the model explicitly.
+
+## M3 summary
+
+D1–D8 are in: the land, water, forest, district and region brush; rivers that taper and flow downhill; stamps and scatter, with custom SVG sets; roads, paths, sea routes and borders; labels at a point or along a curve; select, move, edit and delete with undo; and hand edits that survive regeneration, checked by the experiment ADR 0006 asked for. New feature types: `stamp`, `region`, `border`. New dependency: polygon-clipping (MIT).

@@ -14,7 +14,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M2 World generation done; M3 Drawing tools next.** Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
+**M3 Drawing tools done; M4 Sub-maps and zoom next.** Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
 
 ## Planned layout
 

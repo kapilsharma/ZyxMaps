@@ -28,6 +28,12 @@ export interface Feature {
   /** Width factor per point, for rivers that taper (1 = a normal river). */
   widths?: number[];
   line: number;
+  /**
+   * The `edit` overrides that apply to this generated feature, by target name and at= text. Edits on the
+   * map change these statements: after a regeneration an override's target name may no longer be the
+   * feature's id (at= decides which feature it applies to, ADR 0006).
+   */
+  appliedEdits?: { name: string; at: string }[];
 }
 
 export interface Layer { name: string; hidden: boolean; locked: boolean; }

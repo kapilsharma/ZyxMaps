@@ -12,6 +12,17 @@ export function anchorOf(f: Feature): [number, number] | null {
 }
 
 /**
+ * Where an override of a generated feature says the feature is (ADR 0006): its anchor, and for a line
+ * also its two ends, as `at="start middle end"`. A line is known by where it runs from and to; one
+ * middle point is ambiguous where roads share a stretch (the M3 experiment).
+ */
+export function overrideAnchor(f: Feature): number[] {
+  const a = anchorOf(f)!;
+  if (f.kind !== "line" || f.points.length < 4) return a;
+  const p = f.points; return [p[0], p[1], a[0], a[1], p[p.length - 2], p[p.length - 1]];
+}
+
+/**
  * The feature under (x, y), within `tol` map units. Points and labels win over lines, lines over areas;
  * among areas the smallest wins (a lake over its landmass, a district over the land).
  */

@@ -5,12 +5,13 @@
 // those edits and keeps the undo history.
 import { Notice, setIcon } from "obsidian";
 import type { Feature, MapModel, Terrain } from "../engine/model/map.ts";
-import { hitTest } from "../engine/geometry/hit.ts";
+import { hitTest, overrideAnchor } from "../engine/geometry/hit.ts";
+import { removeOverrideAt, retargetOverride } from "../engine/format/edit.ts";
 import { pointInPolygon } from "../engine/geometry/polygon.ts";
 import { simplifyOpen } from "../engine/geometry/simplify.ts";
 import { chaikinOpen } from "../engine/geometry/line.ts";
 import { heightGrid, downhillPath, type HeightGrid } from "../engine/geometry/downhill.ts";
-import { addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
+import { keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
 import { SYMBOL_NAMES, scatterPoints } from "../engine/stamps.ts";
 import type { Camera } from "../renderer/camera.ts";
 import type { PixiRenderer } from "../renderer/pixi.ts";
@@ -74,6 +75,8 @@ export class MapEditor {
   private options: HTMLElement;
   private hint: HTMLElement;
   private drag: Drag | null = null;
+  /** Re-attaching an orphaned override (ADR 0006): its line and the type of feature to click. */
+  private reattaching: { line: number; type: string } | null = null;
   /** Points clicked so far in a drawing tool (map units). */
   private clicks: number[] = [];
   private grid: { terrain: Terrain; grid: HeightGrid } | null = null;
@@ -203,6 +206,21 @@ export class MapEditor {
     window.setTimeout(() => box.focus(), 0);
   }
 
+  /** Orphaned overrides (ADR 0006, decision 4): remove one, or re-attach it by clicking a feature on the map. */
+  removeOverride(line: number) { this.apply({ text: removeOverrideAt(this.host.text(), line) }); }
+  startReattach(line: number, type: string) {
+    this.setTool("select"); this.select(null); this.reattaching = { line, type };
+    this.hint.setText(`Click the ${TYPE_NAMES[type]?.toLowerCase() ?? type} this override is for. Esc cancels.`); this.hint.toggle(true);
+    this.host.mapEl.focus({ preventScroll: true });
+  }
+  private finishReattach(f: Feature | null) {
+    const r = this.reattaching!;
+    if (!f) { new Notice(`Click a generated ${TYPE_NAMES[r.type]?.toLowerCase() ?? r.type}.`); return; }
+    this.reattaching = null; this.hint.toggle(false);
+    const t = retargetOverride(this.host.text(), r.line, f.id, overrideAnchor(f));
+    if (t) { this.apply({ text: t }); this.selected = f.id; }
+  }
+
   /** The circle under the pointer: the brush, the scatter area or eraser, or a stamp's footprint. */
   private cursorRadius() { return this.tool === "stamp" && !this.scatter ? this.stampSize / 2 : this.brushSize; }
 
@@ -273,6 +291,9 @@ export class MapEditor {
   }
 
   private down(e: PointerEvent) {
+    // the inspector, toolbar and text box sit on the map: a press there is for them, not the map
+    // (it used to clear the selection first, so the inspector's buttons lost their feature)
+    if ((e.target as HTMLElement).closest?.(".zyx-maps-inspector, .zyx-maps-toolbar, .zyx-maps-tool-options, .zyx-maps-label-input")) return;
     this.host.mapEl.focus({ preventScroll: true });
     this.host.mapEl.setPointerCapture(e.pointerId);
     const base = { sx: e.clientX, sy: e.clientY, moved: false };
@@ -290,6 +311,7 @@ export class MapEditor {
       this.drag = { mode: "vertex", ...base, index: v, x: wx, y: wy }; return;
     }
     const m = this.host.model();
+    if (this.reattaching) { this.finishReattach(m ? hitTest(m.features.filter((f) => f.type === this.reattaching!.type && f.section === "generated"), wx, wy, 8 / this.host.cam.scale) : null); return; }
     const hit = m ? hitTest(m.features, wx, wy, 8 / this.host.cam.scale) : null;
     if (hit && hit.id === this.selected) this.drag = { mode: "move", ...base, wx, wy, dx: 0, dy: 0 };
     else this.drag = { mode: "pan", ...base, hit };
@@ -346,6 +368,7 @@ export class MapEditor {
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); this.undo(); return; }
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); this.redo(); return; }
     if (mod) return;
+    if (e.key === "Escape" && this.reattaching) { this.reattaching = null; this.hint.toggle(false); return; }
     if (e.key === "Escape") { if (this.clicks.length) this.cancelDraft(); else if (this.tool !== "select") this.setTool("select"); else this.select(null); return; }
     if (e.key === "Enter" && this.tool !== "select") { e.preventDefault(); this.finishDraft(); return; }
     if (k === "v") return this.setTool("select");
@@ -398,6 +421,10 @@ export class MapEditor {
     if (this.handlesFor(f)) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Drag a point to move it; Alt-click a point to remove it." });
     const buttons = p.createDiv({ cls: "zyx-maps-inspector-row" });
     if (!readOnly) { const del = buttons.createEl("button", { text: "Delete" }); del.onclick = () => this.deleteSelected(); }
+    if (f.section === "generated") {
+      const keep = buttons.createEl("button", { text: "Keep as hand-drawn", attr: { title: "Move it into the file as your own feature: generation will not change it again." } });
+      keep.onclick = () => { const r = keepAsDrawn(this.host.text(), f); if ("refused" in r) { new Notice(r.refused); return; } this.apply({ text: r.text }); this.selected = r.id; };
+    }
     if (f.line > 0) { const go = buttons.createEl("button", { text: "Show in text" }); go.onclick = () => this.host.goToLine(f.line); }
   }
 }

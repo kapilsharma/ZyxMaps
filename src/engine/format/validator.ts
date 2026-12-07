@@ -184,7 +184,8 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
         if (n.form === "edit") { const target = names.get(n.name!); if (target?.type) checkAttrs(n, target.type); }
         else for (const a of n.attrs) if (a.key !== "at") err(a.pos, "ZYXM022", `\`delete\` takes only at=, not \`${a.key || a.raw}\`.`);
         const at = n.attrs.find((a) => a.key === "at");
-        if (at && !/^"-?\d+(\.\d+)?,-?\d+(\.\d+)?"$/.test(at.raw)) err(at.pos, "ZYXM022", `at= is where the feature is, as "x,y" in quotes, like at="1702,655". Got ${at.raw}.`);
+        const P = "-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?";
+        if (at && !new RegExp(`^"${P}( ${P} ${P})?"$`).test(at.raw)) err(at.pos, "ZYXM022", `at= is where the feature is, as "x,y" in quotes, like at="1702,655", or for a line its start, middle and end, like at="10,20 40,35 80,30". Got ${at.raw}.`);
         if (!at && n.name!.startsWith("generated.")) err(n.pos, "ZYXM032", `Add at="x,y" (where \`${n.name}\` is), so this override stays attached when the map is regenerated.`, undefined, "warning");
         continue;
       }

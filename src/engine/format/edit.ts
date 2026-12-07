@@ -146,44 +146,101 @@ function insertBeforeOverrides(text: string, block: string[]): string {
   return [...ls, "", ...block, ""].join("\n");
 }
 
-/** The `overrides:` section's statement for a target, if any. */
-function findOverride(text: string, target: string, form: "edit" | "delete"): Stmt | null {
+/** An override as a generated feature knows it (Feature.appliedEdits): target name and at= text. */
+export interface OverrideKey { name: string; at: string }
+
+/** The `overrides:` section's statement for a target (and at= text, when given), if any. */
+function findOverride(text: string, target: string, form: "edit" | "delete", at?: string): Stmt | null {
   const { doc } = parse(text);
   const sec = doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "overrides");
-  return (sec?.children.find((c): c is Stmt => c.kind === "stmt" && c.form === form && c.name === target)) ?? null;
+  const atOf = (c: Stmt) => c.attrs.find((a) => a.key === "at")?.raw.replace(/^"|"$/g, "") ?? "";
+  return (sec?.children.find((c): c is Stmt => c.kind === "stmt" && c.form === form && c.name === target && (at === undefined || atOf(c) === at))) ?? null;
+}
+
+/** Add a line at the end of the `overrides:` section (created at the end of the file when missing); returns the text and its line. */
+function appendOverride(text: string, line: string): [string, number] {
+  const ls = lines(text); const ov = ls.findIndex((l) => /^overrides:\s*(#.*)?$/.test(l));
+  if (ov < 0) { while (ls.length && ls[ls.length - 1] === "") ls.pop(); ls.push("", "overrides:", "  " + line, ""); return [ls.join("\n"), ls.length - 1]; }
+  let end = ov + 1; while (end < ls.length && (ls[end].trim() === "" || indentOf(ls[end]) > 0)) end++; while (end > ov + 1 && ls[end - 1].trim() === "") end--;
+  ls.splice(end, 0, "  " + line); return [ls.join("\n"), end + 1];
 }
 
 /**
  * Add or update an override of a generated feature (ADR 0006): `edit target(at="x,y", key=value, ...)`,
- * optionally with a block of new points. The section is created at the end of the file when missing.
+ * optionally with a block of new points. `existing` is the edit that already applies to the feature
+ * (Feature.appliedEdits): that statement is updated. Without it a new statement is added, even if
+ * another override names the same id: after a regeneration that one may apply to another feature.
  */
-export function upsertOverride(text: string, target: string, at: [number, number], attrs: [string, string][], points?: number[]): string {
-  let t = text; let s = findOverride(t, target, "edit");
+export function upsertOverride(text: string, target: string, at: number[], attrs: [string, string][], points?: number[], existing?: OverrideKey): string {
+  let t = text; let s = existing ? findOverride(t, existing.name, "edit", existing.at) : null;
   if (!s) {
-    const atAttr = `at="${fmt(at[0])},${fmt(at[1])}"`;
-    const line = `edit ${target}(${[atAttr, ...attrs.map(([k, v]) => `${k}=${v}`)].join(", ")})`;
-    const ls = lines(t); const ov = ls.findIndex((l) => /^overrides:\s*(#.*)?$/.test(l));
-    if (ov < 0) { while (ls.length && ls[ls.length - 1] === "") ls.pop(); ls.push("", "overrides:", "  " + line, ""); }
-    else { let end = ov + 1; while (end < ls.length && (ls[end].trim() === "" || indentOf(ls[end]) > 0)) end++; while (end > ov + 1 && ls[end - 1].trim() === "") end--; ls.splice(end, 0, "  " + line); }
-    t = ls.join("\n"); s = findOverride(t, target, "edit")!;
+    const line = `edit ${target}(${[`at="${atText(at)}"`, ...attrs.map(([k, v]) => `${k}=${v}`)].join(", ")})`;
+    let n: number; [t, n] = appendOverride(t, line);
+    s = overrideAtLine(t, n)!;
   } else {
-    for (const [k, v] of attrs) { t = setAttrOn(t, s, k, v); s = findOverride(t, target, "edit")!; }
+    const key = existing!;
+    for (const [k, v] of attrs) { t = setAttrOn(t, s, k, v); s = findOverride(t, key.name, "edit", key.at)!; }
   }
   if (points) t = setPointsOn(t, s, points);
   return t;
 }
 
-/** Delete a generated feature: `delete target(at="x,y")`, replacing any edit of it. */
-export function deleteGenerated(text: string, target: string, at: [number, number]): string {
-  let t = text; const e = findOverride(t, target, "edit");
-  if (e) { const [a, b] = stmtLines(t, e); t = replaceLines(t, a, b, []); }
-  if (findOverride(t, target, "delete")) return t;
-  const line = `delete ${target}(at="${fmt(at[0])},${fmt(at[1])}")`;
+/** Delete a generated feature: `delete target(at=…)`. The edits that applied to it go; the delete keeps their at= if any. */
+export function deleteGenerated(text: string, target: string, at: number[], existing: OverrideKey[] = []): string {
+  let t = text; let atRaw = atText(at);
+  for (const k of existing) { const e = findOverride(t, k.name, "edit", k.at); if (e) { const [a, b] = stmtLines(t, e); t = replaceLines(t, a, b, []); atRaw = k.at || atRaw; target = k.name; } }
+  if (findOverride(t, target, "delete", atRaw)) return t;
+  const line = `delete ${target}(at="${atRaw}")`;
   const ls = lines(t); const ov = ls.findIndex((l) => /^overrides:\s*(#.*)?$/.test(l));
   if (ov < 0) { while (ls.length && ls[ls.length - 1] === "") ls.pop(); ls.push("", "overrides:", "  " + line, ""); }
   else { let end = ov + 1; while (end < ls.length && (ls[end].trim() === "" || indentOf(ls[end]) > 0)) end++; while (end > ov + 1 && ls[end - 1].trim() === "") end--; ls.splice(end, 0, "  " + line); }
   return ls.join("\n");
 }
 
+/** at= text: one or more x,y pairs. */
+const atText = (at: number[]) => { const out: string[] = []; for (let i = 0; i + 1 < at.length; i += 2) out.push(`${fmt(at[i])},${fmt(at[i + 1])}`); return out.join(" "); };
+
 /** A text value for the file: `"Old Wood"`. */
 export const quoted = (s: string) => str(s);
+
+/** The override statement (edit or delete) that starts at a line, if any. */
+function overrideAtLine(text: string, line: number): Stmt | null {
+  const { doc } = parse(text);
+  const sec = doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "overrides");
+  return (sec?.children.find((c): c is Stmt => c.kind === "stmt" && (c.form === "edit" || c.form === "delete") && c.pos.line === line)) ?? null;
+}
+
+/** Remove the override that starts at `line`, with its block of points (ADR 0006: the author drops an orphan). */
+export function removeOverrideAt(text: string, line: number): string {
+  const s = overrideAtLine(text, line); if (!s) return text;
+  const [a, b] = stmtLines(text, s); const t = replaceLines(text, a, b, []);
+  // the last one gone: drop the empty section too (an empty `overrides:` is an error)
+  const { doc } = parse(t);
+  const sec = doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "overrides");
+  if (!sec || sec.children.some((c) => c.kind === "stmt")) return t;
+  const ls = lines(t); ls.splice(sec.pos.line - 1, 1);
+  while (ls.length > 1 && ls[ls.length - 1] === "" && ls[ls.length - 2] === "") ls.pop();
+  return ls.join("\n");
+}
+
+/**
+ * Point the override at `line` to another generated feature (ADR 0006: the author re-attaches an
+ * orphan): its target becomes `target` and its at= the new feature's position. Null if there is no
+ * override there.
+ */
+export function retargetOverride(text: string, line: number, target: string, at: number[]): string | null {
+  const s = overrideAtLine(text, line); if (!s || !s.name) return null;
+  const ls = lines(text); const l = ls[line - 1];
+  const i = l.indexOf(`${s.name}(`); if (i < 0) return null;
+  ls[line - 1] = l.slice(0, i) + target + l.slice(i + s.name.length);
+  let t = ls.join("\n");
+  const s2 = overrideAtLine(t, line)!;
+  t = setAttrOn(t, s2, "at", `"${atText(at)}"`);
+  return t;
+}
+
+/** Remove an edit override, found by target name and at= text. */
+export function removeOverride(text: string, key: OverrideKey): string {
+  const s = findOverride(text, key.name, "edit", key.at); if (!s) return text;
+  return removeOverrideAt(text, s.pos.line);
+}
