@@ -106,7 +106,7 @@ Same check, continued.
 
 **Outlines at the switch** ([m4-data/align.json](m4-data/align.json)): every inherited vertex, taken back to the parent's units, lies on the parent's own outline: 0 px off at the zoom where the view switches (Thettana → Zyx: 23 px per Thettana unit; Zyx → Old Town: 1.5 px per city unit). The parent's coordinates have one decimal and the scales are whole numbers, so nothing is lost in rounding; points where the area cuts an outline are not counted, as they are not on the parent's outline. The cameras are derived exactly (tested: a point is at the same place on screen on both maps), so what lines up in the file lines up on screen.
 
-**In Obsidian** (`node tools/bench/m4-check.mjs`, 20 steps, all as expected):
+**In Obsidian** (`node tools/bench/m4-check.mjs`, 19 steps, all as expected):
 
 | Path | Result |
 | --- | --- |
