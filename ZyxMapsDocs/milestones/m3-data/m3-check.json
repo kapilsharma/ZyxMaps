@@ -11,7 +11,7 @@
   {
    "name": "drag moves it (override with at=)",
    "saved": true,
-   "ms": 1867,
+   "ms": 1885,
    "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
    "selected": "generated.settlement.12",
    "panel": true,
@@ -96,6 +96,49 @@
    "panel": true,
    "problems": [],
    "source": "worker"
+  },
+  {
+   "name": "Brush, Land: a stroke in open sea makes landmass_1; the generated world stays",
+   "island": true,
+   "points": 44,
+   "named": "Orgon",
+   "generatedLandBefore": 6,
+   "generatedLandAfter": 6,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Alt + brush: water inside the island makes lake_1",
+   "lake": true,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Brush, Water on a generated coast: an override with new points",
+   "gid": "generated.landmass.1",
+   "override": true,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Brush, Forest: a stroke from a generated forest's edge grows it (override)",
+   "fid": "generated.forest.1",
+   "forest": true,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Ctrl+Z undoes one stroke",
+   "undoOne": true,
+   "lake1Still": true
   }
  ],
  "altClick": {

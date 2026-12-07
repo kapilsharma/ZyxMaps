@@ -7,6 +7,7 @@ import { buildGraph, findCell, neighbours, type CellGraph } from "./graph.ts";
 import { randomFor, between, type Random } from "./random.ts";
 import { SEA_LEVEL, TEMPLATES, applySteps, parseTemplate, ridgeThrough } from "./heightmap.ts";
 import { components, maskRings } from "./coast.ts";
+import { outlineArea } from "../geometry/brush.ts";
 import { climate, type Climate } from "./climate.ts";
 import { water as computeWater, type Water } from "./rivers.ts";
 import { cultures as computeCultures, type Cultures } from "./cultures.ts";
@@ -19,7 +20,7 @@ import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.2.0";
+export const GENERATOR_VERSION = "zyx-gen 0.2.1";
 
 
 export interface Generated {
@@ -65,7 +66,13 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
   const drawnLand = m.features.filter((f) => f.type === "landmass" && f.kind === "area" && f.section !== "generated");
   const drawnLakes = m.features.filter((f) => f.type === "sea" && f.kind === "area");
   const requests = m.features.filter((f) => f.type === "landmass" && f.kind === "none");
-  const handDrawn = drawnLand.length > 0;
+  // A world drawn by hand starts from plain sea: its drawn land covers 8 % of the map or more, and no
+  // land is asked for without points. A few islands painted on a generated world (the land brush,
+  // slice 3.3), or a requested landmass that got points, keep the template around them.
+  const drawnArea = drawnLand.reduce((a, f) => a + outlineArea(f.points), 0);
+  const asksForLand = requests.length > 0 || m.generate.some((x) => x.type === "landmass");
+  const handDrawn = !asksForLand && drawnArea >= 0.08 * g.width * g.height;
+  const fixedLand = drawnLand.length > 0;
   // 1. base: a template, or plain sea around hand-drawn land
   if (!handDrawn) applySteps(g, h, parseTemplate(TEMPLATES[templateFor(m, requests.length > 0)]), rnd, seed);
   else h.fill(8);
@@ -132,7 +139,7 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
   });
   // 3. hand-drawn land and lakes are fixed (ADR 0005): land inside, a moat of sea around generated land
   const inside = new Uint8Array(g.n);
-  if (handDrawn) {
+  if (fixedLand) {
     for (let i = 0; i < g.n; i++) {
       for (const f of drawnLand) if (pointInPolygon(g.x[i], g.y[i], f.points)) { inside[i] = 1; break; }
       if (inside[i]) h[i] = Math.max(h[i], SEA_LEVEL + 3 + 16 * fbm((g.x[i] / g.width) * 7, (g.y[i] / g.height) * 3.5, seed + 7, 4));

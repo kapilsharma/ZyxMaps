@@ -3,6 +3,7 @@
 // Engine code: no Obsidian, no DOM.
 import type { Feature } from "../model/map.ts";
 import { anchorOf, translated } from "../geometry/hit.ts";
+import { strokeShape, paint, type PaintResult } from "../geometry/brush.ts";
 import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer } from "./edit.ts";
 
 export type EditResult = { text: string } | { refused: string };
@@ -91,3 +92,55 @@ function setFeaturePoints(text: string, f: Feature, points: number[]): EditResul
   if (f.section === "generated") return { text: upsertOverride(text, f.id, anchorOf(f)!, [], points) };
   return { text: setPoints(text, f.id, points) };
 }
+
+/** What the brush paints (D1): land or water on landmasses and lakes, forest, or districts on a city map. */
+export type BrushTarget = "land" | "water" | "forest" | "clear-forest" | "district" | "clear-district";
+
+/**
+ * Paint a brush stroke (flat x,y in map units, round brush of `radius`) into the file, as one edit.
+ * Shapes the stroke touches are joined or cut by polygon operations; the author's own shapes get new
+ * points, generated ones an override (ADR 0006), inherited ones are left alone. Land painted over a
+ * lake shrinks the lake; water painted inside land makes or grows a lake. With `bounds` (the map's
+ * width and height), nothing is painted past the edge of the map.
+ */
+export function paintFeatures(text: string, features: Feature[], target: BrushTarget, stroke: number[], radius: number, bounds?: [number, number]): EditResult {
+  const shape = strokeShape(stroke, radius, bounds);
+  if (!shape.length) return { refused: "The brush is outside the map." };
+  const minArea = (radius * 0.5) ** 2;
+  const editable = (f: Feature) => f.kind === "area" && f.section !== "inherited" && f.points.length >= 6;
+  const land = features.filter((f) => f.type === "landmass" && editable(f));
+  const byId = new Map(features.map((f) => [f.id, { ...f }]));
+  let t = text; let touched = 0;
+  // newType: the statement for a new shape, like `forest()` or `sea(kind=lake)`; base: its id
+  const apply = (res: PaintResult, base: string, newType: string, layer: string) => {
+    for (const [id, pts] of res.changed) { const f = byId.get(id)!; const r = setFeaturePoints(t, f, pts); if ("text" in r) { t = r.text; f.points = pts; touched++; } }
+    for (const id of res.removed) { const r = deleteFeatureOnMap(t, byId.get(id)!); byId.delete(id); if ("text" in r) { t = r.text; touched++; } }
+    for (const pts of res.created) {
+      const id = freeId(t, base); t = addToLayer(t, layer, [`${id} is ${newType}:`, ...coordLinesFor(pts)]); touched++;
+      byId.set(id, { id, type: newType.split("(")[0], label: "", section: "layer", layer: null, kind: "area", points: pts, rank: 2, hidden: false, attrs: newType.includes("lake") ? { kind: "lake" } : {}, line: 0 } as Feature);
+    }
+  };
+  const current = (type: string, lake = false) => [...byId.values()].filter((f) => f.type === type && editable(f) && (!lake || f.attrs.kind === "lake"));
+  const lakeHoles = (holes: number[][]) => { // each hole joins the lakes it touches, or becomes a new lake
+    for (const h of holes) apply(paint(current("sea", true), [[ringOf(h)]], "add", minArea), "lake", "sea(kind=lake)", "terrain");
+  };
+  try {
+    if (target === "land") {
+      const r = paint(land, shape, "add", minArea); apply(r, "landmass", "landmass()", "terrain");
+      apply(paint(current("sea", true), shape, "erase", minArea), "lake", "sea(kind=lake)", "terrain");
+      lakeHoles(r.holes);
+    } else if (target === "water") {
+      const r = paint(land, shape, "erase", minArea); apply(r, "landmass", "landmass()", "terrain");
+      lakeHoles(r.holes);
+    } else {
+      const type = target.endsWith("forest") ? "forest" : "district";
+      apply(paint(current(type), shape, target.startsWith("clear-") ? "erase" : "add", minArea), type, `${type}()`, type === "forest" ? "terrain" : "districts");
+    }
+  } catch (e) {
+    return { refused: `The brush could not join these shapes (${(e as Error).message}).` };
+  }
+  if (!touched) return { refused: target === "water" || target.startsWith("clear-") ? "Nothing to erase here." : "Nothing changed." };
+  return { text: t };
+}
+
+const ringOf = (p: number[]): [number, number][] => { const r: [number, number][] = []; for (let i = 0; i + 1 < p.length; i += 2) r.push([p[i], p[i + 1]]); r.push(r[0]); return r; };

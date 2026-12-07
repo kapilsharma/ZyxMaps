@@ -15,7 +15,7 @@ Rules from the ADRs:
 | --- | --- | --- | --- |
 | 3.1 | Select and edit | Text-edit engine (set an attribute, move points, replace a feature's points, delete, add a feature to a layer, add or update an override); hit-testing; selection highlight; an inspector to rename, re-rank and delete; drag to move; undo and redo of map edits; edits to generated features written as overrides with `at=`; generated content kept on screen while the next generation runs | Done |
 | 3.2 | Lines | Draw rivers (taper; optional snap to flow downhill) and roads, paths and sea routes by type (D2, D4); freehand strokes simplified; edit the points of a line or area | Done |
-| 3.3 | Land and water brush | Paint land and water (D1): the brush works on a raster, traced back into vector coastlines and merged with the landmass under it; the same brush for forests and districts | |
+| 3.3 | Land and water brush | Paint land and water (D1), merged with the shapes under it by polygon operations; the same brush for forests and districts | Done |
 | 3.4 | Stamps and scatter | Mountains, hills and forests as stamps and scatter brushes (D3); custom stamp sets, possibly drawn in Zyxd (D8) | |
 | 3.5 | Labels and regions | Place labels, including along a curve (D6); borders and named regions (D5, Should) | |
 | 3.6 | Acceptance | Hand edits survive regeneration on Thettana: edit, change the seed or intent, regenerate, check every edit (the experiment ADR 0006 asks for) | |
@@ -36,6 +36,11 @@ Rules from the ADRs:
 - **Flow downhill** (D2): with the option on, a click on land makes a river that runs down the terrain to the sea. The view builds a 256-column height grid from the generated terrain (nearest land cell), fills its depressions with a priority flood so every cell drains, and follows the water down. The path is simplified and smoothed like generated rivers.
 - **Points of a line or area** show as handles on the selected feature when they are at least 10 px apart on screen on average, and at most 400 of them. Drag a handle to move the point; Alt-click it to remove it (a line keeps 2 points, an area 3). Generated features get an override with the new points.
 - **Hand-drawn rivers taper** from 0.4 to their `width=` (default 1.2), like generated ones (slice 2.3).
+
+- **The brush joins shapes with polygon operations, not a raster** (slice 3.3). The plan was to paint on a raster and trace it back into a coastline. Tracing again would also smooth the coast away from the stroke and lose hand-drawn detail, so the stroke instead becomes a polygon (a disc per point, joined along the path) and is combined with the shapes it touches: union to paint, difference to erase. This uses [polygon-clipping](https://github.com/mfogel/polygon-clipping) 0.15.7 (MIT; its dependencies robust-predicates, Unlicense, and splaytree, MIT), added to the engine's list of allowed libraries.
+- **Brush** (B): targets Land, Water, Forest and Clear forest (on city and district maps also District and Clear district). Alt paints the opposite target. The size is in screen pixels (4–120; `[` and `]` change it), so the brush feels the same at any zoom. A stroke is one edit and one undo step. Nothing is painted past the edge of the map.
+- **What a stroke changes:** painting land joins every landmass it touches. The largest keeps its id and the others are merged into it (removed). Land painted in open sea becomes a new `landmass_N` in the `terrain` layer, unnamed, so generation names it. Painting water cuts landmasses. A piece cut off becomes a new landmass, and water painted inside land becomes a lake (`lake_N is sea(kind=lake)`), or grows a lake it touches. Land painted over a lake shrinks or removes it. The author's shapes get new points; generated ones get an override with points (ADR 0006).
+- **Drawn islands keep the generated world.** Until now, any hand-drawn landmass made generation start from plain sea instead of a template, so one painted island would have wiped a generated world. Now a world counts as drawn by hand only when its drawn land covers at least 8 % of the map and no landmass is asked for without points. Thettana is unchanged. Generator version 0.2.1.
 
 ## Results (slice 3.1)
 
@@ -72,3 +77,21 @@ Open points:
 - Deleting a feature that others refer to (`near=cape_vell`) leaves a broken reference, which the problems list shows. The editor could warn first.
 - Nothing stops a settlement being dragged into water; a warning would help.
 
+
+## Results (slice 3.3)
+
+Same check, continued (real mouse and keyboard events in a sandboxed Obsidian).
+
+| Step | Result |
+| --- | --- |
+| B, Land, a stroke in open sea | `landmass_1 is landmass():` with 44 points; generation names it and gives it biomes and a town; the 6 generated landmasses stay ([screenshot](m3-data/brush-island.png), [stroke preview](m3-data/brush-stroke.png)) |
+| Alt-click inside it (water) | `lake_1 is sea(kind=lake):` |
+| Water across a generated coast | `edit generated.landmass.1(at=…):` with the new outline; the cached generation is reused ([screenshot](m3-data/brush-coast.png)) |
+| Forest from a generated forest's edge | `edit generated.forest.1(at=…):` with the grown outline ([screenshot](m3-data/brush-forest.png)) |
+| Ctrl+Z | Undoes the last stroke only |
+| Problems | None at any step. A first run painted a forest past the map's top edge (warning ZYXM028), so strokes are now clipped to the map. |
+| Engine tests | 76 pass, incl. 9 for the brush: discs and capsules, joins keep the largest id, cuts split and leave holes, new islands and lakes, a coast grows with only its block of points changed, generated shapes get overrides, clipping to the map, a drawn island keeps the generated world |
+
+Open points:
+- Land painted onto a generated landmass is drawn with the land colour, but gets no relief or biome until that ground is generated: overrides change the outline only, after generation. Painting on a landmass named in the file writes its points, which makes it hand-drawn, and the terrain follows.
+- Merging two landmasses keeps the larger one's id and drops the other, with its name. Anything that refers to the dropped one (`on=`, `near=`) then shows as a broken reference.

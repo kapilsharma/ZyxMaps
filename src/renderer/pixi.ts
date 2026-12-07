@@ -205,16 +205,27 @@ export class PixiRenderer implements MapRenderer {
   /** Highlight a feature, optionally shifted by (dx, dy) map units while it is being dragged. */
   setSelection(f: Feature | null, dx = 0, dy = 0, handles = false) { this.selection = f ? { f, dx, dy, handles } : null; }
   /** A line being drawn (map units), with the points clicked so far marked. */
-  setDraft(points: number[] | null, color = 0x2f80ed) { this.draft = points && points.length >= 2 ? { points, color } : null; }
-  private draft: { points: number[]; color: number } | null = null;
+  setDraft(points: number[] | null, color = 0x2f80ed, brush = 0) { this.draft = points && points.length >= 2 ? { points, color, brush } : null; }
+  private draft: { points: number[]; color: number; brush: number } | null = null;
+  /** The brush outline under the pointer: centre and radius in map units, or null. */
+  setCursor(c: [number, number, number] | null) { this.cursor = c; }
+  private cursor: [number, number, number] | null = null;
 
   private drawSelection(cam: Camera) {
     const o = this.overlay; o.clear();
     if (this.draft) {
       const d = this.draft; const pts: number[] = [];
       for (let i = 0; i < d.points.length; i += 2) pts.push((d.points[i] - cam.ox) * cam.scale, (d.points[i + 1] - cam.oy) * cam.scale);
-      o.poly(pts, false).stroke({ width: 4, color: 0xffffff, alpha: 0.7 }).poly(pts, false).stroke({ width: 2, color: d.color });
-      if (d.points.length <= 400) for (let i = 0; i < pts.length; i += 2) o.circle(pts[i], pts[i + 1], 3).fill(d.color);
+      if (d.brush > 0) { // a brush stroke: as wide as the brush, see-through
+        const w = d.brush * 2 * cam.scale;
+        if (pts.length === 2) o.circle(pts[0], pts[1], w / 2).fill({ color: d.color, alpha: 0.45 });
+        else o.poly(pts, false).stroke({ width: w, color: d.color, alpha: 0.45, cap: "round", join: "round" });
+      } else o.poly(pts, false).stroke({ width: 4, color: 0xffffff, alpha: 0.7 }).poly(pts, false).stroke({ width: 2, color: d.color });
+      if (!d.brush && d.points.length <= 400) for (let i = 0; i < pts.length; i += 2) o.circle(pts[i], pts[i + 1], 3).fill(d.color);
+    }
+    if (this.cursor) {
+      const [x, y, r] = this.cursor; const cx = (x - cam.ox) * cam.scale, cy = (y - cam.oy) * cam.scale, cr = r * cam.scale;
+      o.circle(cx, cy, cr).stroke({ width: 3, color: 0xffffff, alpha: 0.8 }).circle(cx, cy, cr).stroke({ width: 1.5, color: 0x333333 });
     }
     const sel = this.selection; if (!sel) return;
     const { f, dx, dy } = sel; const s = cam.scale;

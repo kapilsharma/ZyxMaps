@@ -1,6 +1,6 @@
 // ADR 0004: src/engine has no Obsidian, DOM or Pixi dependencies, and uses erasable TypeScript only.
 // Pure libraries are allowed only when listed here, so each new engine dependency is a deliberate choice.
-const ALLOWED = new Set(["delaunator"]); // ISC, used by the cell graph (ADR 0005)
+const ALLOWED = new Set(["delaunator", "polygon-clipping"]); // ISC, cell graph (ADR 0005); MIT, land brush (M3)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

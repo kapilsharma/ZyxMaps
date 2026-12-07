@@ -1,5 +1,6 @@
 // Map editing in the view (M3): select, move, rename, re-rank, delete, undo and redo (slice 3.1);
-// draw rivers and roads, flow downhill, edit the points of a line or area (slice 3.2).
+// draw rivers and roads, flow downhill, edit the points of a line or area (slice 3.2); the land, water,
+// forest and district brush (slice 3.3).
 // Every change is a text edit made by the engine (ADR 0002, 0006); this class only turns gestures into
 // those edits and keeps the undo history.
 import { Notice, setIcon } from "obsidian";
@@ -8,7 +9,7 @@ import { hitTest } from "../engine/geometry/hit.ts";
 import { simplifyOpen } from "../engine/geometry/simplify.ts";
 import { chaikinOpen } from "../engine/geometry/line.ts";
 import { heightGrid, downhillPath, type HeightGrid } from "../engine/geometry/downhill.ts";
-import { addLine, deleteFeatureOnMap, moveFeature, moveVertex, removeVertex, renameFeature, rerankFeature, type EditResult } from "../engine/format/featureEdit.ts";
+import { addLine, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
 import type { Camera } from "../renderer/camera.ts";
 import type { PixiRenderer } from "../renderer/pixi.ts";
 
@@ -26,26 +27,33 @@ export interface EditorHost {
   panned(): void;
 }
 
-export type Tool = "select" | "river" | "road";
+export type Tool = "select" | "river" | "road" | "brush";
 const ROAD_KINDS = ["highway", "road", "path", "sea-route"];
 const TYPE_NAMES: Record<string, string> = { landmass: "Landmass", sea: "Water", river: "River", "mountain-range": "Mountain range", forest: "Forest", settlement: "Settlement", road: "Road", label: "Label", marker: "Marker", district: "District", wall: "Wall", building: "Building", route: "Route" };
 const HINTS: Record<Tool, string> = {
   select: "",
   river: "River: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
   road: "Road: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
+  brush: "Brush: drag to paint. Alt paints the opposite (water, clearing). [ and ] change the size. Right-drag pans.",
 };
+const BRUSH_NAMES: Record<BrushTarget, string> = { land: "Land", water: "Water", forest: "Forest", "clear-forest": "Clear forest", district: "District", "clear-district": "Clear district" };
+const OPPOSITE: Record<BrushTarget, BrushTarget> = { land: "water", water: "land", forest: "clear-forest", "clear-forest": "forest", district: "clear-district", "clear-district": "district" };
+const BRUSH_COLOR: Record<BrushTarget, number> = { land: 0xb59b6d, water: 0x4f7fa3, forest: 0x4c7a3d, "clear-forest": 0xc9b98f, district: 0xa0614a, "clear-district": 0xd8d0c0 };
 
 type Drag =
   | { mode: "pan"; sx: number; sy: number; moved: boolean; hit: Feature | null }
   | { mode: "move"; sx: number; sy: number; wx: number; wy: number; moved: boolean; dx: number; dy: number }
   | { mode: "vertex"; sx: number; sy: number; moved: boolean; index: number; x: number; y: number }
-  | { mode: "stroke"; sx: number; sy: number; moved: boolean; points: number[] };
+  | { mode: "stroke"; sx: number; sy: number; moved: boolean; points: number[]; alt?: boolean };
 
 export class MapEditor {
   selected: string | null = null;
   tool: Tool = "select";
   roadKind = "road";
   flowDownhill = false;
+  brushTarget: BrushTarget = "land";
+  /** Brush radius in screen pixels: the same feel at any zoom. */
+  brushSize = 24;
   private undoStack: string[] = [];
   private redoStack: string[] = [];
   private panel: HTMLElement;
@@ -68,6 +76,7 @@ export class MapEditor {
     register(el, "pointermove", (e: PointerEvent) => this.move(e));
     register(el, "pointerup", (e: PointerEvent) => this.up(e));
     register(el, "keydown", (e: KeyboardEvent) => this.key(e));
+    register(el, "pointerleave", () => { if (this.tool === "brush") { this.host.renderer?.setCursor(null); this.host.redraw(); } });
     register(el, "contextmenu", (e: MouseEvent) => { if (this.tool !== "select") e.preventDefault(); });
   }
 
@@ -96,14 +105,14 @@ export class MapEditor {
   // ---- tools
 
   setTool(t: Tool) {
-    this.tool = t; this.cancelDraft();
+    this.tool = t; this.cancelDraft(); this.host.renderer?.setCursor(null);
     if (t !== "select") this.select(null);
     this.renderToolbar(); this.host.mapEl.focus({ preventScroll: true });
   }
 
   private renderToolbar() {
     const tb = this.toolbar; tb.empty();
-    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", "Draw a road (O)"]];
+    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", "Draw a road (O)"], ["brush", "brush", "Paint land, water, forest or districts (B)"]];
     for (const [t, icon, title] of tools) {
       const b = tb.createEl("button", { cls: "clickable-icon" + (this.tool === t ? " is-active" : ""), attr: { "aria-label": title, title } });
       setIcon(b, icon); b.onclick = () => this.setTool(t);
@@ -118,9 +127,23 @@ export class MapEditor {
       const s = o.createEl("select"); for (const k of ROAD_KINDS) s.createEl("option", { text: k.replace("-", " "), value: k }).selected = k === this.roadKind;
       s.onchange = () => { this.roadKind = s.value; this.host.mapEl.focus(); };
     }
+    if (this.tool === "brush") {
+      const s = o.createEl("select"); const city = this.host.model()?.level === "city" || this.host.model()?.level === "district";
+      const targets: BrushTarget[] = city ? ["land", "water", "district", "clear-district", "forest", "clear-forest"] : ["land", "water", "forest", "clear-forest"];
+      for (const k of targets) s.createEl("option", { text: BRUSH_NAMES[k], value: k }).selected = k === this.brushTarget;
+      s.onchange = () => { this.brushTarget = s.value as BrushTarget; this.host.mapEl.focus(); };
+      const l = o.createEl("label", { cls: "zyx-maps-brush-size" }); l.appendText(" Size ");
+      const r = l.createEl("input", { type: "range", attr: { min: "4", max: "120", step: "1" } }); r.value = String(this.brushSize);
+      r.oninput = () => { this.brushSize = +r.value; };
+    }
     this.hint.setText(this.hintText()); this.hint.toggle(this.tool !== "select");
   }
   private hintText() { return this.tool === "river" && this.flowDownhill ? "River: click where it starts; it runs downhill to the sea." : HINTS[this.tool]; }
+
+  private brushPreview(points: number[], alt?: boolean) {
+    const target = alt ? OPPOSITE[this.brushTarget] : this.brushTarget;
+    this.host.renderer?.setDraft(points, BRUSH_COLOR[target], this.brushSize / this.host.cam.scale); this.host.redraw();
+  }
 
   private cancelDraft() { this.clicks = []; this.host.renderer?.setDraft(null); this.host.redraw(); }
 
@@ -168,6 +191,7 @@ export class MapEditor {
     const base = { sx: e.clientX, sy: e.clientY, moved: false };
     if (e.button !== 0) { this.drag = { mode: "pan", ...base, hit: null }; return; }
     const [wx, wy] = this.world(e);
+    if (this.tool === "brush") { this.drag = { mode: "stroke", ...base, points: [wx, wy], alt: e.altKey }; this.brushPreview([wx, wy], e.altKey); return; }
     if (this.tool !== "select") {
       if (this.tool === "river" && this.flowDownhill) { this.riverFrom(wx, wy); return; }
       this.drag = { mode: "stroke", ...base, points: [wx, wy] }; return;
@@ -184,12 +208,14 @@ export class MapEditor {
   }
 
   private move(e: PointerEvent) {
+    if (this.tool === "brush") { const [x, y] = this.world(e); this.host.renderer?.setCursor([x, y, this.brushSize / this.host.cam.scale]); if (!this.drag) this.host.redraw(); }
     const d = this.drag; if (!d) return;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 3) d.moved = true;
     if (d.mode === "stroke") {
       const [x, y] = this.world(e); const p = d.points; const last = this.host.cam.toScreen(p[p.length - 2], p[p.length - 1]);
       const b = this.host.mapEl.getBoundingClientRect();
       if (Math.hypot(last[0] - (e.clientX - b.left), last[1] - (e.clientY - b.top)) > 3) p.push(x, y);
+      if (this.tool === "brush") { this.brushPreview(p, d.alt); return; }
       if (d.moved) { this.host.renderer?.setDraft(p, this.tool === "road" ? 0x8a6d4b : 0x4f7fa3); this.host.redraw(); }
       return;
     }
@@ -203,6 +229,13 @@ export class MapEditor {
 
   private up(_e: PointerEvent) {
     const d = this.drag; this.drag = null; if (!d) return;
+    if (d.mode === "stroke" && this.tool === "brush") {
+      this.host.renderer?.setDraft(null);
+      const m = this.host.model(); if (!m) return;
+      const target = d.alt ? OPPOSITE[this.brushTarget] : this.brushTarget;
+      this.apply(paintFeatures(this.host.text(), m.features, target, d.points, this.brushSize / this.host.cam.scale, [m.width, m.height]));
+      return;
+    }
     if (d.mode === "stroke") {
       if (d.moved && d.points.length >= 4) { this.commitLine(d.points); this.cancelDraft(); return; } // a freehand stroke
       this.clicks.push(d.points[0], d.points[1]); // a click: one more point of the line
@@ -227,6 +260,8 @@ export class MapEditor {
     if (k === "v") return this.setTool("select");
     if (k === "r") return this.setTool("river");
     if (k === "o") return this.setTool("road");
+    if (k === "b") return this.setTool("brush");
+    if (this.tool === "brush" && (e.key === "[" || e.key === "]")) { this.brushSize = Math.max(4, Math.min(120, Math.round(this.brushSize * (e.key === "]" ? 1.25 : 0.8)))); this.renderToolbar(); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && this.feature()) { e.preventDefault(); this.deleteSelected(); }
   }
 

@@ -67,4 +67,4 @@ Open `ZyxMapsDocs/` as a vault in Obsidian to try the plugin. Code layout and ru
 
 ## Credits and license
 
-MIT. Uses [PixiJS](https://pixijs.com/) (MIT). World generation (from M2) is guided by [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT); any reused algorithm or data is credited where it is used.
+MIT. Uses [PixiJS](https://pixijs.com/) (MIT), [Delaunator](https://github.com/mapbox/delaunator) (ISC) and [polygon-clipping](https://github.com/mfogel/polygon-clipping) (MIT). World generation (from M2) is guided by [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT); any reused algorithm or data is credited where it is used.

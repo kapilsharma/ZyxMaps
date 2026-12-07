@@ -115,6 +115,54 @@ try {
   const nAfter = await c.eval(`return window.__v.model.features.find(f => f.id === 'river_1').points.length / 2`);
   step("Drag a point of river_1, then Alt-click removes it", { vertexMoved, pointsBefore: nBefore, pointsAfter: nAfter, ...(await state()) });
   await shot("vertex.png");
+
+  // ---- slice 3.3: the brush
+  const inPoly = `const inPoly = (x, y, p) => { let c = false; const n = p.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { if ((p[i*2+1] > y) !== (p[j*2+1] > y) && x < (p[j*2] - p[i*2]) * (y - p[i*2+1]) / (p[j*2+1] - p[i*2+1]) + p[i*2]) c = !c; } return c; };`;
+  const genLand = () => c.eval(`return window.__v.model.features.filter(f => f.type === 'landmass' && f.section === 'generated').length`);
+  // open sea far from any land: the grid point farthest from every landmass outline point
+  await key("b", "KeyB", 66);
+  const [sx0, sy0, scale] = await c.eval(`${inPoly} const v = window.__v; v.fit(); const m = v.model; const land = m.features.filter(f => f.type === 'landmass' && f.kind === 'area');
+    let best = null, bd = -1; for (let gx = 0.1; gx < 0.9; gx += 0.04) for (let gy = 0.15; gy < 0.85; gy += 0.04) { const x = gx * m.width, y = gy * m.height; if (land.some(f => inPoly(x, y, f.points))) continue; let d = Infinity; for (const f of land) for (let i = 0; i < f.points.length; i += 8) d = Math.min(d, Math.hypot(f.points[i] - x, f.points[i+1] - y)); if (d > bd) { bd = d; best = [x, y]; } }
+    const [sx, sy] = v.cam.toScreen(best[0], best[1]); v.cam.zoomAt(2, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true; const b = v.mapEl.getBoundingClientRect(); const [qx, qy] = v.cam.toScreen(best[0], best[1]); return [b.left + qx, b.top + qy, v.cam.scale];`);
+  await sleep(400);
+  const genBefore = await genLand();
+  await c.eval(`window.__v.mapEditor.brushSize = 30; window.__v.mapEditor.brushTarget = 'land';`);
+  // 12. paint an island in open sea
+  await mouse("mouseMoved", sx0 - 60, sy0);
+  await mouse("mousePressed", sx0 - 60, sy0, 1); for (let k = 1; k <= 12; k++) await mouse("mouseMoved", sx0 - 60 + k * 10, sy0 + 15 * Math.sin(k / 2), 1);
+  await shot("brush-stroke.png");
+  await mouse("mouseReleased", sx0 + 60, sy0);
+  const island = await waitSaved((t) => t.includes("\n  landmass_1 is landmass():\n    "));
+  await c.eval(`const v = window.__v; const t = performance.now(); while (!v.model.features.find(f => f.id === 'landmass_1')?.label && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 50));`); await sleep(300);
+  step("Brush, Land: a stroke in open sea makes landmass_1; the generated world stays", { island, points: await c.eval(`return window.__v.model.features.find(f => f.id === 'landmass_1')?.points.length / 2`), named: await c.eval(`return window.__v.model.features.find(f => f.id === 'landmass_1')?.label`), generatedLandBefore: genBefore, generatedLandAfter: await genLand(), ...(await state()) });
+  await shot("brush-island.png");
+  // 13. Alt-paint water in its middle: a lake
+  await c.eval(`window.__v.mapEditor.brushSize = 10;`);
+  await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: sx0, y: sy0, button: "left", buttons: 1, clickCount: 1, modifiers: 1 });
+  await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: sx0, y: sy0, button: "left", buttons: 0, clickCount: 1, modifiers: 1 });
+  const lake = await waitSaved((t) => t.includes("\n  lake_1 is sea(kind=lake):\n    "));
+  step("Alt + brush: water inside the island makes lake_1", { lake, ...(await state()) });
+  // 14. erase part of a generated landmass with Water: an override with points
+  const [gx, gy, gid] = await c.eval(`const v = window.__v; const f = v.model.features.filter(f => f.type === 'landmass' && f.section === 'generated').sort((a, b) => b.points.length - a.points.length)[0]; const i = Math.floor(f.points.length / 4) * 2; const [sx, sy] = v.cam.toScreen(f.points[i], f.points[i+1]); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true; const [qx, qy] = v.cam.toScreen(f.points[i], f.points[i+1]); const b = v.mapEl.getBoundingClientRect(); return [b.left + qx, b.top + qy, f.id];`);
+  await sleep(400);
+  await c.eval(`window.__v.mapEditor.brushTarget = 'water'; window.__v.mapEditor.brushSize = 25;`);
+  await mouse("mousePressed", gx - 20, gy, 1); for (let k = 1; k <= 6; k++) await mouse("mouseMoved", gx - 20 + k * 7, gy + k * 3, 1); await mouse("mouseReleased", gx + 22, gy + 18);
+  const override = await waitSaved((t) => t.includes(`edit ${gid}(at="`));
+  step("Brush, Water on a generated coast: an override with new points", { gid, override, ...(await state()) });
+  await shot("brush-coast.png");
+  // 15. forest
+  await c.eval(`window.__v.mapEditor.brushTarget = 'forest'; window.__v.mapEditor.brushSize = 20;`);
+  // from the edge of a generated forest outwards: the forest grows (an override with its new outline)
+  const [fx, fy, fid] = await c.eval(`const v = window.__v; v.fit(); const f = v.model.features.filter(f => f.type === 'forest' && f.section === 'generated').sort((a, b) => b.points.length - a.points.length)[0]; const i = Math.floor(f.points.length / 4) * 2; const [sx, sy] = v.cam.toScreen(f.points[i], f.points[i+1]); v.cam.zoomAt(3, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true; const [qx, qy] = v.cam.toScreen(f.points[i], f.points[i+1]); const b = v.mapEl.getBoundingClientRect(); return [b.left + qx, b.top + qy, f.id];`);
+  await sleep(400);
+  await mouse("mousePressed", fx, fy, 1); for (let k = 1; k <= 6; k++) await mouse("mouseMoved", fx + k * 5, fy + k * 2, 1); await mouse("mouseReleased", fx + 30, fy + 12);
+  const forest = await waitSaved((t) => t.includes(`edit ${fid}(at="`));
+  step("Brush, Forest: a stroke from a generated forest's edge grows it (override)", { fid, forest, ...(await state()) });
+  await shot("brush-forest.png");
+  // 16. one undo per stroke
+  const nowText = fileText(); await key("z", "KeyZ", 90, 2);
+  const undoOne = await waitSaved((t) => t !== nowText);
+  step("Ctrl+Z undoes one stroke", { undoOne, lake1Still: fileText().includes("lake_1 is sea") });
 } finally {
   fs.writeFileSync(path.join(OUT, "m3-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();
