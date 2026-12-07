@@ -37,6 +37,13 @@ export function reliefColor(h: number): number {
 }
 export const hexColor = (n: number) => "#" + n.toString(16).padStart(6, "0");
 
+/** Width factors along a river, sources to mouth: generated rivers carry their own; hand-drawn ones taper from 0.4 to width= (default 1.2). */
+export function riverWidths(f: { points: number[]; widths?: number[]; attrs: Record<string, string> }): number[] {
+  if (f.widths && f.widths.length === f.points.length / 2) return f.widths;
+  const n = f.points.length / 2, end = f.attrs.width ? +f.attrs.width : 1.2;
+  return Array.from({ length: n }, (_, i) => 0.4 + (end - 0.4) * Math.sqrt(i / Math.max(1, n - 1)));
+}
+
 export const AREA_ORDER = ["landmass", "sea", "forest", "district", "building"];
 export const LINE_ORDER = ["wall", "road", "river", "mountain-range", "route"];
 

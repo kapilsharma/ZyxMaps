@@ -6,6 +6,9 @@ import { buildGraph, findCell, neighbours, type CellGraph } from "./graph.ts";
 import { randomFor, between, type Random } from "./random.ts";
 import { SEA_LEVEL, TEMPLATES, applySteps, parseTemplate, ridgeThrough } from "./heightmap.ts";
 import { components, maskRings } from "./coast.ts";
+import { climate, type Climate } from "./climate.ts";
+import { water as computeWater, type Water } from "./rivers.ts";
+import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 
@@ -16,12 +19,17 @@ export interface Generated {
   version: string;
   /** New features (section "generated") and authored features that got their geometry here (by id). */
   features: Feature[];
-  filled: Map<string, number[]>;
+  filled: Map<string, Filled>;
   terrain: Terrain;
   timings: Record<string, number>;
   graph: CellGraph;
   h: Float32Array;
+  climate: Climate;
+  water: Water;
 }
+
+/** Geometry made for an authored feature that had none (a landmass, range or river asked for by name). */
+export interface Filled { kind: "area" | "line"; points: number[]; widths?: number[]; }
 
 export interface GenerateOptions { cells?: number; onProgress?: (step: string, done: number, total: number) => void; }
 
@@ -31,7 +39,7 @@ const REGION: Record<string, [number, number]> = {
   equator: [50, 50], "far-north": [50, 8], "far-south": [50, 92],
 };
 const SIZE: Record<string, number> = { tiny: 3, small: 7, medium: 12, large: 17, huge: 24 };
-const RANGE_HEIGHT: Record<string, number> = { low: 15, medium: 25, high: 35, towering: 48 };
+export const RANGE_HEIGHT: Record<string, number> = { low: 15, medium: 25, high: 35, towering: 48 };
 
 /** Which template the intent asks for, from words in the intent lines. */
 export function templateFor(m: MapModel, hasRequests: boolean): string {
@@ -137,7 +145,7 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
 
 export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const timings: Record<string, number> = {};
-  const steps = ["graph", "terrain", "coasts", "relief"];
+  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "relief"];
   let t = performance.now();
   const lap = (name: string, i: number) => { const now = performance.now(); timings[name] = now - t; t = now; opts.onProgress?.(name, i + 1, steps.length); };
   const seed = m.seed;
@@ -158,7 +166,8 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     if (!water[i]) genLand[i] = 1;
     else if (!ocean[wc.id[i]]) { genLand[i] = 1; lake[i] = 1; } // enclosed water: part of the land outline, drawn as a lake
   }
-  const features: Feature[] = []; const filled = new Map<string, number[]>();
+  const features: Feature[] = []; const filled = new Map<string, Filled>();
+  const landCells = new Map<string, number[]>(); // land cells of each requested or drawn landmass, by feature id
   const lc = components(g, genLand);
   const compOfRequest = new Map<number, string>();
   for (const [id, cell] of seeds) if (genLand[cell]) compOfRequest.set(lc.id[cell], id);
@@ -169,7 +178,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     if (!rings.length) continue;
     rings.sort((a, b) => b.length - a.length);
     const req = compOfRequest.get(k);
-    if (req) { filled.set(req, rings[0]); continue; }
+    if (req) { filled.set(req, { kind: "area", points: rings[0] }); const cs: number[] = []; for (let i = 0; i < g.n; i++) if (mask[i] && !lake[i]) cs.push(i); landCells.set(req, cs); continue; }
     features.push(genFeature("landmass", features.filter((f) => f.type === "landmass").length + 1, rings[0], { size: rings[0].length > 400 ? "large" : "small" }));
   }
   const lakeComp = components(g, lake);
@@ -179,6 +188,60 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     features.push(genFeature("sea", features.filter((f) => f.type === "sea").length + 1, rings[0], { kind: "lake" }));
   }
   lap("coasts", 2);
+  for (const f of m.features) if (f.type === "landmass" && f.kind === "area") { const cs: number[] = []; for (let i = 0; i < g.n; i++) if (inside[i] && pointInPolygon(g.x[i], g.y[i], f.points)) cs.push(i); landCells.set(f.id, cs); }
+
+  // ranges asked for without points (`spine is mountain-range(on=aurelan)`): a ridge along the land, kept inland
+  const rangeRnd = randomFor(seed, "ranges");
+  for (const f of m.features.filter((x) => x.type === "mountain-range" && x.kind === "none")) {
+    const cs = landCells.get(f.attrs.on ?? "") ?? largestLand(g, h); if (cs.length < 8) continue;
+    const path = inlandPath(g, h, cs); if (path.length < 3) continue;
+    const before = Uint8Array.from(h, (v) => (v < SEA_LEVEL ? 1 : 0));
+    ridgeThrough(g, h, path, RANGE_HEIGHT[f.attrs.height ?? "high"] ?? 35, rangeRnd);
+    for (let i = 0; i < g.n; i++) if (before[i]) h[i] = Math.min(h[i], SEA_LEVEL - 1); // a ridge never makes new land
+    const pts: number[] = []; for (const c of path) pts.push(g.x[c], g.y[c]);
+    filled.set(f.id, { kind: "line", points: chaikinOpen(pts, 2).points });
+  }
+  lap("ranges", 3);
+
+  const cl = climate(g, h);
+  lap("climate", 4);
+
+  // rivers: hand-drawn ones are carved in, so generated tributaries flow into them
+  const drawnRiver = new Uint8Array(g.n);
+  for (const f of m.features.filter((x) => x.type === "river" && x.kind === "line")) {
+    const p = f.points;
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const steps2 = Math.max(1, Math.ceil(Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) / (g.spacing / 2)));
+      for (let t = 0; t <= steps2; t++) { const c = findCell(g, p[k] + ((p[k + 2] - p[k]) * t) / steps2, p[k + 1] + ((p[k + 3] - p[k + 1]) * t) / steps2); if (h[c] >= SEA_LEVEL) { drawnRiver[c] = 1; h[c] = Math.max(SEA_LEVEL + 0.5, h[c] - 3); } }
+    }
+  }
+  const genRivers = m.generate.find((x) => x.type === "river");
+  const w = computeWater(g, h, cl.prec, { drawnRiver, maxRivers: genRivers?.attrs.count ? Number(genRivers.attrs.count) : undefined });
+  const rivers = [...w.rivers].sort((x, y) => y.flow - x.flow);
+  // named rivers without points take the best matching generated river (G7)
+  for (const f of m.features.filter((x) => x.type === "river" && x.kind === "none")) {
+    const from = m.features.find((x) => x.id === f.attrs.from), to = m.features.find((x) => x.id === f.attrs.to);
+    const fromPts = from ? (filled.get(from.id)?.points ?? from.points) : [], toPts = to ? (filled.get(to.id)?.points ?? to.points) : [];
+    let best = -1, bestScore = Infinity;
+    rivers.forEach((r, k) => {
+      if (r.mouth === "river") return;
+      const n2 = r.points.length;
+      let score = -Math.log(1 + r.flow) * g.spacing * 4;
+      if (fromPts.length) score += distanceToLine(r.points[0], r.points[1], fromPts);
+      if (toPts.length > 2) score += distanceToLine(r.points[n2 - 2], r.points[n2 - 1], toPts);
+      if (score < bestScore) { bestScore = score; best = k; }
+    });
+    if (best >= 0) { const r = rivers.splice(best, 1)[0]; filled.set(f.id, { kind: "line", points: r.points, widths: r.widths }); }
+  }
+  rivers.forEach((r, k) => features.push({ ...genFeature("river", k + 1, r.points, {}), kind: "line", rank: r.flow >= 8 ? 2 : r.flow >= 3 ? 3 : 4, widths: r.widths }));
+  const lakesFromRivers = components(g, w.lake);
+  for (let k = 0; k < lakesFromRivers.count; k++) {
+    const mask = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) if (lakesFromRivers.id[i] === k) mask[i] = 1;
+    const rings = maskRings(g, mask, 2); if (!rings.length) continue;
+    features.push(genFeature("sea", features.filter((x) => x.type === "sea").length + 1, rings[0], { kind: "lake" }));
+  }
+  lap("rivers", 5);
+
   // relief: every land cell (drawn or generated), for shading
   const starts: number[] = [0]; const polys: number[] = []; const height: number[] = [];
   for (let i = 0; i < g.n; i++) {
@@ -186,18 +249,55 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     for (let k = g.cellStart[i]; k < g.cellStart[i + 1]; k++) polys.push(g.vx[g.cellVerts[k]], g.vy[g.cellVerts[k]]);
     starts.push(polys.length); height.push(h[i]);
   }
-  lap("relief", 3);
-  const spacing = g.spacing;
+  lap("relief", 6);
   void handDrawn;
-  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), spacing }, timings, graph: g, h };
+  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w };
+}
+
+function largestLand(g: CellGraph, h: Float32Array): number[] {
+  const land = Uint8Array.from(h, (v) => (v >= SEA_LEVEL ? 1 : 0)); const c = components(g, land);
+  const size = new Int32Array(c.count); for (let i = 0; i < g.n; i++) if (c.id[i] >= 0) size[c.id[i]]++;
+  let best = 0; for (let k = 1; k < c.count; k++) if (size[k] > size[best]) best = k;
+  const out: number[] = []; for (let i = 0; i < g.n; i++) if (c.id[i] === best) out.push(i); return out;
+}
+
+/** A path across a piece of land between its two most distant inland cells, keeping away from the coast. */
+function inlandPath(g: CellGraph, h: Float32Array, cells: number[]): number[] {
+  const inSet = new Uint8Array(g.n); for (const c of cells) inSet[c] = 1;
+  // distance to the coast, in cells
+  const dist = new Int32Array(g.n).fill(-1); let frontier: number[] = [];
+  for (const c of cells) for (const q of neighbours(g, c)) if (!inSet[q] || h[q] < SEA_LEVEL) { dist[c] = 0; frontier.push(c); break; }
+  let d = 0;
+  while (frontier.length) { const next: number[] = []; d++; for (const c of frontier) for (const q of neighbours(g, c)) if (inSet[q] && dist[q] < 0) { dist[q] = d; next.push(q); } frontier = next; }
+  const deepest = Math.max(...cells.map((c) => dist[c]));
+  const core = cells.filter((c) => dist[c] >= Math.max(1, deepest * 0.5));
+  if (core.length < 2) return [];
+  // two far-apart core cells: from the first, the farthest; then from that, the farthest
+  const far = (from: number) => { let b = from, bd = -1; for (const c of core) { const dd = (g.x[c] - g.x[from]) ** 2 + (g.y[c] - g.y[from]) ** 2; if (dd > bd) { bd = dd; b = c; } } return b; };
+  const a = far(core[0]), b = far(a);
+  // cheapest path over the land, where cells near the coast cost more
+  const cost = new Float64Array(g.n).fill(Infinity), prev = new Int32Array(g.n).fill(-1); cost[a] = 0;
+  const open = new Set([a]);
+  while (open.size) {
+    let c = -1, cc = Infinity; for (const o of open) if (cost[o] < cc) { cc = cost[o]; c = o; }
+    open.delete(c); if (c === b) break;
+    for (const q of neighbours(g, c)) {
+      if (!inSet[q]) continue;
+      const step = 1 + 6 / (1 + Math.max(0, dist[q])); const nc = cost[c] + step;
+      if (nc < cost[q]) { cost[q] = nc; prev[q] = c; open.add(q); }
+    }
+  }
+  const path: number[] = []; for (let c = b; c >= 0; c = prev[c]) path.unshift(c);
+  return path[0] === a ? path : [];
 }
 
 function genFeature(type: string, n: number, points: number[], attrs: Record<string, string>): Feature {
+  // kind and rank are set by the caller where they differ (rivers are lines)
   return { id: `generated.${type}.${n}`, type, label: "", section: "generated", layer: null, kind: "area", points, rank: type === "landmass" ? 1 : 3, hidden: false, attrs, line: 0 };
 }
 
 /** The model with generated content merged in: requested features get their geometry, new ones are added. */
 export function withGenerated(m: MapModel, gen: Generated): MapModel {
-  const features = m.features.map((f) => (gen.filled.has(f.id) ? { ...f, kind: "area" as const, points: gen.filled.get(f.id)! } : f));
+  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return x ? { ...f, kind: x.kind, points: x.points, ...(x.widths ? { widths: x.widths } : {}) } : f; });
   return { ...m, features: [...features, ...gen.features], terrain: gen.terrain };
 }

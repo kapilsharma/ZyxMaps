@@ -26,6 +26,7 @@ try {
         v.renderer.draw(cam, now); if (++i < 2 * N + 90) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
       v.fit(); return dt;`);
     report[key].frames = stats(dt);
+    report[key].slowFrames = dt.map((d, i) => [i, Math.round(d)]).filter(([, d]) => d > 33).map(([i, d]) => `#${i} ${d} ms (${i < 240 ? "zoom in" : i < 330 ? "pan" : "zoom out"})`);
     await c.eval("const v = window.__v, cam = v.cam; cam.zoomAt(4, cam.w * 0.4, cam.h * 0.3); v.renderer.draw(cam, performance.now()); await new Promise(r => setTimeout(r, 500)); v.renderer.draw(cam, performance.now());");
     await sleep(300); await shot(`${key}-zoomed.png`);
   }

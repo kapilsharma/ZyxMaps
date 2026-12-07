@@ -12,7 +12,7 @@ import { SEA_LEVEL, parseTemplate } from "../src/engine/generate/heightmap.ts";
 
 const TM = path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps");
 const load = (f: string) => buildModel(parse(fs.readFileSync(path.join(TM, f), "utf8")).doc);
-const digest = (g: ReturnType<typeof generate>) => hashString(JSON.stringify({ h: Array.from(g.h, (v) => Math.round(v * 1000)), f: g.features.map((f) => [f.id, f.points.map((v) => Math.round(v * 100))]), filled: [...g.filled].map(([k, v]) => [k, v.length]) }));
+const digest = (g: ReturnType<typeof generate>) => hashString(JSON.stringify({ h: Array.from(g.h, (v) => Math.round(v * 1000)), f: g.features.map((f) => [f.id, f.points.map((v) => Math.round(v * 100))]), filled: [...g.filled].map(([k, v]) => [k, v.points.length]) }));
 
 test("cell graph: every cell has neighbours and a closed polygon; neighbours are symmetric", () => {
   const g = buildGraph(1000, 500, 2000, randomFor(1, "graph"));
@@ -39,7 +39,7 @@ test("one step's randomness does not depend on another's", () => {
 test("intent world: every requested landmass gets its own land; extra islands are generated", () => {
   const m = load("Intent/intent-world.zyxm");
   const g = generate(m);
-  assert.deepEqual([...g.filled.keys()].sort(), ["aurelan", "embers", "varn"]);
+  assert.deepEqual([...g.filled].filter(([, v]) => v.kind === "area").map(([k]) => k).sort(), ["aurelan", "embers", "varn"]);
   assert.ok(g.features.filter((f) => f.type === "landmass").length >= 2, "generate landmass(count=2)");
   const mm = withGenerated(m, g);
   assert.equal(mm.features.find((f) => f.id === "aurelan")!.kind, "area");
@@ -48,7 +48,7 @@ test("intent world: every requested landmass gets its own land; extra islands ar
 
 test("intent world: the crescent opens to the east", () => {
   const m = load("Intent/intent-world.zyxm"); const g = generate(m);
-  const ring = g.filled.get("aurelan")!;
+  const ring = g.filled.get("aurelan")!.points;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); x1 = Math.max(x1, ring[i]); y0 = Math.min(y0, ring[i + 1]); y1 = Math.max(y1, ring[i + 1]); }
   const cy = (y0 + y1) / 2;
@@ -80,4 +80,45 @@ test("generation of a world is well inside the 5 s target", () => {
 test("template language: steps parse, unknown steps are refused", () => {
   assert.deepEqual(parseTemplate("Hill 1-2 80-90 40-60 30-50 12\nSmooth 2"), [{ op: "hill", count: [1, 2], height: [80, 90], x: [40, 60], y: [30, 50], radius: 12 }, { op: "smooth", times: 2 }]);
   assert.throws(() => parseTemplate("Volcano 1"), /Unknown heightmap step/);
+});
+
+test("rivers run downhill and end at the sea, a lake or another river", () => {
+  for (const f of ["Intent/intent-world.zyxm", "Thettana/thettana.zyxm"]) {
+    const g = generate(load(f));
+    assert.ok(g.water.rivers.length >= 5, `${f}: ${g.water.rivers.length} rivers`);
+    for (const r of g.water.rivers) {
+      for (let k = 1; k < r.cells.length - 1; k++) assert.ok(g.water.filled[r.cells[k]] <= g.water.filled[r.cells[k - 1]] + 1e-6, `${f}: river climbs at ${r.cells[k]}`);
+      const last = r.cells[r.cells.length - 1];
+      if (r.mouth === "sea") assert.ok(g.h[last] < SEA_LEVEL, `${f}: mouth cell is not water`);
+      if (r.mouth === "lake") assert.equal(g.water.lake[last], 1);
+      assert.ok(r.widths.every((w, k) => k === 0 || w >= r.widths[k - 1] - 1e-9), `${f}: river gets narrower downstream`);
+    }
+  }
+});
+
+test("intent world: the range and the named river asked for by name get geometry", () => {
+  const m = load("Intent/intent-world.zyxm"); const g = generate(m);
+  const spine = g.filled.get("spine")!, river = g.filled.get("silverrun")!, aurelan = g.filled.get("aurelan")!;
+  assert.equal(spine.kind, "line"); assert.equal(river.kind, "line");
+  let inside = 0; for (let i = 0; i < spine.points.length; i += 2) if (pointInPolygon(spine.points[i], spine.points[i + 1], aurelan.points)) inside++;
+  assert.ok(inside / (spine.points.length / 2) > 0.9, "the Spine runs over Aurelan");
+  assert.ok(river.widths && river.widths.length === river.points.length / 2);
+});
+
+test("climate: colder towards the poles and up high; rain falls on land", async () => {
+  const { climate } = await import("../src/engine/generate/climate.ts");
+  const g = buildGraph(1000, 500, 2000, randomFor(3, "graph"));
+  const flat = new Float32Array(g.n).fill(30), high = new Float32Array(g.n).fill(80);
+  const a = climate(g, flat), b = climate(g, high);
+  let north = 0, eq = 0;
+  for (let i = 0; i < g.n; i++) { if (Math.abs(a.lat[i]) > 65) north = Math.min(north, a.temp[i]); if (Math.abs(a.lat[i]) < 3) eq = Math.max(eq, a.temp[i]); }
+  assert.ok(eq > 20 && north < 0, `equator ${eq}, far north ${north}`);
+  assert.ok(b.temp[0] < a.temp[0] - 20, "mountains are colder");
+  assert.ok(a.prec.every((p) => p >= 0));
+});
+
+test("thettana: hand-drawn rivers are kept; generated ones join them instead of doubling them", () => {
+  const m = load("Thettana/thettana.zyxm"); const g = generate(m);
+  assert.ok(!g.filled.has("silverrun"), "a drawn river keeps its own points");
+  assert.ok(g.water.rivers.every((r) => r.mouth !== "lake" || g.water.lake[r.cells.at(-1)!]));
 });

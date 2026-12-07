@@ -17,7 +17,7 @@ Rules from the ADRs:
 | --- | --- | --- | --- |
 | 2.1 | Foundation | Seeded random with sub-seeds per step; value noise; cell graph (jittered points, Delaunator, Voronoi cells, neighbours); pipeline runner with progress and timings; determinism and speed tests | Done |
 | 2.2 | Terrain | Heightmap steps in a small template language (hill, pit, range, trough, smooth, mask, add), after Azgaar's idea, written fresh; intent constraints for landmasses without geometry (`region`, `size`, `shape`, including crescents); hand-drawn land and lakes as fixed masks; hand-drawn ranges raise ridges; coastlines and lakes extracted as generated features; relief shading in the view and in SVG | Done |
-| 2.3 | Climate and water | Temperature (latitude, height); precipitation (prevailing winds, rain shadow); rivers by flow accumulation with depression filling; lakes; named rivers (`from`/`to`) honoured | |
+| 2.3 | Climate and water | Temperature (latitude, height); precipitation (prevailing winds, rain shadow); rivers by flow accumulation with depression filling; lakes; named rivers (`from`/`to`) honoured; ranges asked for by name; tapered rivers | Done |
 | 2.4 | Biomes | Biome matrix by temperature and moisture; forests from biomes; hand-drawn forests kept | |
 | 2.5 | Cultures and names | A few cultures with their own sound (G6); our own name corpora; Markov name generator; names for every unnamed feature | |
 | 2.6 | Settlements and roads | Placement by score (water, coast, fertility, spacing); named settlements first, at their hints (`place`, `on`, `near`, `region`); roads by least-cost paths (G2) | |
@@ -38,21 +38,31 @@ Rules from the ADRs:
 - **A crescent's size is its radius**, and the whole arc is kept inside the map near its region.
 - **Hand-drawn ranges are raised once along their whole line.** Raising each segment separately stacked the spreads into a band of maximum height.
 - **Relief is drawn blurred:** land cells coloured by height, rendered once into a blurred texture (Pixi) or under a Gaussian blur (SVG), and clipped to the coastlines. Sharp cell facets looked like a mosaic when zoomed in.
+- **Latitude:** world maps span 75° N (top) to 75° S (bottom) for now. Temperature is 28 °C at the equator, about 12 °C at 50° and −8 °C at 75°, minus 6.5 °C per km of height. Heights 20–100 map to 0–6,000 m.
+- **Winds and rain:** easterly trade winds below 30°, westerlies from 30° to 60°, polar easterlies above. Air takes up moisture over sea (more when warm) and drops more rain where it is forced uphill, which leaves rain shadows behind ranges. A latitude belt makes the equator wet and the land around 30° dry.
+- **Rivers:** depressions are filled with a priority flood, so every land cell drains. Depressions at least 1.5 deep and 3 cells big become lakes. A cell carries a river when it gathers the rain of about 7 average land cells. Rivers are traced from the highest sources first, so main stems come before tributaries, and are smoothed. `generate river(count=N)` keeps the N largest.
+- **Rivers taper** (D2): narrow at the source, wide at the mouth, with width from the flow. They are drawn as filled shapes in both renderers. Hand-drawn rivers taper from 0.4 to their `width=` (default 1.2).
+- **Hand-drawn rivers are carved in:** the cells under them are lowered, so generated rivers flow into them and stop there instead of running alongside.
+- **A range asked for by name** (`spine is mountain-range(on=aurelan)`) runs between the two most distant inland cells of its landmass, by the cheapest path that keeps away from the coast. It is raised once and never creates new land.
+- **A river asked for by name** (`river(from=spine, to=inner_sea)`) takes the generated river whose source is nearest `from` and whose mouth is nearest `to`, preferring larger rivers.
 - **Land outside the drawn coasts.** On a map whose land is drawn by hand, the generator adds no land outside it, unless the file asks for more: a landmass without points, or `generate landmass(...)`. Generated land keeps at least two cells away from drawn land, so the two never merge.
 
-## Results so far (slices 2.1 and 2.2)
+## Results so far (slices 2.1 to 2.3)
 
 From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and `npm test`. Report: [m2-data/m2-check.json](m2-data/m2-check.json).
 
 | Check | Result |
 | --- | --- |
-| Intent world: generation in the view | 78–111 ms for 10,000 cells; 3 requested landmasses filled, 2 extra islands from `generate landmass(count=2)` ([overview](m2-data/intent-overview.png), [zoomed in](m2-data/intent-zoomed.png)) |
-| Thettana: generation in the view | 57–83 ms; drawn coasts unchanged; relief follows the Spine ([overview](m2-data/thettana-overview.png)) |
-| Pan and zoom with relief (569 frames) | p95 16.9 ms, max 18.5 ms, none over 33 ms |
+| Intent world: generation in the view | 93–181 ms for 10,000 cells (terrain, climate, 40 rivers, lakes); 3 requested landmasses, the Spine and Silverrun filled; 2 extra islands ([overview](m2-data/intent-overview.png), [zoomed in](m2-data/intent-zoomed.png)) |
+| Thettana: generation in the view | 70–127 ms; drawn coasts and rivers unchanged; relief follows the Spine; 11 generated rivers, some joining the drawn Silverrun ([overview](m2-data/thettana-overview.png)) |
+| Climate on Thettana's land | Temperature 5th–95th percentile −6 to 21 °C (median 6); precipitation median 0.26, up to 2.7 on windward slopes |
+| Pan and zoom with relief and rivers (569 frames) | p95 16.9–17.0 ms. Intent world: max 18.7 ms. Thettana: max 17.3 ms when opened alone; after switching from another map in the same tab, one or two frames of 100–233 ms in about half the runs (see open points) |
 | Determinism | Same file twice: identical heights and outlines; seed + 1: different |
 | Crescent "open side facing east" | Test passes: land on the west side, water on the east |
-| Engine tests | 35 pass |
+| Engine tests | 39 pass, incl. rivers run downhill and end in water, tapered widths, requested range and river, climate gradients |
 
-Open points from slices 2.1 and 2.2, to tune in later slices:
+Open points, to tune in later slices:
+- **An occasional frame drop on Thettana** after switching maps in the same tab: one frame of 100–233 ms while zooming out, in about half the runs. Measured: the draw call takes 0.2 ms, no long task runs on the main thread, and nothing is rebuilt or regenerated. So the stall is in the GPU or compositor process, probably freeing the previous map's GPU resources. It does not happen when the map is opened alone. To investigate with GPU tracing in slice 2.7, when the renderer's resource lifecycle is reworked. Labels are now drawn once off screen after loading, as in the spike; that did not change this drop.
+- Many generated rivers are short, coast to nearby hills, because the land is narrow. Rivers start where flow crosses the threshold, so the upper courses are not drawn; extending sources upstream would look better.
 - In the intent world, the equatorial archipelago overlaps the crescent's southern arm, so some of its islands are absorbed. Requested regions should repel each other.
 - Generated landmasses have no names yet (slice 2.5).

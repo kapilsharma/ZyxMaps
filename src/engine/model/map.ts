@@ -24,6 +24,8 @@ export interface Feature {
   note?: string;
   hidden: boolean;
   attrs: Record<string, string>; // unquoted values
+  /** Width factor per point, for rivers that taper (1 = a normal river). */
+  widths?: number[];
   line: number;
 }
 

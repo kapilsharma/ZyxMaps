@@ -18,3 +18,9 @@ terrain is layer():
   embers is landmass(name="Ember Isles", shape=archipelago, size=medium, region=equator)
   varn is landmass(name="Varn", shape=long, size=large, region=far-south)
   generate landmass(count=2, size=small)
+  spine is mountain-range(name="The Spine", on=aurelan, height=high)
+  inner_sea is sea(name="Inner Sea", kind=sea, hint="inside the crescent")
+
+water is layer():
+  silverrun is river(name="Silverrun", from=spine, to=inner_sea)
+  generate river(count=40)

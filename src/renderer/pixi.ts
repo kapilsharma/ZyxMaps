@@ -2,11 +2,12 @@
 // - label fonts are installed once with BitmapFont.install (dynamic fonts grew the GPU process to 3.7 GB);
 // - lakes are painted over land, never cut as holes (cut() drew slivers across the sea);
 // - map geometry lives in a scaled world container; points and labels are placed in screen space.
-import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from "pixi.js";
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, reliefColor, type Style } from "../engine/style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, type Style } from "../engine/style.ts";
+import { taperPolygon } from "../engine/geometry/line.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
 
@@ -90,7 +91,8 @@ export class PixiRenderer implements MapRenderer {
           g.stroke({ width: 1.2 * px, color: hex(s.mountain), cap: "round", join: "round" });
           continue;
         }
-        const w = (t === "river" ? s.riverPx * (f.attrs.width ? +f.attrs.width : 1) : s.roadPx) * px;
+        if (t === "river") { g.poly(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)), true).fill(hex(s.river)); continue; } // tapered (D2)
+        const w = s.roadPx * px;
         g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
       }
       this.world.addChild(g);
@@ -112,6 +114,28 @@ export class PixiRenderer implements MapRenderer {
         this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
       }
     }
+    this.prewarm();
+  }
+
+  /**
+   * Pixi builds a label's geometry the first time it is drawn, which made a frame drop when far-away
+   * labels first scrolled into view (M2: 100-150 ms while zooming out). Draw every label and symbol
+   * once off screen, in idle time after the map loads (the same fix as the M0 spike's level bands).
+   */
+  private prewarmId = 0;
+  private prewarm() {
+    const id = ++this.prewarmId;
+    const run = () => {
+      if (id !== this.prewarmId || !this.app.renderer) return;
+      const rt = RenderTexture.create({ width: 1, height: 1 });
+      const was = this.items.map((it) => it.obj.visible);
+      for (const it of this.items) it.obj.visible = true;
+      this.app.renderer.render({ container: this.screen, target: rt });
+      this.items.forEach((it, k) => (it.obj.visible = was[k]));
+      rt.destroy(true);
+    };
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+    if (idle) idle(run); else setTimeout(run, 50);
   }
 
   /** Relief shading: land cells coloured by height, masked by the land outlines. */
