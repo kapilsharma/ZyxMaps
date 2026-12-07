@@ -16,7 +16,7 @@ Rules from the ADRs:
 | --- | --- | --- | --- |
 | 4.1 | Create a sub-map | A sub-map tool: drag a rectangle on a map, name the new map and pick its level; the engine clips the parent's land, lakes, rivers and mountain ranges to it and scales them, writes the child file in the project, and adds a `submap(...)` line to the parent (Z2) | Done |
 | 4.2 | Drill-down zoom | Zooming into a child's area loads it in the background, cross-fades it in over the parent and makes it the active map; zooming out of a child goes back to the parent the same way (Z1, Z3) | Done |
-| 4.3 | Finding sub-maps | Breadcrumb of the path from the world down (Z4); Ctrl outlines every child area, a click opens it (Z5, Z3); go up one level | |
+| 4.3 | Finding sub-maps | Breadcrumb of the path from the world down (Z4); Ctrl outlines every child area, a click opens it (Z5, Z3); go up one level | Done |
 | 4.4 | Keeping in step | The parent hash shows when a child's inherited outlines are out of date; a command refreshes them without touching the child's own content. Generation on a region map keeps its inherited coast and rivers | |
 | 4.5 | Acceptance | Zoey Nyxx's city made from Thettana with the tools, a district map under it, drill-down from the world to the district measured: outline offset at the switch and frame times | |
 
@@ -32,6 +32,11 @@ Rules from the ADRs:
 - **How full the child is** is measured against its own fit, not the whole view: a child whose shape differs from the view's never covers all of it at fit. The thresholds of ADR 0001 apply to that measure: the child loads at 30 %, fades in from 60 % to 100 % (smoothstep), the parent is muted to 65 % as it does, and the view switches to the child at 100 %, which is exactly where the child just fits. Zooming out of a child switches back below 90 %. A child opened directly is therefore opaque at fit, with the muted parent around it.
 - **A switch keeps what is on screen:** the view opens the other file in the same leaf (so Obsidian's Back goes up a level), and hands over both renderers and the camera: the child's renderer becomes the main one, the parent's the neighbour. Nothing is built again, and a world's generated content is not even merged again (same text, same cached result). Zoom limits travel with the camera.
 - **One neighbour at a time:** zooming into a district while a city is open replaces the city's parent with the district. Wheel zoom keeps going through a switch: its anchor is a screen point, which both cameras share.
+- **Opening and going up are camera moves** (slice 4.3): a click on a sub-map's outline flies the camera onto its area (650 ms, scale eased on a log scale), and the drill-down switches to the sub-map as it arrives; "Go up" zooms out around the centre (700 ms, ×0.1) and the drill-down switches to the parent on the way. So every way between levels looks the same as zooming by hand. The zoom-out works in screen terms, so it carries on through the switch.
+- **Ctrl or Cmd outlines every sub-map** of the active map, with its name (read from the sub-map's frontmatter; "(missing)" when its file is not in the project). The outlines are DOM elements over the map, so they take hover and clicks directly; the editor ignores presses on them.
+- **The breadcrumb** (top centre, only on maps with a parent) follows `parent:` links up to the world, at most 8 steps, stopping at a loop or a missing map. The parent's entry zooms out; one further up opens that map directly.
+- **Command "Go up to the parent map"**, available when the active map has a parent.
+- **Fonts are named per renderer.** Pixi's bitmap fonts are global: when the neighbour's renderer was destroyed it uninstalled the fonts the active map was still using, and every label turned white. Each renderer now installs its own.
 
 ## Results (slice 4.1)
 
@@ -62,3 +67,14 @@ Open points:
 - The first draw of a map at a new zoom costs one dropped frame (labels are built on first draw). Drawing the neighbour once while it is still hidden would move that cost earlier.
 - Roads, rivers and forest edges scale with the map (Z1: "as when zooming an SVG"). At the switch, about 60 times the world's fit, Thettana's roads are much wider than the city's streets. A width that grows more slowly with zoom would make the cross-fade calmer; to look at in 4.5.
 - The neighbour is loaded and built on the main thread (26–38 ms for a city); a world as neighbour takes longer (its geometry, about 0.3 s), but only when a child is opened directly, not after a drill-down.
+
+## Results (slice 4.3)
+
+Same check, continued.
+
+| Step | Result |
+| --- | --- |
+| Ctrl held on Thettana | Zyx and Harrow outlined with their names ([screenshot](m4-data/ctrl-outlines.png)) |
+| Ctrl-click on Zyx's outline | The camera flies in and the city opens; the breadcrumb reads "Thettana › Zyx" ([screenshot](m4-data/breadcrumb.png)) |
+| Click "Thettana" in the breadcrumb | Zooms out to Thettana; the breadcrumb hides (the world has no parent) |
+| "Go up to the parent map" on the city opened directly | Thettana opens the same way |

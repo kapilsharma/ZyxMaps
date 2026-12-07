@@ -311,7 +311,7 @@ export class MapEditor {
   private down(e: PointerEvent) {
     // the inspector, toolbar and text box sit on the map: a press there is for them, not the map
     // (it used to clear the selection first, so the inspector's buttons lost their feature)
-    if ((e.target as HTMLElement).closest?.(".zyx-maps-inspector, .zyx-maps-toolbar, .zyx-maps-tool-options, .zyx-maps-label-input")) return;
+    if ((e.target as HTMLElement).closest?.(".zyx-maps-inspector, .zyx-maps-toolbar, .zyx-maps-tool-options, .zyx-maps-label-input, .zyx-maps-submap-outline, .zyx-maps-crumbs")) return;
     this.host.mapEl.focus({ preventScroll: true });
     this.host.mapEl.setPointerCapture(e.pointerId);
     const base = { sx: e.clientX, sy: e.clientY, moved: false };

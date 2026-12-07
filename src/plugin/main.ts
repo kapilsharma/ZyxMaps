@@ -27,6 +27,7 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "copy-problems", name: "Copy problems of this map", checkCallback: withMap((v) => { void navigator.clipboard.writeText(v.problemsText() || "No problems"); new Notice(v.problems.length ? "Problems copied" : "No problems"); }) });
     this.addCommand({ id: "fit", name: "Fit map to view", checkCallback: withMap((v) => v.fit()) });
     this.addCommand({ id: "regenerate", name: "Regenerate map", checkCallback: withMap((v) => void v.regenerate()) });
+    this.addCommand({ id: "go-up", name: "Go up to the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) v.nav.up(); return true; } });
     this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
   }
 

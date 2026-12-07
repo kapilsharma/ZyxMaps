@@ -79,6 +79,31 @@ try {
   step("Frames during the drill-down and back", { frames: frames.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), max: Math.round(dts[dts.length - 1] * 10) / 10, over33: dts.filter((d) => d > 33.4).length, aroundSwitches: around, fadeSteps });
   fs.writeFileSync(path.join(OUT, "drill-frames.json"), JSON.stringify(frames.map((f) => ({ ...f, dt: Math.round(f.dt * 10) / 10 }))));
   void t0;
+
+  // ---- 4.3: Ctrl outlines every sub-map; a click flies into it; the breadcrumb goes back up
+  await open(TH); await sleep(600);
+  await c.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Control", code: "ControlLeft", windowsVirtualKeyCode: 17, modifiers: 2 });
+  await sleep(400);
+  const outlines = await c.eval(`return [...window.__v.contentEl.querySelectorAll('.zyx-maps-submap-outline')].map(e => ({ label: e.textContent, w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) }))`);
+  step("Ctrl held on Thettana: every sub-map is outlined with its name", { outlines });
+  await shot("ctrl-outlines.png");
+  const [ox, oy] = await c.eval(`const el = [...window.__v.contentEl.querySelectorAll('.zyx-maps-submap-outline')].find(e => e.textContent === 'Zyx'); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  await mouse("mousePressed", ox, oy, 1, 2); await mouse("mouseReleased", ox, oy, 0, 2);
+  await c.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Control", code: "ControlLeft", windowsVirtualKeyCode: 17, modifiers: 0 });
+  const flew = await waitFor(() => c.eval(`return window.__v.file?.path === 'TestMaps/Thettana/cities/zyx.zyxm'`), 5000);
+  await sleep(500);
+  const crumbs = await c.eval(`return window.__v.contentEl.querySelector('.zyx-maps-crumbs')?.textContent ?? null`);
+  step("A click on Zyx's outline flies into it and opens it; the breadcrumb shows the path", { flew, crumbs, switches: await c.eval(`return window.__v.switches.slice(-1).map(s => s.from + ' -> ' + s.to)`) });
+  await shot("breadcrumb.png");
+  // back up with the breadcrumb
+  const [cx2, cy2] = await c.eval(`const el = window.__v.contentEl.querySelector('.zyx-maps-crumb:not(.is-current)'); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  await mouse("mousePressed", cx2, cy2, 1); await mouse("mouseReleased", cx2, cy2);
+  const wentUp = await waitFor(() => c.eval(`return window.__v.file?.path === ${JSON.stringify(TH)}`), 5000);
+  step("A click on Thettana in the breadcrumb zooms out to it", { wentUp, crumbsNow: await c.eval(`const el = window.__v.contentEl.querySelector('.zyx-maps-crumbs'); return el && el.style.display !== 'none' ? el.textContent : null`) });
+  // the command, from a city opened directly
+  await open("TestMaps/Thettana/cities/zyx.zyxm"); await sleep(800);
+  await c.eval(`app.commands.executeCommandById('zyx-maps:go-up')`);
+  step("Command 'Go up to the parent map' from a city opened directly", { up: await waitFor(() => c.eval(`return window.__v.file?.path === ${JSON.stringify(TH)}`), 5000) });
 } finally {
   fs.writeFileSync(path.join(OUT, "m4-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

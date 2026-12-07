@@ -6,7 +6,7 @@
    "modal": true,
    "created": true,
    "parentLine": true,
-   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 47022\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
+   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 654153\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
   },
   {
    "name": "Ctrl+Z removes the submap line from the parent, Ctrl+Y puts it back",
@@ -22,7 +22,7 @@
    ]
   },
   {
-   "name": "debug after wheel-in",
+   "name": "After the switch: the same view in the same leaf now shows the city",
    "err": null,
    "same": true,
    "vFile": "TestMaps/Thettana/cities/zyx.zyxm",
@@ -30,7 +30,7 @@
    "aType": "zyx-maps-map",
    "switches": [
     {
-     "at": 13820.400000095367,
+     "at": 14395.5,
      "from": "TestMaps/Thettana/thettana.zyxm",
      "to": "TestMaps/Thettana/cities/zyx.zyxm"
     }
@@ -45,8 +45,8 @@
    "neighbour": "parent:TestMaps/Thettana/thettana.zyxm",
    "load": {
     "path": "TestMaps/Thettana/cities/zyx.zyxm",
-    "ms": 116.20000004768372,
-    "buildMs": 37.89999997615814
+    "ms": 81.60000002384186,
+    "buildMs": 17.899999976158142
    },
    "switches": [
     "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
@@ -71,29 +71,61 @@
   },
   {
    "name": "Frames during the drill-down and back",
-   "frames": 590,
+   "frames": 582,
    "p50": 17.7,
    "p95": 18.3,
-   "p99": 19,
-   "max": 89.6,
-   "over33": 3,
+   "p99": 18.8,
+   "max": 53.2,
+   "over33": 2,
    "aroundSwitches": [
+    17.9,
+    17.5,
+    17.8,
+    17.5,
+    17.7,
+    18,
+    18.1,
+    17.6,
+    17.3,
     18,
     18.3,
     17.3,
-    17.6,
-    17.7,
-    17.7,
-    17.8,
-    17.7,
     17.5,
-    17.9,
-    18,
-    4.6,
-    18.4,
-    17.2
+    17.6
    ],
-   "fadeSteps": 23
+   "fadeSteps": 22
+  },
+  {
+   "name": "Ctrl held on Thettana: every sub-map is outlined with its name",
+   "outlines": [
+    {
+     "label": "Zyx",
+     "w": 25,
+     "h": 16
+    },
+    {
+     "label": "Harrow",
+     "w": 16,
+     "h": 10
+    }
+   ]
+  },
+  {
+   "name": "A click on Zyx's outline flies into it and opens it; the breadcrumb shows the path",
+   "flew": true,
+   "crumbs": "Thettana›Zyx",
+   "switches": [
+    "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
+   ]
+  },
+  {
+   "name": "A click on Thettana in the breadcrumb zooms out to it",
+   "wentUp": true,
+   "crumbsNow": null
+  },
+  {
+   "name": "Command 'Go up to the parent map' from a city opened directly",
+   "up": true
   }
  ]
 }

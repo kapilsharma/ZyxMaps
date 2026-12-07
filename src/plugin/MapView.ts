@@ -18,6 +18,7 @@ import { linkFor, resolveMapLink } from "../engine/project.ts";
 import { LEVEL_FOLDER, addSubmapLine, childLevel, newSubmapText, slug, type Area, type SubLevel } from "../engine/submap.ts";
 import { SubmapModal } from "./SubmapModal.ts";
 import { LevelLink, type Neighbour } from "./LevelLink.ts";
+import { LevelNav } from "./LevelNav.ts";
 import { parse } from "../engine/format/parser.ts";
 import { Camera, ZoomInput } from "../renderer/camera.ts";
 import { PixiRenderer } from "../renderer/pixi.ts";
@@ -82,6 +83,13 @@ export class MapView extends TextFileView {
       load: (p) => view.loadModel(p), size: () => view.size(), redraw: () => { view.dirty = true; },
       switchTo: (p, r, m, c, n) => view.switchLevel(p, r, m, c, n),
     });
+    this.nav = new LevelNav({
+      get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get model() { return view.model; }, get path() { return view.file?.path ?? null; },
+      resolve: (link, from) => { const here = from ?? view.file?.path; if (!here) return null; return resolveMapLink(link, here, view.app.vault.getFiles().map((f) => f.path)).path ?? null; },
+      head: async (p) => { const f = view.app.vault.getAbstractFileByPath(p); if (!(f instanceof TFile)) return null; const m = buildModel(parse(await view.app.vault.cachedRead(f)).doc); return { name: m.name, parent: m.parent }; },
+      open: (p) => { const f = view.app.vault.getAbstractFileByPath(p); if (f instanceof TFile) void view.leaf.openFile(f); },
+      redraw: () => { view.dirty = true; }, isActive: () => view.app.workspace.getActiveViewOfType(MapView) === view,
+    }, (el, type, fn) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void));
     // double-click: finishes a line in a drawing tool, else fits the map
     this.registerDomEvent(this.mapEl, "dblclick", () => { if (this.mapEditor.tool !== "select") { this.mapEditor.finishDraft(); return; } this.userMoved = false; this.fit(); });
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
@@ -112,6 +120,7 @@ export class MapView extends TextFileView {
     }
     if (this.editor && this.editor.state.doc.toString() !== data) this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: data } });
     this.rebuild();
+    if (clear) { this.nav?.show(false); void this.nav?.updateCrumbs(); }
   }
   clear() { this.data = ""; this.model = null; }
 
@@ -217,6 +226,8 @@ export class MapView extends TextFileView {
 
   /** Drill-down between levels (M4): the neighbour map drawn with this one. */
   levels!: LevelLink;
+  /** Breadcrumb, sub-map outlines, going up (M4). */
+  nav!: LevelNav;
   /** A switch to another level in progress: the file being opened, and what it takes over. */
   private pendingSwitch: { path: string; renderer: PixiRenderer; model: MapModel; cam: Camera; neighbour: Neighbour } | null = null;
   /** After a switch, the text and model the renderer already shows: they are not built again. */
@@ -334,7 +345,8 @@ export class MapView extends TextFileView {
   private loop = () => {
     this.raf = requestAnimationFrame((now) => {
       if (this.zoom.step()) { this.dirty = true; this.mapEditor?.zoomed(); }
-      if (this.dirty && this.renderer && this.mode === "map") { this.dirty = false; if (this.renderer.draw(this.cam, now)) this.dirty = true; this.levels.frame(now); }
+      if (this.nav.step(now)) { this.dirty = true; this.userMoved = true; }
+      if (this.dirty && this.renderer && this.mode === "map") { this.dirty = false; if (this.renderer.draw(this.cam, now)) this.dirty = true; this.levels.frame(now); this.nav.place(); }
       this.loop();
     });
   };

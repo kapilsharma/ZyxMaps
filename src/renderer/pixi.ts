@@ -53,6 +53,9 @@ export class PixiRenderer implements MapRenderer {
   private dots = new Map<string, Texture>();
   private fonts = new Set<string>();
   private textures: Texture[] = [];
+  private static count = 0;
+  /** Fonts are named per renderer, so destroying one renderer never uninstalls another's fonts. */
+  private uid = ++PixiRenderer.count;
   constructor(private style: Style = ATLAS) {}
 
   async mount(host: HTMLElement, width: number, height: number) {
@@ -275,7 +278,7 @@ export class PixiRenderer implements MapRenderer {
   private static readonly BASE = 24;
   private fontChars = new Map<string, Set<string>>();
   private font(_size: number, kind: "normal" | "bold" | "italic", color: string, text: string): string {
-    const name = `zyx-${kind}-${color.slice(1)}`;
+    const name = `zyx${this.uid}-${kind}-${color.slice(1)}`; // per renderer: fonts are global in Pixi, and a neighbour map (M4) has its own renderer
     const have = this.fontChars.get(name);
     const need = [...new Set(text)].filter((ch) => !have?.has(ch));
     if (!have || need.length) {

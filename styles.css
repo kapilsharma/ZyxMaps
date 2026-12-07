@@ -29,3 +29,14 @@
 .zyx-maps-tool-options { position: absolute; top: 10px; left: 56px; padding: 6px 10px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-s); z-index: 2; font-size: var(--font-ui-small); }
 .zyx-maps-hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: var(--background-primary); color: var(--text-muted); font-size: var(--font-ui-smaller); z-index: 1; pointer-events: none; }
 .zyx-maps-label-input { position: absolute; transform: translate(-50%, -50%); z-index: 3; width: 180px; font-family: Georgia, serif; }
+/* M4: sub-map outlines while Ctrl/Cmd is held (Z5), and the breadcrumb of levels (Z4) */
+.zyx-maps-submaps { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.zyx-maps-submap-outline { position: absolute; box-sizing: border-box; border: 2px dashed #b0306a; background: rgba(176, 48, 106, 0.08); pointer-events: auto; cursor: zoom-in; border-radius: 2px; }
+.zyx-maps-submap-outline:hover { background: rgba(176, 48, 106, 0.18); }
+.zyx-maps-submap-outline.is-missing { border-color: var(--text-faint); cursor: not-allowed; }
+.zyx-maps-submap-label { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; padding: 1px 6px; border-radius: 4px; background: #b0306a; color: #fff; font-size: var(--font-ui-smaller); white-space: nowrap; }
+.zyx-maps-crumbs { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-s); z-index: 2; font-size: var(--font-ui-small); white-space: nowrap; }
+.zyx-maps-crumb { color: var(--text-accent); cursor: pointer; }
+.zyx-maps-crumb:hover { text-decoration: underline; }
+.zyx-maps-crumb.is-current { color: var(--text-normal); cursor: default; text-decoration: none; font-weight: 600; }
+.zyx-maps-crumb-sep { margin: 0 6px; color: var(--text-faint); }
