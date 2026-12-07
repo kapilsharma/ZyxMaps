@@ -1,15 +1,18 @@
 // Drill-down between levels (M4, ADR 0001, Z1 and Z3). The view shows one active map; this class keeps
-// one neighbour drawn with it on a second canvas: the child the view is zooming into, or the parent
-// behind the active child. The deeper level's canvas is always on top, and each canvas is transparent
-// outside its own map, so the parent shows around a child. The neighbour's camera is derived from the
-// active one, so outlines line up. When the child fills the view, the view switches to it; zooming out of
-// a child below 90 % switches back (hysteresis). A switch hands both renderers over: nothing is rebuilt.
+// its neighbours drawn with it on their own canvases: the parent behind it, and the child the view is
+// zooming into. The deeper level's canvas is always on top, and each canvas is transparent outside its
+// own map, so the parent shows around a child. A neighbour's camera is derived from the active one, so
+// outlines line up. When a child fills the view, the view switches to it; zooming out of a child below
+// 90 % switches back to the parent (hysteresis). A switch hands the renderers over: nothing is rebuilt.
+// Renderers of maps not needed right now stay in a small pool (up to three), so going back up or down
+// again does not build a world's geometry a second time.
 import type { MapModel } from "../engine/model/map.ts";
 import type { Camera } from "../renderer/camera.ts";
 import { PixiRenderer } from "../renderer/pixi.ts";
 import { LOAD_AT, SWITCH_IN, SWITCH_OUT, childCamera, coverage, fade, filled, parentCamera, parentOpacity, type Area } from "../renderer/levels.ts";
 
 export interface Neighbour { role: "child" | "parent"; path: string; renderer: PixiRenderer; model: MapModel; area: Area; k: number; }
+interface Loaded { path: string; renderer: PixiRenderer; model: MapModel; used: number; }
 
 export interface LevelHost {
   readonly mapEl: HTMLElement; readonly cam: Camera; readonly renderer: PixiRenderer | null; readonly model: MapModel | null; readonly path: string | null;
@@ -17,15 +20,20 @@ export interface LevelHost {
   resolve(link: string): string | null;
   /** The map at a path as it is shown: the file's features with its generated content. */
   load(path: string): Promise<MapModel | null>;
-  /** Make `path` the active map, drawn by `renderer` with `cam`; the current map becomes the neighbour. */
+  /** Make `path` the active map, drawn by `renderer` with `cam`; the current map becomes a neighbour. */
   switchTo(path: string, renderer: PixiRenderer, model: MapModel, cam: Camera, neighbour: Neighbour): void;
   size(): { w: number; h: number };
   redraw(): void;
 }
 
+const POOL = 3;
+
 export class LevelLink {
-  neighbour: Neighbour | null = null;
-  private loading: string | null = null;
+  /** The parent behind the active map, and the child it is zooming into. */
+  parent: Neighbour | null = null;
+  child: Neighbour | null = null;
+  private pool = new Map<string, Loaded>();
+  private loading = new Set<string>();
   private failed = new Set<string>();
   private switching = false;
   /** Timings for the bench harness: how long the last neighbour took to load and build. */
@@ -33,72 +41,104 @@ export class LevelLink {
   private host: LevelHost;
   constructor(host: LevelHost) { this.host = host; }
 
-  /** After a switch: the old active map is now the neighbour. */
-  adopt(n: Neighbour) { this.neighbour = n; this.loading = null; this.switching = false; } // the old neighbour's renderer is now the main one: not destroyed
+  /** The neighbour most in view (for the bench harness). */
+  get neighbour(): Neighbour | null { return this.child ?? this.parent; }
 
+  /** After a switch: the old active map becomes a neighbour; the new active map's renderer leaves the pool. */
+  adopt(n: Neighbour, activePath: string) {
+    this.pool.delete(activePath);
+    this.pool.set(n.path, { path: n.path, renderer: n.renderer, model: n.model, used: performance.now() });
+    this.parent = n.role === "parent" ? n : null; this.child = n.role === "child" ? n : null;
+    for (const l of this.pool.values()) if (l.path !== n.path) this.hide(l.path); // a grandparent, say: hidden until slotted again
+    this.switching = false; this.trim();
+  }
+
+  /** Another file opened normally: let everything go. */
   dispose() {
-    if (this.neighbour) { this.neighbour.renderer.destroy(); this.neighbour = null; }
-    this.loading = null; this.switching = false;
+    for (const l of this.pool.values()) l.renderer.destroy();
+    this.pool.clear(); this.parent = null; this.child = null; this.loading.clear(); this.switching = false;
     const c = this.host.renderer?.canvas; if (c) c.style.opacity = "";
   }
 
-  resize(w: number, h: number) { this.neighbour?.renderer.resize(w, h); }
+  resize(w: number, h: number) { for (const l of this.pool.values()) l.renderer.resize(w, h); }
 
-  /** The neighbour that should be there for the current camera: a child filling 30 % or more, else the parent. */
-  private wanted(): { role: "child" | "parent"; path: string; area: Area } | null {
-    const m = this.host.model; if (!m) return null;
-    let best: { role: "child"; path: string; area: Area } | null = null, bf = LOAD_AT;
+  private trim() { // keep the pool small: drop the least recently used renderers that are not in a slot
+    const inUse = new Set([this.parent?.path, this.child?.path]);
+    const spare = [...this.pool.values()].filter((l) => !inUse.has(l.path)).sort((a, b) => a.used - b.used);
+    while (this.pool.size > POOL && spare.length) { const l = spare.shift()!; l.renderer.destroy(); this.pool.delete(l.path); }
+  }
+
+  private hide(path: string) { const l = this.pool.get(path); if (l) l.renderer.canvas.style.opacity = "0"; }
+
+  /** Called after each draw of the active map: load, draw and fade the neighbours, and switch when it is time. */
+  frame(now: number) {
+    const main = this.host.renderer, m = this.host.model, here = this.host.path; if (!main || !m || !here || this.switching) return;
+    const cam = this.host.cam;
+    // the child the view is zooming into: the sub-map that fills the most of it, from 30 %
+    let want: { path: string; area: Area } | null = null, bf = LOAD_AT;
     for (const s of m.submaps) {
-      const f = filled(this.host.cam, s.area); if (f < bf) continue;
-      const p = this.host.resolve(s.map); if (!p || this.failed.has(p)) continue;
-      bf = f; best = { role: "child", path: p, area: s.area };
+      const f = filled(cam, s.area); if (f < bf) continue;
+      const p = this.host.resolve(s.map); if (!p || this.failed.has(p) || p === here) continue;
+      bf = f; want = { path: p, area: s.area };
     }
-    if (best) return best;
-    if (m.parent && m.area) { const p = this.host.resolve(m.parent); if (p && !this.failed.has(p)) return { role: "parent", path: p, area: m.area }; }
+    if (this.child && this.child.path !== want?.path) { this.hide(this.child.path); this.child = null; }
+    if (want && !this.child) this.child = this.slot(want.path, "child", want.area, m);
+    // the parent behind the active map
+    const parentPath = m.parent && m.area ? this.host.resolve(m.parent) : null;
+    if (this.parent && this.parent.path !== parentPath) { this.hide(this.parent.path); this.parent = null; }
+    if (parentPath && !this.parent && !this.failed.has(parentPath)) this.parent = this.slot(parentPath, "parent", m.area!, m);
+
+    const self = this.parent ? filled(cam, [0, 0, m.width, m.height]) : 1;
+    const aSelf = this.parent ? fade(self) : 1;
+    const aChild = this.child ? fade(filled(cam, this.child.area)) : 0;
+    main.canvas.style.opacity = aSelf === 1 && aChild === 0 ? "" : String(aSelf * parentOpacity(aChild));
+    if (this.parent) {
+      const p = this.parent; p.renderer.canvas.style.opacity = String(parentOpacity(aSelf));
+      const pc = parentCamera(cam, p.area, p.k);
+      if (coverage(cam, [0, 0, m.width, m.height]) < 0.999) p.renderer.draw(pc, now); // seen around the active map
+      if (self < SWITCH_OUT) { this.switching = true; this.host.switchTo(p.path, p.renderer, p.model, pc, { role: "child", path: here, renderer: main, model: m, area: p.area, k: p.k }); return; }
+    }
+    if (this.child) {
+      const c = this.child; c.renderer.canvas.style.opacity = String(aChild);
+      const cc = childCamera(cam, c.area, c.k);
+      if (aChild > 0) c.renderer.draw(cc, now);
+      if (filled(cam, c.area) >= SWITCH_IN) { this.switching = true; this.host.switchTo(c.path, c.renderer, c.model, cc, { role: "parent", path: here, renderer: main, model: m, area: c.area, k: c.k }); }
+    }
+  }
+
+  /** A neighbour from the pool, or null while it loads. */
+  private slot(path: string, role: "child" | "parent", area: Area, active: MapModel): Neighbour | null {
+    const l = this.pool.get(path);
+    if (l) { l.used = performance.now(); return this.neighbourOf(l, role, area, active); }
+    if (!this.loading.has(path)) void this.load(path, role, area);
     return null;
   }
-
-  /** Called after each draw of the active map: load, draw and fade the neighbour, and switch when it is time. */
-  frame(now: number) {
-    const main = this.host.renderer, m = this.host.model; if (!main || !m || this.switching) return;
-    const w = this.wanted();
-    if (w && (this.neighbour?.path !== w.path || this.neighbour.role !== w.role) && this.loading !== w.path) void this.load(w);
-    if (!w && this.neighbour?.role === "child") this.dispose(); // zoomed away from it
-    const n = this.neighbour;
-    if (!n || (w && (n.path !== w.path || n.role !== w.role))) { main.canvas.style.opacity = ""; return; }
-    if (n.role === "child") {
-      const f = filled(this.host.cam, n.area), a = fade(f);
-      n.renderer.canvas.style.opacity = String(a); main.canvas.style.opacity = String(parentOpacity(a));
-      const cc = childCamera(this.host.cam, n.area, n.k);
-      if (a > 0) n.renderer.draw(cc, now);
-      if (f >= SWITCH_IN) { this.switching = true; this.host.switchTo(n.path, n.renderer, n.model, cc, { role: "parent", path: this.host.path!, renderer: main, model: m, area: n.area, k: n.k }); }
-    } else {
-      const f = filled(this.host.cam, [0, 0, m.width, m.height]), a = fade(f);
-      main.canvas.style.opacity = String(a); n.renderer.canvas.style.opacity = String(parentOpacity(a));
-      const pc = parentCamera(this.host.cam, n.area, n.k);
-      if (coverage(this.host.cam, [0, 0, m.width, m.height]) < 0.999) n.renderer.draw(pc, now); // seen around the child
-      if (f < SWITCH_OUT) { this.switching = true; this.host.switchTo(n.path, n.renderer, n.model, pc, { role: "child", path: this.host.path!, renderer: main, model: m, area: n.area, k: n.k }); }
-    }
+  private neighbourOf(l: Loaded, role: "child" | "parent", area: Area, active: MapModel): Neighbour {
+    const k = role === "child" ? l.model.width / area[2] : active.width / area[2];
+    // the deeper level on top: a parent's canvas goes just below the active one, a child's just above
+    const main = this.host.renderer!.canvas;
+    if (role === "parent" && l.renderer.canvas.nextSibling !== main) this.host.mapEl.insertBefore(l.renderer.canvas, main);
+    if (role === "child" && main.nextSibling !== l.renderer.canvas) main.after(l.renderer.canvas);
+    return { role, path: l.path, renderer: l.renderer, model: l.model, area, k };
   }
 
-  private async load(w: { role: "child" | "parent"; path: string; area: Area }) {
-    this.loading = w.path; const t0 = performance.now();
-    const model = await this.host.load(w.path);
-    if (this.loading !== w.path) return;
-    this.loading = null;
-    if (!model || !this.host.renderer || !this.host.model) { this.failed.add(w.path); return; }
+  private async load(path: string, role: "child" | "parent", area: Area) {
+    this.loading.add(path); const t0 = performance.now();
+    const model = await this.host.load(path);
+    this.loading.delete(path);
+    if (!model || !this.host.renderer || !this.host.model) { this.failed.add(path); return; }
     const { w: W, h: H } = this.host.size(); const r = new PixiRenderer();
-    try { await r.mount(this.host.mapEl, W, H); } catch { this.failed.add(w.path); return; }
-    const main = this.host.renderer.canvas;
-    if (w.role === "parent") this.host.mapEl.insertBefore(r.canvas, main); else main.after(r.canvas); // the deeper level on top
+    try { await r.mount(this.host.mapEl, W, H); } catch { this.failed.add(path); return; }
     r.canvas.style.pointerEvents = "none"; r.canvas.style.opacity = "0";
     const tb = performance.now();
     r.setFitScale(Math.min(W / model.width, H / model.height)); r.setModel(model);
-    const k = w.role === "child" ? model.width / w.area[2] : this.host.model.width / w.area[2];
-    if (this.neighbour) this.neighbour.renderer.destroy();
-    this.neighbour = { role: w.role, path: w.path, renderer: r, model, area: w.area, k };
-    this.lastLoad = { path: w.path, ms: performance.now() - t0, buildMs: performance.now() - tb };
+    const l: Loaded = { path, renderer: r, model, used: performance.now() };
+    this.pool.set(path, l);
+    // drawn once while still hidden, so its first visible frame does not pay for building labels
+    const n = this.neighbourOf(l, role, area, this.host.model);
+    r.draw(role === "child" ? childCamera(this.host.cam, area, n.k) : parentCamera(this.host.cam, area, n.k), performance.now());
+    this.lastLoad = { path, ms: performance.now() - t0, buildMs: performance.now() - tb };
+    this.trim();
     this.host.redraw();
   }
 }
-

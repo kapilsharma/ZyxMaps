@@ -116,7 +116,7 @@ export class MapView extends TextFileView {
         this.renderer = sw.renderer; this.cam.scale = sw.cam.scale; this.cam.ox = sw.cam.ox; this.cam.oy = sw.cam.oy;
         this.cam.minScale = sw.cam.minScale; this.cam.maxScale = sw.cam.maxScale;
         this.fitted = true; this.userMoved = true; this.adopted = { text: data, model: sw.model };
-        this.levels.adopt(sw.neighbour); this.dirty = true;
+        this.levels.adopt(sw.neighbour, sw.path); this.dirty = true;
       } else { this.levels?.dispose(); this.adopted = null; this.cam.minScale = 0.05; this.cam.maxScale = 4096; }
     }
     if (this.editor && this.editor.state.doc.toString() !== data) this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: data } });

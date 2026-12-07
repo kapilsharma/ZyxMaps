@@ -71,14 +71,16 @@ test("refreshing Zoey Nyxx's city: only the inherited section changes, and then 
   const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
   const parent = model(THETTANA);
   assert.deepEqual(inheritedInfo(ZYXT)?.area, [1179, 602, 64, 40]);
-  assert.equal(inheritedUpToDate(ZYXT, parent, 2560), false, "the M1 file has no parent-hash");
-  const r = refreshInherited(ZYXT, parent, 2560)!;
+  assert.equal(inheritedUpToDate(ZYXT, parent, 2560), true, "the test map was brought in step in slice 4.5");
+  const M1 = ZYXT.replace(/, parent-hash="[0-9a-f]+"/, ""); // as the M1 file was: no parent-hash
+  assert.equal(inheritedUpToDate(M1, parent, 2560), false, "no parent-hash: out of date");
+  const r = refreshInherited(M1, parent, 2560)!;
   assert.ok(r.changed);
   assert.deepEqual(errors(r.text), []);
   assert.equal(inheritedUpToDate(r.text, parent, 2560), true);
   // everything outside the section is as it was
   const outside = (t: string) => { const ls = t.split("\n"); const a = ls.findIndex((l) => l.startsWith("inherited(")); let b = a + 1; while (b < ls.length && ls[b].startsWith("  ")) b++; return [...ls.slice(0, a), ...ls.slice(b)].join("\n"); };
-  assert.equal(outside(r.text), outside(ZYXT));
+  assert.equal(outside(r.text), outside(M1));
   assert.equal(refreshInherited(r.text, parent, 2560)!.changed, false, "a second refresh changes nothing");
   // the parent changes inside the area: out of date again
   assert.equal(inheritedUpToDate(r.text, model(THETTANA.replace("1211.9,611.9", "1213.9,611.9")), 2560), false);
@@ -93,4 +95,12 @@ test("a region map keeps the land its parent gives it: no template land of its o
   assert.ok(inherited.length >= 1);
   assert.equal(g.features.filter((f) => f.type === "landmass").length, 0, "no generated land: it all comes from Thettana");
   assert.ok(g.features.some((f) => f.type === "river"), "rivers are generated on the inherited land");
+});
+
+test("outlines that differ only by rounding are the same; a moved point is not", async () => {
+  const { sameOutlines } = await import("../src/engine/submap.ts");
+  const a = ["  aurelan is landmass(name=\"Aurelan\"):", "    0,0 100,77.8 200,0 200,0.1"];
+  assert.ok(sameOutlines(a, ["  aurelan is landmass(name=\"Aurelan\"):", "    0,0 100,77.7 200,0"]));
+  assert.ok(!sameOutlines(a, ["  aurelan is landmass(name=\"Aurelan\"):", "    0,0 100,79 200,0"]));
+  assert.ok(!sameOutlines(a, ["  aurelan_2 is landmass(name=\"Aurelan\"):", "    0,0 100,77.8 200,0"]));
 });

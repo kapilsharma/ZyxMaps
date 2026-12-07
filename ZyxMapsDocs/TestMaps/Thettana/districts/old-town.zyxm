@@ -1,0 +1,22 @@
+---
+zyxm: 0.1
+name: Old Town
+level: district
+seed: 1201
+size: 2560 x 2400  # map units
+scale: 1 unit = 62.5 m
+parent: [[zyx]]
+area: "660 40 640 600"
+---
+
+# A sub-map of Zyx. The outlines below come from it: clipped to the area and scaled by 4.
+# They are read-only here; change them on the parent map, then refresh them here.
+inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="a6a3cbae831334a8"):
+  aurelan is landmass(name="Aurelan"):
+    0,0 2560,0 2560,2400 0,2400
+  silverrun is river(name="Silverrun"):
+    0,959.2 1328,2400
+  old_town is district(name="Old Town", kind=noble):
+    160,160 2320,160 2220,1920 1600,2240 960,1920 400,1040
+
+# Zoey's first night in the city: the inn and the streets around it are hers to draw.

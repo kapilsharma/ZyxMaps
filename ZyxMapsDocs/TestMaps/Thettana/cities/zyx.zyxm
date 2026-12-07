@@ -15,11 +15,11 @@ intent:
   "Three bridges; the oldest has houses on it."
 
 # Copied from Thettana: clipped to the area and scaled by 40. Read-only here; change them on the parent map.
-inherited(from=[[thettana]], area="1179 602 64 40", scale=40):
-  coast is landmass(name="Aurelan"):
-    0,1600 0,0 1362.2,0 1317,396.8 1299.5,833.5 1332.8,1267.3 1407.6,1600
+inherited(from=[[thettana]], area="1179 602 64 40", scale=40, parent-hash="82125cd8b2ee74f8"):
+  aurelan is landmass(name="Aurelan"):
+    0,0 1363.7,0 1316,396 1300,832 1332,1268 1407.2,1600 0,1600
   silverrun is river(name="Silverrun"):
-    404,0 991.3,640.6 1299.3,802.3
+    402.1,0 992,640 1300,804
 
 districts is layer():
   old_town is district(name="Old Town", kind=noble, hint="north bank, inside the oldest wall"):
@@ -35,6 +35,8 @@ streets is layer():
 story is layer(locked=yes):
   inn is building(name="The Gilded Eel", kind=inn, x=1050, y=330, note=[[The Gilded Eel]])
   arrival is marker(icon=pin, x=560, y=180, text="Arrives by river barge", note=[[Book 1 - Chapter 2]])
+
+submap(map=[[old-town]], area="660 40 640 600", level=district)
 
 overrides:
   edit market(name="Saltmarket")

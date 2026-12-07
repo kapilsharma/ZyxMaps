@@ -16,6 +16,9 @@ export type SubLevel = "region" | "city" | "district";
 
 /** Feature types a child inherits: the coast (land and lakes), rivers and the elevation edges (ranges). */
 export const INHERITED_TYPES = ["landmass", "sea", "river", "mountain-range"];
+/** A child of a city or district also inherits its main outlines (PRD Z2): districts, walls, streets and buildings. */
+export const INHERITED_TYPES_TOWN = [...INHERITED_TYPES, "district", "wall", "road", "building"];
+const typesFor = (level?: string) => (level === "city" || level === "district" ? INHERITED_TYPES_TOWN : INHERITED_TYPES);
 
 /** The level one step down. */
 export function childLevel(parentLevel: string, areaWidth: number, parentWidth: number): SubLevel {
@@ -63,11 +66,11 @@ const childId = (f: Feature) => f.id.replace(/^generated\./, "").replace(/^inher
  * The inherited statements for a child at `area` of the parent, scaled by `k`, in the order the parent
  * draws them. Each parent feature keeps its name; one cut in pieces by the area becomes `id`, `id_2`, ...
  */
-export function inheritedStatements(parent: Pick<MapModel, "features">, area: Area, k: number): string[] {
+export function inheritedStatements(parent: Pick<MapModel, "features"> & { level?: string }, area: Area, k: number): string[] {
   const R: Rect = [area[0], area[1], area[0] + area[2], area[1] + area[3]];
   const box: [number, number][][] = [[[R[0], R[1]], [R[2], R[1]], [R[2], R[3]], [R[0], R[3]], [R[0], R[1]]]];
   const out: string[] = [];
-  for (const type of INHERITED_TYPES) {
+  for (const type of typesFor(parent.level)) {
     for (const f of parent.features) {
       if (f.type !== type || f.hidden || f.points.length < 4) continue;
       let pieces: number[][] = [];
@@ -104,7 +107,7 @@ export interface NewSubmap {
 }
 
 /** The text of a new child map. */
-export function newSubmapText(parent: Pick<MapModel, "features" | "scale" | "name">, area: Area, o: NewSubmap): string {
+export function newSubmapText(parent: Pick<MapModel, "features" | "scale" | "name" | "level">, area: Area, o: NewSubmap): string {
   const k = scaleFor(area);
   const statements = inheritedStatements(parent, area, k);
   const scale = childScaleText(parent.scale, k);
@@ -155,18 +158,47 @@ export function inheritedInfo(text: string): InheritedInfo | null {
   return { from, area: area as Area, scale: Number.isFinite(scale) && scale > 0 ? scale : NaN, hash: a("parent-hash") ?? null, line: s.pos.line };
 }
 
+/** The statements inside a child's inherited section, as written. */
+function currentStatements(childText: string): string[] {
+  const s = parse(childText).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited"); if (!s) return [];
+  const [a, b] = stmtLines(childText, s);
+  return childText.split("\n").slice(a, b).filter((l) => l.trim() && !l.trim().startsWith("#"));
+}
+
+/**
+ * The same outlines, give or take rounding: the same statements, and points within 0.2 child units
+ * once repeats are dropped. Clipping can put a point that falls on a rounding boundary (x.x5) either
+ * side of it, so an exact comparison would now and then call an unchanged parent changed.
+ */
+export function sameOutlines(a: string[], b: string[]): boolean {
+  const read = (ls: string[]) => {
+    const out: { head: string; pts: number[] }[] = [];
+    for (const l of ls) {
+      if (!l.startsWith("    ")) { out.push({ head: l.trim(), pts: [] }); continue; }
+      if (!out.length) continue; const p = out[out.length - 1].pts;
+      for (const t of l.trim().split(/\s+/)) { const [x, y] = t.split(",").map(Number); if (p.length && Math.hypot(p[p.length - 2] - x, p[p.length - 1] - y) < 0.2) continue; p.push(x, y); }
+    }
+    return out;
+  };
+  const A = read(a), B = read(b);
+  if (A.length !== B.length) return false;
+  return A.every((f, i) => f.head === B[i].head && f.pts.length === B[i].pts.length && f.pts.every((v, j) => Math.abs(v - B[i].pts[j]) <= 0.2));
+}
+
 /** Whether a child's inherited outlines match its parent now: true, false, or null when it cannot tell. */
-export function inheritedUpToDate(childText: string, parent: Pick<MapModel, "features">, childWidth: number): boolean | null {
+export function inheritedUpToDate(childText: string, parent: Pick<MapModel, "features" | "level">, childWidth: number): boolean | null {
   const info = inheritedInfo(childText); if (!info) return null;
   const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
-  return info.hash === inheritedHash(inheritedStatements(parent, info.area, k));
+  const now = inheritedStatements(parent, info.area, k);
+  if (info.hash === inheritedHash(now)) return true;
+  return info.hash !== null && sameOutlines(currentStatements(childText), now);
 }
 
 /**
  * Replace a child's inherited section with the parent's outlines as they are now (ADR 0001): only that
  * section changes, with its new `parent-hash`; the child's own layers, overrides and comments stay.
  */
-export function refreshInherited(childText: string, parent: Pick<MapModel, "features">, childWidth: number): { text: string; changed: boolean } | null {
+export function refreshInherited(childText: string, parent: Pick<MapModel, "features" | "level">, childWidth: number): { text: string; changed: boolean } | null {
   const info = inheritedInfo(childText); if (!info) return null;
   const s = parse(childText).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited")!;
   const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
@@ -178,5 +210,6 @@ export function refreshInherited(childText: string, parent: Pick<MapModel, "feat
   const block = [head, ...(statements.length ? statements : ["  # nothing from the parent in this area: open sea, or land with no outline here"])];
   const old = ls.slice(a - 1, b);
   const next = [...ls.slice(0, a - 1), ...block, ...ls.slice(b)].join("\n");
-  return { text: next, changed: old.join("\n") !== block.join("\n") };
+  const same = old.join("\n") === block.join("\n") || (info.hash !== null && sameOutlines(currentStatements(childText), statements));
+  return same ? { text: childText, changed: false } : { text: next, changed: true };
 }

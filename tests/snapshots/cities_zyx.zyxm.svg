@@ -2,21 +2,21 @@
 <title>Zyx</title>
 <rect width="2560" height="1600" fill="#a9c7d9"/>
 <g id="landmass">
-<polygon data-id="inherited.coast" points="0,1600 0,0 1362.2,0 1317,396.8 1299.5,833.5 1332.8,1267.3 1407.6,1600" fill="#ebe2c6"/>
-<polyline points="1362.2,0 1317,396.8 1299.5,833.5 1332.8,1267.3 1407.6,1600" fill="none" stroke="#5b6b73" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon data-id="inherited.aurelan" points="0,0 1363.7,0 1316,396 1300,832 1332,1268 1407.2,1600 0,1600" fill="#ebe2c6"/>
+<polyline points="1363.7,0 1316,396 1300,832 1332,1268 1407.2,1600" fill="none" stroke="#5b6b73" stroke-width="1.6" stroke-linejoin="round"/>
 </g>
 <g id="district">
 <polygon data-id="old_town" points="700,80 1240,80 1215,520 1060,600 900,520 760,300" fill="#e0d3ae"/>
 </g>
 <g id="river" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<polygon data-id="inherited.silverrun" points="403.67,0.3 990.58,641.41 1298.68,803.49 1299.92,801.11 992.02,639.79 404.33,-0.3" fill="#4f7fa3" stroke="none"/>
+<polygon data-id="inherited.silverrun" points="401.77,0.3 991.28,640.81 1299.37,805.19 1300.63,802.81 992.72,639.19 402.43,-0.3" fill="#4f7fa3" stroke="none"/>
 </g>
 <g id="points" stroke="#f7f3e6" stroke-width="1.92">
 <circle data-id="arrival" cx="560" cy="180" r="4.8" fill="#b0306a"/>
 </g>
 <g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="#f7f3e6" stroke-width="4.8" stroke-linejoin="round">
-<text x="653.3" y="663.78" font-size="28.8" font-style="italic" letter-spacing="0.05em" fill="#2b2b2b">Aurelan</text>
-<text x="991.3" y="647.32" font-size="19.2" fill="#2b2b2b">Silverrun</text>
+<text x="653.11" y="663.78" font-size="28.8" font-style="italic" letter-spacing="0.05em" fill="#2b2b2b">Aurelan</text>
+<text x="992" y="646.72" font-size="19.2" fill="#2b2b2b">Silverrun</text>
 <text x="1011.88" y="303.3" font-size="22.4" fill="#2b2b2b">Old Town</text>
 </g>
 </svg>

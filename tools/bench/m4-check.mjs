@@ -107,8 +107,11 @@ try {
 
   // ---- 4.4: keeping in step
   const ZYX = "TestMaps/Thettana/cities/zyx.zyxm";
+  // as the M1 file was: no parent-hash (the test map itself is in step since slice 4.5)
+  fs.writeFileSync(path.join(VAULT, ZYX), (read(ZYX) ?? "").replace(/, parent-hash="[0-9a-f]+"/, ""));
+  await sleep(1500); // let Obsidian see the file written outside it before the view opens it (else its change event reloads the old text later)
   const before = read(ZYX);
-  await open(ZYX);
+  await open(ZYX); await sleep(1000);
   const stale = await waitFor(() => c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), 5000);
   step("Zyx (made by hand in M1, no parent-hash): its inherited outlines are reported out of date", { stale, problems: await c.eval(`return window.__v.problems.map(p => p.code + ' ' + p.message)`) });
   const [rx, ry] = await c.eval(`const b = [...window.__v.contentEl.querySelectorAll('.zyx-maps-problem button')].find(b => b.textContent === 'Refresh'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
@@ -116,7 +119,7 @@ try {
   const refreshed = await waitFor(() => /inherited\(from=\[\[thettana\]\], area="1179 602 64 40", scale=40, parent-hash="[0-9a-f]{16}"\):/.test(read(ZYX) ?? ""), 6000);
   const after = read(ZYX) ?? "";
   const own = (t) => t.split("\n").filter((l) => /^(districts|streets|story) is layer|^ {2}(old_town|docks|market|wall|inn|arrival) is |^overrides:|^ {2}edit market/.test(l)).join("\n");
-  step("Refresh: the inherited section gets the parent's outlines and a parent-hash; the city's own features are untouched", { refreshed, ownUnchanged: own(after) === own(before ?? ""), staleNow: await c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), problems: await c.eval(`return window.__v.problems.map(p => p.code)`) });
+  step("Refresh: the inherited section gets the parent's outlines and a parent-hash; the city's own features are untouched", { refreshed, header: (read(ZYX) ?? "").split("\n").find((l) => l.startsWith("inherited(")), ownUnchanged: own(after) === own(before ?? ""), staleNow: await c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), problems: await c.eval(`return window.__v.problems.map(p => p.code)`) });
   // the parent changes inside the area while the city is open: reported again
   fs.writeFileSync(path.join(VAULT, TH), (read(TH) ?? "").replace("1211.9,611.9", "1214.9,613.9"));
   step("Thettana's coast moved inside Zyx's area, on disk: the open city reports it at once", { staleAgain: await waitFor(() => c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), 6000) });
@@ -136,6 +139,23 @@ try {
   await open(REG); await sleep(1500);
   step("A region of Thettana: generated inside its inherited coast, with no land of its own", { level, ...(await c.eval(`const v = window.__v, fs = v.model.features; return { source: v.genInfo.source, inheritedLand: fs.filter(f => f.type === 'landmass' && f.section === 'inherited').length, generatedLand: fs.filter(f => f.type === 'landmass' && f.section === 'generated').length, rivers: fs.filter(f => f.type === 'river').length, settlements: fs.filter(f => f.type === 'settlement').length, problems: v.problems.map(p => p.code) };`)) });
   await shot("region.png");
+
+  // ---- 4.5: from the world down to the district and back, with the wheel only
+  await open(TH); await sleep(800);
+  await c.eval(`window.__frames = []; let last = performance.now(); const tick = (t) => { const v = window.__v; window.__frames.push({ dt: t - last, file: v.file?.path }); last = t; if (window.__frames.length < 20000) requestAnimationFrame(tick); }; requestAnimationFrame(tick);`);
+  const [dx, dy] = await screen(1203.5, 610); // inside Old Town, inside Zyx
+  const notch = async (d, n) => { for (let k = 0; k < n; k++) { await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: dx, y: dy, deltaX: 0, deltaY: d }); await sleep(30); } };
+  await notch(-100, 75); await sleep(1500);
+  const deep = await c.eval(`const v = window.__v; return { file: v.file.path, crumbs: v.contentEl.querySelector('.zyx-maps-crumbs')?.textContent, neighbour: v.levels.neighbour?.path ?? null };`);
+  step("Wheel from Thettana down through Zyx into Old Town", deep);
+  await shot("district.png");
+  await notch(100, 75); await sleep(1500);
+  const top = await c.eval(`const v = window.__v; return { file: v.file.path, switches: v.switches.slice(-4).map(s => s.from.split('/').pop() + ' -> ' + s.to.split('/').pop()) };`);
+  const fr = await c.eval(`return window.__frames`);
+  const d2 = fr.slice(2).map((f) => f.dt).sort((a, b) => a - b); const q = (p) => Math.round(d2[Math.min(d2.length - 1, Math.floor(p * d2.length))] * 10) / 10;
+  const sw = fr.map((f, i) => (i && f.file !== fr[i - 1].file ? i : -1)).filter((i) => i > 0);
+  step("And back up to Thettana: frames over the whole path", { ...top, frames: fr.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: Math.round(d2[d2.length - 1] * 10) / 10, over33: d2.filter((d) => d > 33.4).length, aroundSwitches: sw.flatMap((i) => fr.slice(Math.max(1, i - 2), i + 3).map((f) => Math.round(f.dt * 10) / 10)) });
+  fs.writeFileSync(path.join(OUT, "deep-frames.json"), JSON.stringify(fr.map((f) => ({ ...f, dt: Math.round(f.dt * 10) / 10 }))));
 } finally {
   fs.writeFileSync(path.join(OUT, "m4-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

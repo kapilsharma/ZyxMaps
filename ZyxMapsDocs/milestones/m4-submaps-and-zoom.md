@@ -1,6 +1,6 @@
 # M4: Sub-maps and zoom
 
-Status: in progress · started Dec 7, 2026
+Status: done · Dec 7, 2026
 
 Goal (PRD): create Zoey Nyxx's city as a sub-map of Thettana, with smooth zoom and drill-down (Z1–Z5).
 
@@ -18,7 +18,7 @@ Rules from the ADRs:
 | 4.2 | Drill-down zoom | Zooming into a child's area loads it in the background, cross-fades it in over the parent and makes it the active map; zooming out of a child goes back to the parent the same way (Z1, Z3) | Done |
 | 4.3 | Finding sub-maps | Breadcrumb of the path from the world down (Z4); Ctrl outlines every child area, a click opens it (Z5, Z3); go up one level | Done |
 | 4.4 | Keeping in step | The parent hash shows when a child's inherited outlines are out of date; a command refreshes them without touching the child's own content. Generation on a region map keeps its inherited coast and rivers | Done |
-| 4.5 | Acceptance | Zoey Nyxx's city made from Thettana with the tools, a district map under it, drill-down from the world to the district measured: outline offset at the switch and frame times | |
+| 4.5 | Acceptance | Zoey Nyxx's city made from Thettana with the tools, a district map under it, drill-down from the world to the district measured: outline offset at the switch and frame times | Done |
 
 ## Decisions made during M4
 
@@ -42,6 +42,9 @@ Rules from the ADRs:
 - **A child map has the land its parent gives it:** generation never adds a template of its own on a map with a parent (generator 0.2.2). Its inherited land, lakes, rivers and ranges are fixed inputs, as hand-drawn ones are; rivers, biomes, settlements, roads and names are generated inside them.
 - **A new sub-map is made from the parent as saved and generated.** The view's model can still show the previous generation while a new one runs; taking the outlines from it made a new region out of date at once.
 - **Repeated points are dropped** from inherited outlines (clipping can leave a point twice), so the hash depends on the outline alone.
+- **Under a city, a child also inherits its main outlines** (slice 4.5, PRD Z2: "inherits the outer map's main outlines"): districts, walls, streets and buildings, besides land, water, rivers and ranges. Old Town gets the city's coast, the Silverrun and Old Town's own outline.
+- **Rounding:** clipping can put a point that falls on a rounding boundary (x.x5) either side of it from one run to the next, so two hashes of the same outlines can differ. When the hash does not match, the outlines are compared with a tolerance (same statements, points within 0.2 child units) before the child is called out of date, and a refresh that would change nothing beyond that is not written.
+- **A pool of renderers:** the view keeps the parent and the child of the active map in two slots, and the renderers of maps not needed right now in a pool of up to three (least recently used dropped first), each with its own WebGL canvas. Going back up from a district to the world reuses the world's renderer instead of building its geometry again (that was a 216 ms frame), and a world's renderer is no longer destroyed on the way down (150 ms). A neighbour is drawn once while still hidden, so its first visible frame does not build its labels.
 
 ## Results (slice 4.1)
 
@@ -96,3 +99,30 @@ Same check, continued.
 | Command "Refresh outlines inherited from the parent map" | In step again |
 | Sub-map tool on north Aurelan (the dialog proposes Region) | `regions/north-aurelan.zyxm`, generated inside its inherited coast: no land of its own, 62 rivers, 42 settlements, Mirror Lake and the Spine from Thettana; no problems ([screenshot](m4-data/region.png)) |
 | Engine tests | 104 pass, incl. refreshing Zyx (only the section changes; then in step; a second refresh changes nothing; a parent change inside the area puts it out of step) and a region with no generated land |
+
+## Results (slice 4.5: acceptance)
+
+**The test maps** ([tools/bench/m4-acceptance.ts](../../tools/bench/m4-acceptance.ts)): Zoey Nyxx's city, hand-made in M1, was out of step with Thettana (no `parent-hash`); it is refreshed with the same code as the editor's Refresh. Its coast moved by at most 1.5 city units (0.04 Thettana units) from the M1 copy; the inherited ids are now Thettana's own (`aurelan`, `silverrun`). A district map, `districts/old-town.zyxm` (×4, `1 unit = 62.5 m`), is made under the city as the Sub-map tool makes it, and the city lists it.
+
+**Outlines at the switch** ([m4-data/align.json](m4-data/align.json)): every inherited vertex, taken back to the parent's units, lies on the parent's own outline: 0 px off at the zoom where the view switches (Thettana → Zyx: 23 px per Thettana unit; Zyx → Old Town: 1.5 px per city unit). The parent's coordinates have one decimal and the scales are whole numbers, so nothing is lost in rounding; points where the area cuts an outline are not counted, as they are not on the parent's outline. The cameras are derived exactly (tested: a point is at the same place on screen on both maps), so what lines up in the file lines up on screen.
+
+**In Obsidian** (`node tools/bench/m4-check.mjs`, 20 steps, all as expected):
+
+| Path | Result |
+| --- | --- |
+| Thettana → Zyx → Old Town and back, 75 wheel notches in and 75 out, nothing else | Four switches: thettana → zyx → old-town → zyx → thettana; the breadcrumb reads "Thettana › Zyx › Old Town" at the bottom ([screenshot](m4-data/district.png)) |
+| Frames over the whole path (1760 frames) | median 16.7 ms, p95 17.2 ms, p99 18.3 ms; the 5 frames around each of the four switches 15.9–17.1 ms |
+| Frames over 33 ms | 4 frames, 50–67 ms, each once: when a neighbour is loaded and built (the city as Thettana fills with it, the district as the city does) and the first frame back on the world. Before the renderer pool, the worst was 367 ms |
+| Thettana → Zyx and back only | median 16.7 ms, p95 17.2 ms, max 33.5 ms (one frame) |
+| M3 check, run again on the new renderer | 33 steps, every one as expected |
+| Engine tests | 105 pass |
+
+Open points:
+- ADR 0001 (decision 5) wants a child's geometry built off the main thread. Generation runs in the worker, but parsing and building the GPU geometry of a neighbour run on the main thread: 23–38 ms for a city, which shows as one 50–67 ms frame when a neighbour loads. Building the geometry in a worker (Pixi's geometry, or our own vertex buffers) would remove it.
+- Roads, rivers and forest edges grow with zoom, as in an SVG (Z1). At a switch, about 40–60 times a world's fit, a world's roads are much wider than the city's streets under them during the fade.
+- The view holds up to four WebGL canvases (the active map and three in the pool). Fine on a desktop; the pool size could follow available memory.
+- A sub-map's file is never deleted by the editor (undo removes the `submap(...)` line only).
+
+## M4 summary
+
+Z1–Z5 are in: a sub-map tool that makes a child from an area of its parent with its inherited outlines (Z2); drill-down by zooming, with a cross-fade and the switch handing the renderers over, both ways (Z1, Z3); Ctrl outlines with click-to-open, a breadcrumb and going up (Z5, Z3, Z4); children that report when their parent has changed and refresh in one edit; region maps that generate inside the land their parent gives them. Zoey Nyxx's city is in step with Thettana, with a district map under it, and the whole path from the world to the district is drawn at a median 16.7 ms a frame.

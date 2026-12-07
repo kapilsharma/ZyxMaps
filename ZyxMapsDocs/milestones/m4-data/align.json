@@ -1,0 +1,41 @@
+{
+ "zyxWasInStep": false,
+ "zyxChanged": true,
+ "links": [
+  {
+   "child": "Zyx",
+   "k": 40,
+   "switchScale": {
+    "childPxPerUnit": 0.576,
+    "parentPxPerUnit": 23.05
+   },
+   "byType": {
+    "landmass": {
+     "vertices": 3,
+     "maxPx": 0,
+     "meanPx": 0
+    },
+    "river": {
+     "vertices": 2,
+     "maxPx": 0,
+     "meanPx": 0
+    }
+   }
+  },
+  {
+   "child": "Old Town",
+   "k": 4,
+   "switchScale": {
+    "childPxPerUnit": 0.384,
+    "parentPxPerUnit": 1.54
+   },
+   "byType": {
+    "district": {
+     "vertices": 6,
+     "maxPx": 0,
+     "meanPx": 0
+    }
+   }
+  }
+ ]
+}

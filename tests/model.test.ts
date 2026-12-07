@@ -29,7 +29,7 @@ test("thettana: header, layers, features and submaps", () => {
 test("zyx city: parent, inherited outlines and an override", () => {
   const m = load("cities/zyx.zyxm");
   assert.equal(m.parent, "thettana"); assert.deepEqual(m.area, [1179, 602, 64, 40]);
-  const coast = m.features.find((f) => f.id === "inherited.coast")!;
+  const coast = m.features.find((f) => f.id === "inherited.aurelan")!; // refreshed from Thettana in M4 (slice 4.5)
   assert.equal(coast.section, "inherited"); assert.equal(coast.kind, "area");
   assert.equal(m.features.find((f) => f.id === "market")!.label, "Saltmarket");
 });
