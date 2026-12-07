@@ -71,6 +71,8 @@ export function defaultRank(type: string, kind?: string): number {
   if (type === "landmass") return kind === "tiny" ? 3 : kind === "small" ? 2 : 1; // small islands: names only closer in
   if (type === "sea") return 1;
   if (type === "district") return 2;
+  if (type === "region") return kind === "empire" || kind === "kingdom" || kind === "realm" || kind === undefined ? 1 : 2;
+  if (type === "border") return 3;
   if (type === "mountain-range" || type === "river" || type === "forest" || type === "stamp") return 3; // their lines and symbols always show; names from 3x
   if (type === "label") return 1;   // placed by hand: shown unless the author ranks it lower
   if (type === "marker") return 2;  // story markers matter to the author

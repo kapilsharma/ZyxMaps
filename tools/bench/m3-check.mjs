@@ -215,6 +215,42 @@ try {
   await c.eval(`await window.__v.exportSvg();`); await sleep(500);
   const svgOut = fs.readFileSync(path.join(VAULT, MAP.replace(/\.zyxm$/, ".svg")), "utf8");
   step("SVG export: built-in symbols and the custom one are embedded", { mountain: svgOut.includes('id="zyx-stamp-mountain"'), pine: svgOut.includes('id="zyx-stamp-pine"'), dune: svgOut.includes('id="zyx-stamp-desert_dune"') && svgOut.includes("data:image/svg+xml"), uses: (svgOut.match(/<use /g) ?? []).length });
+
+  // ---- slice 3.5: labels, regions and borders
+  const typeIn = async (text) => { for (let i = 0; i < 20; i++) { if (await c.eval(`return document.activeElement?.classList.contains('zyx-maps-label-input') ?? false`)) break; await sleep(50); } await c.send("Input.insertText", { text }); await key("Enter", "Enter", 13); };
+  await c.eval(`const v = window.__v; v.mapEditor.select(null); v.fit(); const [x0, y0, x1, y1] = window.__box; const [sx, sy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.zoomAt(2, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true;`);
+  await sleep(400);
+  await key("l", "KeyL", 76);
+  // 23. a click and text: a label at a point
+  const [lx, ly] = await c.eval(`const b = window.__v.mapEl.getBoundingClientRect(); return [b.left + b.width * 0.62, b.top + b.height * 0.45];`);
+  await mouse("mousePressed", lx, ly, 1); await mouse("mouseReleased", lx, ly);
+  await typeIn("The Shallows");
+  const pointLabel = await waitSaved((t) => t.includes('label("The Shallows", x='));
+  step("Label tool: a click and text place label(\"The Shallows\", x=…, y=…)", { pointLabel, selected: (await state()).selected, problems: (await state()).problems });
+  // 24. a drag and text: a label along the curve
+  const [cx, cy] = await landAt(0.15, 0.5);
+  await mouse("mousePressed", cx, cy, 1); for (let k = 1; k <= 16; k++) await mouse("mouseMoved", cx + k * 14, cy - 50 * Math.sin((k / 16) * Math.PI), 1); await mouse("mouseReleased", cx + 224, cy);
+  await typeIn("Silver Coast");
+  const curveLabel = await waitSaved((t) => /label\("Silver Coast"\):\n {4}\d/.test(t));
+  await sleep(600);
+  const glyphs = await c.eval(`const cs = window.__v.renderer.curves; const c = cs.find(c => c.glyphs.length === 'Silver Coast'.length); return c ? { glyphs: c.glyphs.length, visible: c.glyphs.filter(g => g.visible).length, angles: c.glyphs.map(g => Math.round(g.rotation * 100) / 100) } : null`);
+  step("Label tool: a drag and text place a label that follows the curve", { curveLabel, glyphs, ...(await state()) });
+  await shot("label-curve.png");
+  // 25. paint a region across Aurelan's coast: it keeps to the land
+  await key("b", "KeyB", 66);
+  await c.eval(`const e = window.__v.mapEditor; e.brushTarget = 'region'; e.brushSize = 45;`);
+  const [rx, ry] = await landAt(0.2, 0.25);
+  await mouse("mousePressed", rx, ry, 1); for (let k = 1; k <= 10; k++) await mouse("mouseMoved", rx + k * 12, ry + k * 10, 1); await mouse("mouseReleased", rx + 120, ry + 100);
+  const region = await waitSaved((t) => t.includes("region_1 is region():"));
+  await c.eval(`const v = window.__v; const t = performance.now(); while (!v.model.features.find(f => f.id === 'region_1')?.label && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 50));`);
+  step("Brush, Region: region_1 in the political layer, named by generation", { region, name: await c.eval(`return window.__v.model.features.find(f => f.id === 'region_1')?.label`), ...(await state()) });
+  // 26. a border
+  await key("d", "KeyD", 68);
+  const [ex, ey] = await landAt(0.3, 0.45);
+  await mouse("mousePressed", ex, ey, 1); for (let k = 1; k <= 10; k++) await mouse("mouseMoved", ex + k * 8, ey + k * 12, 1); await mouse("mouseReleased", ex + 80, ey + 120);
+  const border = await waitSaved((t) => t.includes("border_1 is border(kind=national):"));
+  step("Border tool: a drag draws border_1 (national) in the political layer", { border, ...(await state()) });
+  await shot("regions.png");
 } finally {
   fs.writeFileSync(path.join(OUT, "m3-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

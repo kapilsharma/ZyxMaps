@@ -58,14 +58,26 @@ export function riverWidths(f: { points: number[]; widths?: number[]; attrs: Rec
 /** Road width factor by kind (x roadPx). */
 export const ROAD_WIDTH: Record<string, number> = { highway: 1.6, road: 1.1, path: 0.7, street: 1, alley: 0.6, "sea-route": 0.8 };
 
-export const AREA_ORDER = ["landmass", "sea", "forest", "district", "building"];
-export const LINE_ORDER = ["wall", "road", "river", "mountain-range", "route"];
+export const AREA_ORDER = ["landmass", "sea", "forest", "region", "district", "building"];
+export const LINE_ORDER = ["border", "wall", "road", "river", "mountain-range", "route"];
+
+/** Regions (D5) are tinted from this palette, picked by their id, unless they give color="#rrggbb". */
+const REGION_COLORS = ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#f79646", "#4bacc6", "#b9925a", "#c35c9c"];
+export function regionColor(f: { id: string; attrs: Record<string, string> }): string {
+  if (/^#[0-9a-fA-F]{6}$/.test(f.attrs.color ?? "")) return f.attrs.color;
+  let h = 0; for (const ch of f.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return REGION_COLORS[h % REGION_COLORS.length];
+}
+export const BORDER_COLOR = "#8a3b3b";
+/** Dash pattern of region edges and borders, in screen px at the overview: [dash, gap]. */
+export function borderDash(kind?: string): [number, number] { return kind === "disputed" ? [2, 4] : kind === "regional" ? [5, 3] : [9, 3]; }
 
 export function areaFill(s: Style, type: string, kind?: string) {
   if (type === "landmass") return s.land;
   if (type === "sea") return kind === "ocean" ? s.sea : s.water;
   if (type === "forest") return s.forest;
   if (type === "district") return s.district;
+  if (type === "region") return "#c0504d"; // replaced per region by regionColor
   return s.building;
 }
 export function lineColor(s: Style, type: string) {

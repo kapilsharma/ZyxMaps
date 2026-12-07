@@ -17,7 +17,7 @@ Rules from the ADRs:
 | 3.2 | Lines | Draw rivers (taper; optional snap to flow downhill) and roads, paths and sea routes by type (D2, D4); freehand strokes simplified; edit the points of a line or area | Done |
 | 3.3 | Land and water brush | Paint land and water (D1), merged with the shapes under it by polygon operations; the same brush for forests and districts | Done |
 | 3.4 | Stamps and scatter | Mountains, hills and forests as stamps and scatter brushes (D3); custom stamp sets as SVG files in the project (D8) | Done |
-| 3.5 | Labels and regions | Place labels, including along a curve (D6); borders and named regions (D5, Should) | |
+| 3.5 | Labels and regions | Place labels, including along a curve (D6); borders and named regions (D5, Should) | Done |
 | 3.6 | Acceptance | Hand edits survive regeneration on Thettana: edit, change the seed or intent, regenerate, check every edit (the experiment ADR 0006 asks for) | |
 
 ## Decisions made during M3
@@ -47,6 +47,9 @@ Rules from the ADRs:
 - **Stamp tool** (S): a click places one symbol; a drag places a row along the stroke, spaced at 0.8 of the symbol's height, as for a mountain range. With *Scatter*, a drag spreads symbols over the brush area, at least 0.8 heights apart and never on top of other stamps. A scatter that starts on land keeps to land. Alt-drag erases the symbols under the brush. New symbols join the author's group of the same symbol, set and size if it has a symbol within 4 heights, and otherwise start a new group in the `stamps` layer. A selected group shows a ring per symbol: drag one to move it, or Alt-click it to remove it.
 - **Placing stamps never regenerates the map:** the cache key leaves out stamp statements (with their points) and layer header lines, since generation reads neither.
 - **A drawing error no longer looks like missing WebGL:** the view showed "needs WebGL" for any error during its first draw, which wiped the map element. The check caught this when the stamp code passed nothing to `addChild` on a map without stamps. The message now appears only when WebGL itself fails.
+- **Labels** (slice 3.5, tool L): a click opens a text box on the map and places `label("Text", x=…, y=…)` in the `labels` layer. A drag draws a curve, smoothed and simplified, and the label follows it: `label("Text"):` with a block of points. Labels stay unnamed statements, as in Thettana; the editor addresses them as `label@<line>`. `along=river_1` (already in the format) now makes the text follow that feature's line.
+- **Curved text** is placed letter by letter on every frame, in screen space like other labels, so it keeps its size limits (1–1.35×) at any zoom. The text is centred on the curve and read left to right whichever way the curve was drawn. When the curve is shorter than the text at the current zoom, the text is drawn straight at the curve's middle. The SVG export uses `<textPath>`.
+- **Regions and borders** (D5): two new feature types. `region` is a named area: a light tint (16 %) and a dashed edge, coloured from a palette by its id unless `color="#rrggbb"` is given, with its name in the area-label style. `border` is a dashed line (national, regional or disputed). Both go into the `political` layer. Regions are painted with the brush (Region, Clear region, world and region maps) and clipped to land; a stroke entirely at sea is refused. Borders are drawn with the Border tool (D), like roads. Generation names new regions but not borders.
 
 ## Results (slice 3.1)
 
@@ -121,3 +124,20 @@ Open points:
 - Generated mountain ranges still show only as relief and line marks. Drawing generated ranges with mountain symbols at close zoom (Z1) would reuse these symbols.
 - Built-in symbols are drawn after custom sprites are loaded but in their own layer, so a custom symbol and a built-in one do not overlap in strict front-to-back order.
 - Symbol colours are fixed in the engine; they should come from the map style once styles are chosen (M5).
+
+## Results (slice 3.5)
+
+Same check, continued (real mouse and keyboard events in a sandboxed Obsidian). 26 steps in all, every one as expected, with no problems at any step.
+
+| Step | Result |
+| --- | --- |
+| L, a click in the inner sea, type "The Shallows", Enter | `label("The Shallows", x=…, y=…)` in the `labels` layer, selected |
+| L, a drag over Aurelan, type "Silver Coast", Enter | `label("Silver Coast"):` with its points; 12 letters on screen, turned from −0.38 to +0.43 rad along the arc ([screenshot](m3-data/label-curve.png)) |
+| Brush, Region, across Aurelan's coast | `region_1 is region():` in the `political` layer, kept to the land, named "Aberhoswyth" by generation |
+| D, a drag | `border_1 is border(kind=national):` in the `political` layer ([screenshot](m3-data/regions.png)) |
+| Engine tests | 88 pass, incl. 5 for this slice: letters along a curve (centred, turned, never upside down, too short), labels at a point and on a curve (with renaming), `<textPath>` and `along=` in the export, regions on land only, borders, dashes |
+
+Open points:
+- Labels do not avoid each other yet (an open point since M1); a curved label can cross other names.
+- A region's tint is faint over strong relief; styles (M5) should decide.
+- Region names are placed straight at the region's middle; following the region's long axis would look more like a hand-drawn map.

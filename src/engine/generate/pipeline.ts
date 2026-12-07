@@ -411,7 +411,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     return cul.of[c] >= 0 ? cul.list[cul.of[c]] : cul.list[0];
   };
   const nameOf = (f: Feature) => {
-    if (!cul.list.length || f.label || f.type === "label" || f.type === "marker" || f.type === "road" || f.type === "stamp") return; // stamps are named only by the author
+    if (!cul.list.length || f.label || f.type === "label" || f.type === "marker" || f.type === "road" || f.type === "stamp" || f.type === "border") return; // stamps and borders are named only by the author
     const pts = filled.get(f.id)?.points ?? f.points; if (!pts.length) return;
     const at = f.type === "river" ? [pts[pts.length - 2], pts[pts.length - 1]] : labelPoint({ ...f, points: pts, kind: filled.get(f.id)?.kind ?? f.kind });
     if (!at) return;

@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
+import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
 
@@ -38,6 +38,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
     out.push(`<g id="${t}">`);
     for (const f of fs) {
+      if (t === "region") { const c = regionColor(f), [on, off] = borderDash(f.attrs.kind ?? "regional"); out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${c}" fill-opacity="0.16" stroke="${c}" stroke-width="${n(1.6 * px)}" stroke-dasharray="${n(on * px)} ${n(off * px)}"/>`); continue; }
       out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ' fill-opacity="0.4"' : ""}/>`);
       if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) for (const r of outlineRuns(f.points, W, H)) out.push(`<polyline points="${pts(r)}" fill="none" stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"/>`);
     }
@@ -53,6 +54,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
         out.push(`<path data-id="${esc(f.id)}" d="${d}" stroke="${s.mountain}" stroke-width="${n(1.2 * px)}"/>`);
         continue;
       }
+      if (t === "border") { const [on, off] = borderDash(f.attrs.kind); out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${BORDER_COLOR}" stroke-width="${n(1.6 * px)}" stroke-dasharray="${n(on * px)} ${n(off * px)}"/>`); continue; }
       if (t === "river") { // tapered: narrow at the source, wide at the mouth (D2)
         out.push(`<polygon data-id="${esc(f.id)}" points="${pts(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)))}" fill="${s.river}" stroke="none"/>`);
         continue;
@@ -76,16 +78,25 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     out.push(`</g>`);
   }
   // labels
-  const labels: string[] = [];
-  for (const f of vis) {
-    if (!f.label || !shown(f) || f.type === "building") continue;
-    const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
-    const area = f.type === "landmass" || f.type === "sea";
+  const labels: string[] = []; const curves: string[] = [];
+  for (const f of m.features) {
+    if (f.hidden || !f.label || !shown(f) || f.type === "building") continue;
+    const area = f.type === "landmass" || f.type === "sea" || f.type === "region";
     const size = (f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1]) * px;
+    let curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;
+    if (curve && curve.length >= 4) { // along a curve (D6), read left to right
+      if (curve[curve.length - 2] < curve[0]) { const r: number[] = []; for (let i = curve.length - 2; i >= 0; i -= 2) r.push(curve[i], curve[i + 1]); curve = r; }
+      const id = "zyx-curve-" + curves.length; curves.push(`<path id="${id}" d="M${pts(curve).replace(/ /g, " L")}" fill="none"/>`);
+      labels.push(`<text font-size="${n(size)}" dy="${n(size * 0.35)}" fill="${s.label}"><textPath href="#${id}" startOffset="50%">${esc(f.label)}</textPath></text>`);
+      continue;
+    }
+    if (f.kind === "none") continue;
+    const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
     const dy = f.kind === "point" && f.type !== "label" ? -size * 0.6 : size * 0.35;
     const fill = f.type === "sea" ? s.seaLabel : s.label;
     labels.push(`<text x="${n(at[0])}" y="${n(at[1] + dy)}" font-size="${n(size)}"${area ? ' font-style="italic" letter-spacing="0.05em"' : ""}${f.rank === 1 && !area ? ' font-weight="bold"' : ""} fill="${fill}">${esc(f.label)}</text>`);
   }
+  if (curves.length) out.push(`<defs>`, ...curves, `</defs>`);
   if (labels.length) out.push(`<g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="${s.halo}" stroke-width="${n(3 * px)}" stroke-linejoin="round">`, ...labels, `</g>`);
   out.push(`</svg>`);
   return out.join("\n") + "\n";

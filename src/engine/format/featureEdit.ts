@@ -3,6 +3,7 @@
 // Engine code: no Obsidian, no DOM.
 import type { Feature } from "../model/map.ts";
 import { anchorOf, translated } from "../geometry/hit.ts";
+import pc from "polygon-clipping";
 import { strokeShape, paint, type PaintResult } from "../geometry/brush.ts";
 import { pointsOutside } from "../stamps.ts";
 import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer } from "./edit.ts";
@@ -52,7 +53,7 @@ export function deleteFeatureOnMap(text: string, f: Feature): EditResult {
 }
 
 /** The layer new lines of a type go into. */
-const LINE_LAYER: Record<string, string> = { river: "water", road: "roads", route: "story", wall: "streets" };
+const LINE_LAYER: Record<string, string> = { river: "water", road: "roads", route: "story", wall: "streets", border: "political" };
 
 /** A free id for a new feature: `river_1`, `road_2`, ... */
 export function freeId(text: string, base: string): string {
@@ -95,7 +96,7 @@ function setFeaturePoints(text: string, f: Feature, points: number[]): EditResul
 }
 
 /** What the brush paints (D1): land or water on landmasses and lakes, forest, or districts on a city map. */
-export type BrushTarget = "land" | "water" | "forest" | "clear-forest" | "district" | "clear-district";
+export type BrushTarget = "land" | "water" | "forest" | "clear-forest" | "district" | "clear-district" | "region" | "clear-region";
 
 /**
  * Paint a brush stroke (flat x,y in map units, round brush of `radius`) into the file, as one edit.
@@ -134,8 +135,15 @@ export function paintFeatures(text: string, features: Feature[], target: BrushTa
       const r = paint(land, shape, "erase", minArea); apply(r, "landmass", "landmass()", "terrain");
       lakeHoles(r.holes);
     } else {
-      const type = target.endsWith("forest") ? "forest" : "district";
-      apply(paint(current(type), shape, target.startsWith("clear-") ? "erase" : "add", minArea), type, `${type}()`, type === "forest" ? "terrain" : "districts");
+      const type = target.endsWith("forest") ? "forest" : target.endsWith("district") ? "district" : "region";
+      let s = shape;
+      if (type === "region" && land.length && !target.startsWith("clear-")) { // regions are painted on land only (D5)
+        const rings = land.map((f) => [ringOf(f.points)]);
+        s = pc.intersection(shape, rings.length > 1 ? pc.union(rings[0], ...rings.slice(1)) : rings[0]) as typeof shape;
+        if (!s.length) return { refused: "Regions are painted on land." };
+      }
+      const layer = type === "forest" ? "terrain" : type === "district" ? "districts" : "political";
+      apply(paint(current(type), s, target.startsWith("clear-") ? "erase" : "add", minArea), type, `${type}()`, layer);
     }
   } catch (e) {
     return { refused: `The brush could not join these shapes (${(e as Error).message}).` };
@@ -172,4 +180,19 @@ export function eraseStamps(text: string, features: Feature[], stroke: number[],
     if ("text" in r) { t = r.text; n++; }
   }
   return n ? { text: t } : { refused: "No symbols to erase here." };
+}
+
+/**
+ * Place a label (D6) in the `labels` layer: at a point, `label("Text", x=…, y=…)`, or along a curve,
+ * `label("Text"):` with its points. Labels are unnamed in the file, as authors write them; the id
+ * returned is `label@<line>`.
+ */
+export function addLabel(text: string, value: string, at: [number, number] | number[]): { text: string; id: string } {
+  const r = (v: number) => String(Math.round(v * 10) / 10);
+  const stmt = at.length === 2 ? [`label(${quoted(value)}, x=${r(at[0])}, y=${r(at[1])})`] : [`label(${quoted(value)}):`, ...coordLinesFor(at)];
+  const t = addToLayer(text, "labels", stmt);
+  const old = text.split("\n"), ls = t.split("\n");
+  let i = 0; while (i < ls.length && ls[i] === old[i]) i++; // the first changed line: the label, or the new layer's header above it
+  if (ls[i]?.trim() !== stmt[0]) i++;
+  return { text: t, id: `label@${i + 1}` };
 }

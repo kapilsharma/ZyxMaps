@@ -34,6 +34,8 @@ export const TYPES: Record<string, TypeSpec> = {
   district: { attrs: { kind: E("market", "harbour", "noble", "slums", "temple", "craft", "residential", "castle", "farmland"), on: R }, geom: AREA, levels: ["city", "district"], doc: "a city district" },
   wall: { attrs: { gates: { t: "int", min: 0 } }, geom: LINE, levels: ["city", "district"], doc: "a city wall" },
   building: { attrs: { kind: E("house", "inn", "temple", "shop", "tower", "palace", "warehouse"), x: N, y: N }, geom: AREA, levels: ["city", "district"], doc: "a single building" },
+  region: { attrs: { kind: E("empire", "kingdom", "realm", "duchy", "province", "county", "territory", "wilds"), on: R }, geom: AREA, doc: "a named region such as a kingdom or province; color=\"#rrggbb\" sets its tint" },
+  border: { attrs: { kind: E("national", "regional", "disputed") }, geom: LINE, doc: "a border line" },
   stamp: { attrs: { symbol: { t: "word" }, set: { t: "word" }, size: { t: "number", min: 0 } }, geom: MULTI, doc: "map symbols at one or more points: stamp(symbol=mountain, size=24) with a block of points; set= names a folder of SVG symbols under stamps/" },
   route: { attrs: { who: S }, geom: LINE, doc: "a journey; its stops are marker or settlement names in `stops`" },
   submap: { attrs: { map: L, area: { t: "rect" }, level: E(...LEVELS) }, geom: null, doc: "a linked child map: submap(map=[[City]], area=\"x y w h\")" },

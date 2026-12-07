@@ -11,7 +11,7 @@
   {
    "name": "drag moves it (override with at=)",
    "saved": true,
-   "ms": 1861,
+   "ms": 1854,
    "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
    "selected": "generated.settlement.12",
    "panel": true,
@@ -197,6 +197,54 @@
    "pine": true,
    "dune": true,
    "uses": 24
+  },
+  {
+   "name": "Label tool: a click and text place label(\"The Shallows\", x=…, y=…)",
+   "pointLabel": true,
+   "selected": "label@68",
+   "problems": []
+  },
+  {
+   "name": "Label tool: a drag and text place a label that follows the curve",
+   "curveLabel": true,
+   "glyphs": {
+    "glyphs": 12,
+    "visible": 12,
+    "angles": [
+     -0.38,
+     -0.31,
+     -0.31,
+     -0.21,
+     -0.13,
+     -0.09,
+     0.07,
+     0.07,
+     0.2,
+     0.27,
+     0.34,
+     0.43
+    ]
+   },
+   "selected": "label@69",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Aberhoswyth",
+   "region": true,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Border tool: a drag draws border_1 (national) in the political layer",
+   "border": true,
+   "selected": "border_1",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
   }
  ],
  "altClick": {

@@ -6,8 +6,9 @@ import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, R
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
-import { taperPolygon } from "../engine/geometry/line.ts";
+import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
+import { dashed, taperPolygon } from "../engine/geometry/line.ts";
+import { placeAlong } from "../engine/geometry/textpath.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../engine/stamps.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
@@ -33,6 +34,8 @@ class Fader {
 }
 
 interface ScreenItem { obj: Container; x: number; y: number; threshold: number; dy: number; scales: boolean; }
+/** A label that follows a curve (D6): one glyph per letter, placed along the path on every frame. */
+interface CurveItem { path: number[]; box: [number, number, number, number]; glyphs: BitmapText[]; adv: number[]; threshold: number; }
 
 export class PixiRenderer implements MapRenderer {
   private app = new Application();
@@ -42,6 +45,7 @@ export class PixiRenderer implements MapRenderer {
   private overlay = new Graphics();
   private selection: { f: Feature; dx: number; dy: number; handles: boolean } | null = null;
   private items: ScreenItem[] = [];
+  private curves: CurveItem[] = [];
   private model: MapModel | null = null;
   private fitScale = 1;
   private fader = new Fader();
@@ -72,7 +76,7 @@ export class PixiRenderer implements MapRenderer {
     for (const c of this.world.removeChildren()) c.destroy({ children: true });
     for (const t of this.textures.splice(0)) t.destroy(true);
     for (const c of this.screen.removeChildren()) c.destroy({ children: true });
-    this.items = [];
+    this.items = []; this.curves = [];
     const s = this.style, px = 1 / this.fitScale;
     const vis = m.features.filter((f) => !f.hidden && f.kind !== "none");
     const bg = new Graphics().rect(0, 0, m.width, m.height).fill(hex(s.sea));
@@ -82,6 +86,11 @@ export class PixiRenderer implements MapRenderer {
       const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
       for (const f of fs) {
+        if (t === "region") { // a tint and a dashed edge (D5)
+          const c = hex(regionColor(f)); fill.poly(f.points, true).fill({ color: c, alpha: 0.16 });
+          const [on, off] = borderDash(f.attrs.kind ?? "regional"); for (const d of dashed(f.points, true, on * px, off * px)) edge.poly(d, false);
+          edge.stroke({ width: 1.6 * px, color: c, alpha: 0.9, cap: "round" }); continue;
+        }
         fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? 0.4 : 1 });
         if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) { for (const r of outlineRuns(f.points, m.width, m.height)) edge.poly(r, false); edges = true; }
       }
@@ -98,6 +107,7 @@ export class PixiRenderer implements MapRenderer {
           g.stroke({ width: 1.2 * px, color: hex(s.mountain), cap: "round", join: "round" });
           continue;
         }
+        if (t === "border") { const [on, off] = borderDash(f.attrs.kind); for (const d of dashed(f.points, false, on * px, off * px)) g.poly(d, false); g.stroke({ width: 1.6 * px, color: hex(BORDER_COLOR), cap: "round" }); continue; }
         if (t === "river") { g.poly(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)), true).fill(hex(s.river)); continue; } // tapered (D2)
         const w = s.roadPx * (t === "road" ? ROAD_WIDTH[f.attrs.kind ?? "road"] ?? 1 : 1) * px;
         g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
@@ -114,10 +124,12 @@ export class PixiRenderer implements MapRenderer {
         this.addItem(spr, f, f.points[0], f.points[1], 0, false);
       }
       if (f.label && f.type !== "building") {
-        const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
-        const area = f.type === "landmass" || f.type === "sea";
+        const area = f.type === "landmass" || f.type === "sea" || f.type === "region";
         const size = f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1];
         const font = this.font(Math.round(size), area ? "italic" : f.rank === 1 ? "bold" : "normal", f.type === "sea" ? s.seaLabel : s.label, f.label);
+        const curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;
+        if (curve && curve.length >= 4) { this.addCurve(f, curve, font, Math.round(size)); continue; }
+        const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
         const txt = new BitmapText({ text: f.label, style: { fontFamily: font, fontSize: Math.round(size) } });
         txt.anchor.set(0.5, f.kind === "point" && f.type !== "label" ? 1 : 0.5);
         this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
@@ -223,6 +235,17 @@ export class PixiRenderer implements MapRenderer {
     return [mask, sprite];
   }
 
+  private addCurve(f: Feature, path: number[], font: string, size: number) {
+    const glyphs: BitmapText[] = [], adv: number[] = [];
+    for (const ch of f.label) {
+      const g = new BitmapText({ text: ch, style: { fontFamily: font, fontSize: size } }); g.anchor.set(0.5, 0.5);
+      glyphs.push(g); adv.push(ch === " " ? size * 0.3 : g.width * 0.92); this.screen.addChild(g); // a little tighter: the halo widens each glyph
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < path.length; i += 2) { x0 = Math.min(x0, path[i]); x1 = Math.max(x1, path[i]); y0 = Math.min(y0, path[i + 1]); y1 = Math.max(y1, path[i + 1]); }
+    this.curves.push({ path, box: [x0, y0, x1, y1], glyphs, adv, threshold: f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1] });
+  }
+
   private addItem(obj: Container, f: Feature, x: number, y: number, dy: number, scales: boolean) {
     const threshold = f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1];
     this.screen.addChild(obj); this.items.push({ obj, x, y, threshold, dy, scales });
@@ -317,6 +340,19 @@ export class PixiRenderer implements MapRenderer {
       it.obj.visible = vis; if (!vis) continue;
       it.obj.alpha = a; if (it.scales) it.obj.scale.set(ls);
       it.obj.position.set((it.x - cam.ox) * s, (it.y - cam.oy) * s + it.dy);
+    }
+    for (const c of this.curves) {
+      const a = this.fader.get(c.threshold, zoom); const [bx0, by0, bx1, by1] = c.box;
+      const vis = a > 0 && bx1 > vx0 - pad && bx0 < vx1 + pad && by1 > vy0 - pad && by0 < vy1 + pad;
+      for (const g of c.glyphs) g.visible = vis; if (!vis) continue;
+      const sp: number[] = []; for (let i = 0; i < c.path.length; i += 2) sp.push((c.path[i] - cam.ox) * s, (c.path[i + 1] - cam.oy) * s);
+      const adv = c.adv.map((w) => w * ls);
+      let at = placeAlong(sp, adv);
+      if (!at) { // the curve is shorter than the text at this zoom: straight, centred on the curve's middle
+        const mid = Math.floor(sp.length / 4) * 2; const total = adv.reduce((p, q) => p + q, 0); let x = sp[mid] - total / 2; at = [];
+        for (const w of adv) { at.push(x + w / 2, sp[mid + 1], 0); x += w; }
+      }
+      c.glyphs.forEach((g, i) => { g.alpha = a; g.scale.set(ls); g.position.set(at![i * 3], at![i * 3 + 1]); g.rotation = at![i * 3 + 2]; });
     }
     this.drawSelection(cam);
     this.app.renderer.render(this.app.stage);
