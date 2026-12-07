@@ -1,0 +1,59 @@
+---
+zyxm: 0.1
+name: Thettana
+level: world
+seed: 48213
+size: 4096 x 2048  # map units
+scale: 1 unit = 10 km
+description: The world of the Zoey Nyxx books.
+---
+
+# What the generator should aim for. Plain sentences; the generator reads
+# the ones it understands and keeps the rest as notes for people and AI.
+intent:
+  "A large crescent continent in the north, its open side facing east."
+  "An inner sea inside the crescent, warm and shallow."
+  "A chain of volcanic islands along the equator."
+  "Cold, empty tundra in the far south."
+
+terrain is layer():
+  aurelan is landmass(name="Aurelan", shape=crescent, size=huge, region=north, note=[[Aurelan]])
+  inner_sea is sea(name="Inner Sea", kind=sea, hint="enclosed by aurelan, opening east")
+  spine is mountain-range(name="The Spine", on=aurelan, height=high, hint="along the inner curve of the crescent")
+  embers is landmass(name="Ember Isles", shape=archipelago, size=small, region=equator)
+  # A coast drawn by hand: the generator keeps it as it is.
+  cape_vell is landmass(name="Cape Vell", size=tiny, hint="hand-drawn headland"):
+    2410,560 2436,548 2470,552 2502,571 2511,602 2490,631 2452,640 2420,622
+    2404,590
+  greywood is forest(name="Greywood", on=aurelan, kind=conifer, hint="north of the spine")
+  generate landmass(count=3, size=small)
+  generate forest(count=12)
+
+water is layer():
+  silverrun is river(name="Silverrun", from=spine, to=inner_sea, note=[[Silverrun]])
+  generate river(count=40)
+
+political is layer():
+  zyx is settlement(name="Zyx", kind=city, on=silverrun, place=river-mouth, rank=1, note=[[Zyx (city)]], submap=[[zoey-city]])
+  harrow is settlement(name="Harrow", kind=town, x=2302, y=702, rank=3)
+  vell_port is settlement(kind=port, near=cape_vell, rank=3)  # name not given: generated
+  kings_road is road(name="King's Road", from=zyx, to=harrow, kind=highway)
+  generate settlement(count=60, kind=village, rank=4)
+
+story is layer(locked=yes):
+  wreck is marker(icon=skull, x=2580, y=690, text="Wreck of the Morrow", note=[[Chapter 3]])
+  label("Here be storms", x=3300, y=1200, size=18)
+
+# Linked child maps: the area is in this map's units (x y width height).
+submap(map=[[zoey-city]], area="1830 610 64 40", level=city)
+
+# Content the generator made from the seed. It is rebuilt on regeneration;
+# hand edits to it live in overrides, never here.
+generated(seed=48213, by="zyx-gen 0.0"):
+  g17 is river(name="Mirewater")
+  g18 is settlement(name="Oskel", kind=village, x=1702, y=655)
+  g19 is settlement(name="Tamsin Ford", kind=village, x=1940, y=702)
+
+overrides:
+  edit generated.g17(name="Old Mire")  # renamed by hand
+  delete generated.g19

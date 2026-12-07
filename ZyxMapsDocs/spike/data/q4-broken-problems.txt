@@ -1,0 +1,21 @@
+broken.zyxm:4:1: error ZYXM003: level must be one of: world, region, city, district. Got `planet`.
+broken.zyxm:5:1: error ZYXM003: seed must be a whole number, like 12. Got `abc`.
+broken.zyxm:7:1: warning ZYXM004: Unknown frontmatter key `autor`. Did you mean `author`?
+broken.zyxm:11:3: error ZYXM027: The intent section holds only quoted lines of text, like "A crescent continent in the north."
+broken.zyxm:14:3: error ZYXM020: Unknown feature type `landmas`. Did you mean `landmass`? Types: landmass, sea, river, mountain-range, forest, settlement, road, label, marker, district, wall, building, route, submap, layer.
+broken.zyxm:15:27: error ZYXM025: on= refers to `aurelann`, but nothing in this file has that name. Did you mean `aurelan`?
+broken.zyxm:15:40: error ZYXM022: height must be one of: low, medium, high, towering. Got `very-high`.
+broken.zyxm:16:34: error ZYXM025: to= refers to `sea`, but nothing in this file has that name. Give the feature a name with `name is type(...)`, or remove this attribute.
+broken.zyxm:16:42: error ZYXM021: `river` has no attribute `colour`. Did you mean `color`? Allowed: name, note, hint, rank, min-zoom, tags, display, points, color, from, to, width, region.
+broken.zyxm:17:3: error ZYXM023: Give both x= and y=, or neither (then the generator places `zyx` from its hints).
+broken.zyxm:17:21: error ZYXM022: name is text: put it in double quotes, like name="Zyx".
+broken.zyxm:17:42: warning ZYXM028: x=5000 is outside the map (size 4096 x 2048).
+broken.zyxm:18:3: error ZYXM024: The name `zyx` is already used on line 17. Names must be unique; rename one, for example `zyx_2`.
+broken.zyxm:20:5: error ZYXM026: `20,x` is not a point. Points are x,y pairs separated by spaces, like 120,40 130.5,52.
+broken.zyxm:21:3: error ZYXM023: A label needs its text first, in quotes: label("Inner Sea", x=120, y=40).
+broken.zyxm:22:23: error ZYXM031: count must be a whole number, like count=12. Got `many`.
+broken.zyxm:23:1: error ZYXM011: This line is indented more than the line above, but the line above does not end with `:`.
+broken.zyxm:23:5: error ZYXM027: submap lines are written at the top level of the parent map.
+broken.zyxm:23:12: error ZYXM022: map must be a link to a note, like [[zoey-city]].
+broken.zyxm:23:27: error ZYXM022: area must be "x y width height" in quotes, with a positive width and height, like "1830 610 64 40". Got "1 2 3".
+broken.zyxm:26:3: error ZYXM025: `edit nothing_here` refers to `nothing_here`, but nothing in this file has that name. Generated features are named generated.<id>, inherited ones inherited.<name>.

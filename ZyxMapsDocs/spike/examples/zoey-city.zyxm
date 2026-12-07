@@ -1,0 +1,51 @@
+---
+zyxm: 0.1
+name: Zyx
+level: city
+seed: 7731
+size: 2560 x 1600  # map units
+scale: 1 unit = 1 m
+parent: [[thettana]]
+area: "1830 610 64 40"
+---
+
+intent:
+  "A walled river-mouth city that grew on both banks of the Silverrun."
+  "Old town on the north bank; docks and warehouses on the south bank."
+  "Three bridges; the oldest has houses on it."
+
+# Outlines copied from Thettana, clipped to the area and scaled by 40.
+# Read-only here: change them on the parent map.
+inherited(from=[[thettana]], area="1830 610 64 40", scale=40):
+  coast is landmass(name="Aurelan"):
+    0,0 2560,0 2560,1050 2310,1093 2041,1180 1702,1211 1420,1302 1188,1446
+    1060,1600 0,1600
+  silverrun is river(name="Silverrun"):
+    0,402 310,455 640,520 905,610 1190,700 1402,812 1590,960 1702,1100
+    1760,1211
+
+districts is layer():
+  old_town is district(name="Old Town", kind=noble, hint="north bank, inside the oldest wall")
+  docks is district(name="The Docks", kind=harbour, hint="south bank, at the river mouth")
+  market is district(kind=market, hint="between the two bridges")  # name generated
+  generate district(count=5)
+
+streets is layer():
+  wall is wall(gates=4, hint="around old_town and market")
+  high_street is road(name="High Street", kind=street, from=old_town, to=docks)
+  generate road(kind=street, count=80)
+  generate road(kind=alley, count=200)
+
+places is layer():
+  inn is building(name="The Gilded Eel", kind=inn, x=1288, y=640, note=[[The Gilded Eel]])
+  generate building(count=400)
+
+story is layer(locked=yes):
+  zoey_route is route(name="Zoey's route", who="Zoey Nyxx", stops="arrival inn bridge"):
+    120,420 410,470 760,560 1288,640 1430,800 1600,980
+  arrival is marker(icon=pin, x=120, y=420, text="Arrives by river barge", note=[[Book 1 - Chapter 2]])
+  bridge is marker(icon=pin, x=1430, y=800, text="Meets the ferryman", note=[[Book 1 - Chapter 4]])
+  label("Old Town", x=700, y=300, size=22)
+
+overrides:
+  edit market(name="Saltmarket")
