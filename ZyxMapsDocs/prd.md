@@ -157,7 +157,7 @@ These are proposed targets; the spike turns them into measured numbers before th
 Each milestone ends with something visible on a test map, so progress is checked against Thettana or Zoey Nyxx's city rather than against a task list. No dates are set yet.
 
 1. **M0 Spike:** a throwaway prototype that tests zooming across two levels, the renderer and a draft `.zyxm` format. Output: findings for the ADRs.
-2. **M1 Format and render:** parse `.zyxm`, validate it, and render a hand-written Thettana outline to SVG inside an Obsidian view.
+2. **M1 Format and render:** parse `.zyxm`, validate it, and show a hand-written Thettana outline in an Obsidian view (drawn with PixiJS, ADR 0003), with export to SVG.
 3. **M2 World generation:** generate Thettana from a seed and written intent: terrain, rivers, climate, settlements, roads.
 4. **M3 Drawing tools:** land brush, rivers, stamps, roads, labels, selection, undo; hand edits survive regeneration.
 5. **M4 Sub-maps and zoom:** create Zoey Nyxx's city as a sub-map of Thettana, with smooth zoom and drill-down.

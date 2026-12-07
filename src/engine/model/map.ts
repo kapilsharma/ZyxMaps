@@ -1,0 +1,163 @@
+// Map model: what a .zyxm file describes, ready to render. Built from the syntax tree.
+// Engine code: no Obsidian, DOM or Pixi imports.
+import type { Node, Stmt, ZyxmDoc } from "../format/ast.ts";
+import { TYPES } from "../format/validator.ts";
+
+export type GeomKind = "point" | "line" | "area" | "none";
+export type Section = "layer" | "top" | "inherited" | "generated";
+
+export interface Feature {
+  /** Name in the file (`zyx` in `zyx is settlement(...)`), or `type@line` when unnamed. Generated: `generated.<id>`. */
+  id: string;
+  type: string;
+  /** Text to show: name="..." for features, the quoted text for labels. Empty when the name is still to be generated. */
+  label: string;
+  section: Section;
+  layer: string | null;
+  kind: GeomKind;
+  /** Flat x,y list in map units. Areas are closed implicitly. */
+  points: number[];
+  /** 1 (always shown) to 5 (only close up). */
+  rank: number;
+  minZoom?: number;
+  note?: string;
+  hidden: boolean;
+  attrs: Record<string, string>; // unquoted values
+  line: number;
+}
+
+export interface Layer { name: string; hidden: boolean; locked: boolean; }
+export interface SubmapLink { map: string; area: [number, number, number, number]; level?: string; line: number; }
+
+export interface MapModel {
+  name: string; level: string; seed: number;
+  width: number; height: number; scale?: string;
+  parent?: string; area?: [number, number, number, number];
+  intent: string[];
+  layers: Layer[];
+  /** In drawing order (file order); renderers sort by type. */
+  features: Feature[];
+  submaps: SubmapLink[];
+}
+
+export function unquote(raw: string): string {
+  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) return raw.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  return raw;
+}
+export const linkTarget = (raw: string) => /^\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]$/.exec(unquote(raw))?.[1].trim();
+const rect = (raw: string): [number, number, number, number] | undefined => {
+  const v = unquote(raw).trim().split(/\s+/).map(Number);
+  return v.length === 4 && v.every(Number.isFinite) ? [v[0], v[1], v[2], v[3]] : undefined;
+};
+
+/** Default rank when the file gives none (zyxm-draft §11). */
+export function defaultRank(type: string, kind?: string): number {
+  if (type === "settlement") return ({ capital: 1, city: 2, port: 3, town: 3, fort: 4, village: 4, hamlet: 5 } as Record<string, number>)[kind ?? ""] ?? 3;
+  if (type === "landmass" || type === "sea") return 1;
+  if (type === "mountain-range" || type === "river" || type === "forest" || type === "district") return 2;
+  if (type === "label" || type === "marker" || type === "road") return 3;
+  return 4;
+}
+
+function geomOf(type: string, s: Stmt): { kind: GeomKind; points: number[] } {
+  const spec = TYPES[type];
+  const a = (k: string) => s.attrs.find((x) => x.key === k)?.raw;
+  const x = a("x"), y = a("y");
+  if (x !== undefined && y !== undefined && Number.isFinite(+x) && Number.isFinite(+y)) return { kind: "point", points: [+x, +y] };
+  let text = "";
+  for (const c of s.children) if (c.kind === "stmt" && c.form === "coords") text += " " + c.text;
+  const p = a("points"); if (p) text = unquote(p);
+  const pts: number[] = [];
+  for (const tok of text.trim().split(/\s+/)) {
+    const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(tok); if (m) pts.push(+m[1], +m[2]);
+  }
+  if (!pts.length || !spec) return { kind: "none", points: [] };
+  return { kind: spec.geom === 3 ? "area" : spec.geom === 2 ? "line" : pts.length === 2 ? "point" : "line", points: pts };
+}
+
+/** Build the model. Tolerant: unknown or broken statements are skipped (the validator reports them). */
+export function buildModel(doc: ZyxmDoc): MapModel {
+  const fm = new Map<string, string>();
+  for (const f of doc.front ?? []) if (f.kind === "entry") fm.set(f.key, f.value);
+  const size = /^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/.exec(fm.get("size") ?? "");
+  const m: MapModel = {
+    name: fm.get("name") ?? "Untitled", level: fm.get("level") ?? "world", seed: Number(fm.get("seed") ?? 0),
+    width: size ? +size[1] : 1000, height: size ? +size[2] : 1000, scale: fm.get("scale"),
+    parent: fm.has("parent") ? linkTarget(fm.get("parent")!) : undefined,
+    area: fm.has("area") ? rect(fm.get("area")!) : undefined,
+    intent: [], layers: [], features: [], submaps: [],
+  };
+  const byId = new Map<string, Feature>();
+  const add = (s: Stmt, section: Section, layer: Layer | null, prefix: string) => {
+    const type = s.type!; if (!TYPES[type] || type === "layer" || type === "submap") return;
+    const attrs: Record<string, string> = {};
+    for (const a of s.attrs) if (a.key) attrs[a.key] = unquote(a.raw);
+    const g = geomOf(type, s);
+    const positional = s.attrs.find((a) => !a.key);
+    const f: Feature = {
+      id: s.name ? prefix + s.name : `${type}@${s.pos.line}`,
+      type, label: type === "label" ? (positional ? unquote(positional.raw) : "") : attrs.name ?? "",
+      section, layer: layer?.name ?? null, kind: g.kind, points: g.points,
+      rank: attrs.rank && /^\d$/.test(attrs.rank) ? +attrs.rank : defaultRank(type, attrs.kind),
+      minZoom: attrs["min-zoom"] !== undefined ? +attrs["min-zoom"] : undefined,
+      note: attrs.note ? linkTarget(`${attrs.note}`) ?? undefined : undefined,
+      hidden: attrs.display === "none" || !!layer?.hidden, attrs, line: s.pos.line,
+    };
+    if (s.form === "generate") return; // "generate the rest": made by the generator (M2)
+    m.features.push(f); byId.set(f.id, f);
+  };
+  const walk = (nodes: Node[], section: Section, layer: Layer | null, prefix: string) => {
+    for (const n of nodes) {
+      if (n.kind !== "stmt") continue;
+      if (n.form === "text" && section === "top") continue;
+      if (n.form === "section" && n.type === "intent") { for (const c of n.children) if (c.kind === "stmt" && c.form === "text") m.intent.push(unquote(c.text!)); continue; }
+      if (n.form === "section" && n.type === "overrides") continue; // applied below
+      if (n.type === "layer" && n.form === "feature") {
+        const attrs = Object.fromEntries(n.attrs.map((a) => [a.key, unquote(a.raw)]));
+        const l: Layer = { name: n.name ?? `layer@${n.pos.line}`, hidden: attrs.display === "none", locked: attrs.locked === "yes" };
+        m.layers.push(l); walk(n.children, "layer", l, prefix); continue;
+      }
+      if (n.type === "generated" || n.type === "inherited") { walk(n.children, n.type, null, n.type + "."); continue; }
+      if (n.type === "submap" && n.form === "feature") {
+        const a = (k: string) => n.attrs.find((x) => x.key === k)?.raw;
+        const map = a("map") ? linkTarget(a("map")!) : undefined, area = a("area") ? rect(a("area")!) : undefined;
+        if (map && area) m.submaps.push({ map, area, level: a("level"), line: n.pos.line });
+        continue;
+      }
+      if (n.form === "feature" || n.form === "generate") add(n, section, layer, prefix);
+    }
+  };
+  walk(doc.body, "top", null, "");
+  // overrides: edits and deletes of features in this file (generated ones need the generator, M2)
+  for (const n of doc.body) {
+    if (n.kind !== "stmt" || n.type !== "overrides") continue;
+    for (const o of n.children) {
+      if (o.kind !== "stmt" || !o.name) continue;
+      const f = byId.get(o.name); if (!f) continue;
+      if (o.form === "delete") { m.features.splice(m.features.indexOf(f), 1); byId.delete(o.name); continue; }
+      if (o.form !== "edit") continue;
+      for (const a of o.attrs) {
+        if (!a.key || a.key === "at") continue;
+        const v = unquote(a.raw); f.attrs[a.key] = v;
+        if (a.key === "name" && f.type !== "label") f.label = v;
+        if (a.key === "rank") f.rank = +v;
+        if (a.key === "display") f.hidden = v === "none";
+        if (a.key === "note") f.note = linkTarget(a.raw);
+        if (a.key === "x" || a.key === "y") { if (f.kind === "point") f.points[a.key === "x" ? 0 : 1] = +v; }
+      }
+      const g = geomOf(f.type, o); if (g.kind !== "none" && g.kind !== "point") { f.points = g.points; f.kind = g.kind; }
+    }
+  }
+  return m;
+}
+
+/** Area centroid (polygon) or midpoint, for placing a feature's label. */
+export function labelPoint(f: Feature): [number, number] | null {
+  const p = f.points; if (!p.length) return null;
+  if (f.kind === "point") return [p[0], p[1]];
+  if (f.kind === "line") { const i = Math.floor(p.length / 4) * 2; return [p[i], p[i + 1]]; }
+  let a = 0, cx = 0, cy = 0; const n = p.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) { const c = p[j * 2] * p[i * 2 + 1] - p[i * 2] * p[j * 2 + 1]; a += c; cx += (p[j * 2] + p[i * 2]) * c; cy += (p[j * 2 + 1] + p[i * 2 + 1]) * c; }
+  if (Math.abs(a) < 1e-9) return [p[0], p[1]];
+  return [cx / (3 * a), cy / (3 * a)];
+}

@@ -1,0 +1,72 @@
+// Headless SVG export (E1, A4). Same model and style as the editor; labels are sized for the whole
+// map at `pxWidth` pixels wide. Engine code: no DOM, works in Node.
+import type { MapModel, Feature } from "../model/map.ts";
+import { labelPoint } from "../model/map.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, lineColor, mountainMarks, type Style } from "../style.ts";
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const n = (v: number) => String(Math.round(v * 100) / 100);
+const pts = (p: number[]) => { let s = ""; for (let i = 0; i < p.length; i += 2) s += (i ? " " : "") + n(p[i]) + "," + n(p[i + 1]); return s; };
+
+export interface SvgOptions { style?: Style; /** Width the export is meant to be viewed at, in px; sets stroke and label sizes. Default 1600. */ pxWidth?: number; /** Show every rank (default: the ranks visible when the whole map fits). */ allRanks?: boolean; title?: string; }
+
+export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
+  const s = o.style ?? ATLAS; const W = m.width, H = m.height;
+  const px = W / (o.pxWidth ?? 1600); // map units per screen px
+  const vis = m.features.filter((f) => !f.hidden && f.kind !== "none");
+  const out: string[] = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(W)} ${n(H)}" width="${o.pxWidth ?? 1600}" height="${Math.round((o.pxWidth ?? 1600) * H / W)}">`);
+  out.push(`<title>${esc(o.title ?? m.name)}</title>`);
+  out.push(`<rect width="${n(W)}" height="${n(H)}" fill="${s.sea}"/>`);
+  // areas, painter's order: land, then water on top (lakes), then forests, districts, buildings (ADR 0003)
+  for (const t of AREA_ORDER) {
+    const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
+    out.push(`<g id="${t}">`);
+    for (const f of fs) {
+      const stroke = t === "landmass" || (t === "sea" && f.attrs.kind === "lake") ? ` stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"` : "";
+      out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ' fill-opacity="0.8"' : ""}${stroke}/>`);
+    }
+    out.push(`</g>`);
+  }
+  for (const t of LINE_ORDER) {
+    const fs = vis.filter((f) => f.type === t && (f.kind === "line" || f.kind === "area")); if (!fs.length) continue;
+    out.push(`<g id="${t}" fill="none" stroke-linecap="round" stroke-linejoin="round">`);
+    for (const f of fs) {
+      if (t === "mountain-range") {
+        const marks = mountainMarks(f.points, 14 * px, 10 * px); let d = "";
+        for (let i = 0; i < marks.length; i += 3) { const x = marks[i], y = marks[i + 1], h = marks[i + 2]; d += `M${n(x - h * 0.6)} ${n(y + h / 2)}L${n(x)} ${n(y - h / 2)}L${n(x + h * 0.6)} ${n(y + h / 2)}`; }
+        out.push(`<path data-id="${esc(f.id)}" d="${d}" stroke="${s.mountain}" stroke-width="${n(1.2 * px)}"/>`);
+        continue;
+      }
+      const w = (t === "river" ? s.riverPx * (f.attrs.width ? +f.attrs.width : 1) : s.roadPx) * px;
+      const dash = t === "road" && (f.attrs.kind === "path" || f.attrs.kind === "sea-route") ? ` stroke-dasharray="${n(4 * px)} ${n(3 * px)}"` : t === "route" ? ` stroke-dasharray="${n(6 * px)} ${n(3 * px)}"` : "";
+      out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${t === "route" ? "#b0306a" : lineColor(s, t)}" stroke-width="${n(w)}"${dash}/>`);
+    }
+    out.push(`</g>`);
+  }
+  // points
+  const shown = (f: Feature) => o.allRanks || s.rankZoom[f.rank - 1] <= 1;
+  const points = vis.filter((f) => f.kind === "point" && (f.type === "settlement" || f.type === "marker") && shown(f));
+  if (points.length) {
+    out.push(`<g id="points" stroke="${s.halo}" stroke-width="${n(1.2 * px)}">`);
+    for (const f of points) {
+      const d = (f.type === "settlement" ? s.settlementPx[f.attrs.kind ?? "town"] ?? 5 : 6) * px;
+      out.push(`<circle data-id="${esc(f.id)}" cx="${n(f.points[0])}" cy="${n(f.points[1])}" r="${n(d / 2)}" fill="${f.type === "marker" ? "#b0306a" : s.label}"/>`);
+    }
+    out.push(`</g>`);
+  }
+  // labels
+  const labels: string[] = [];
+  for (const f of vis) {
+    if (!f.label || !shown(f) || f.type === "building") continue;
+    const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
+    const area = f.type === "landmass" || f.type === "sea";
+    const size = (f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1]) * px;
+    const dy = f.kind === "point" && f.type !== "label" ? -size * 0.6 : size * 0.35;
+    const fill = f.type === "sea" ? s.seaLabel : s.label;
+    labels.push(`<text x="${n(at[0])}" y="${n(at[1] + dy)}" font-size="${n(size)}"${area ? ' font-style="italic" letter-spacing="0.05em"' : ""}${f.rank === 1 && !area ? ' font-weight="bold"' : ""} fill="${fill}">${esc(f.label)}</text>`);
+  }
+  if (labels.length) out.push(`<g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="${s.halo}" stroke-width="${n(3 * px)}" stroke-linejoin="round">`, ...labels, `</g>`);
+  out.push(`</svg>`);
+  return out.join("\n") + "\n";
+}

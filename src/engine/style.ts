@@ -1,0 +1,56 @@
+// Map style: how features look, kept apart from the map data (PRD: style). One built-in style in M1.
+// Sizes marked "px" are screen pixels in the editor; the SVG export converts them to map units.
+
+export interface Style {
+  name: string;
+  sea: string; land: string; coast: string; water: string; river: string; forest: string; district: string;
+  road: string; wall: string; mountain: string; building: string; label: string; halo: string; seaLabel: string;
+  coastPx: number; riverPx: number; roadPx: number;
+  settlementPx: Record<string, number>; // dot diameter by settlement kind
+  labelPx: number[];                    // font size by rank 1..5
+  areaLabelPx: number;
+  /** Zoom (relative to the whole map fitting the view) from which each rank is shown (ranks 1..5). */
+  rankZoom: number[];
+  /** Labels grow with zoom by 1 + k·log2(zoom), clamped to [1, maxLabelScale] (owner feedback, M0). */
+  labelGrowth: number; maxLabelScale: number;
+}
+
+export const ATLAS: Style = {
+  name: "atlas",
+  sea: "#a9c7d9", land: "#ebe2c6", coast: "#5b6b73", water: "#a9c7d9", river: "#4f7fa3", forest: "#9bb78a", district: "#e0d3ae",
+  road: "#8a6d4b", wall: "#6b5b4b", mountain: "#7a6a58", building: "#c9b48e", label: "#2b2b2b", halo: "#f7f3e6", seaLabel: "#3e6680",
+  coastPx: 1, riverPx: 1.4, roadPx: 1.2,
+  settlementPx: { capital: 9, city: 7, port: 6, town: 5, fort: 5, village: 4, hamlet: 3 },
+  labelPx: [16, 14, 12, 11, 10],
+  areaLabelPx: 18,
+  rankZoom: [0, 2, 4, 8, 16],
+  labelGrowth: 0.12, maxLabelScale: 1.35,
+};
+
+export const AREA_ORDER = ["landmass", "sea", "forest", "district", "building"];
+export const LINE_ORDER = ["wall", "road", "river", "mountain-range", "route"];
+
+export function areaFill(s: Style, type: string, kind?: string) {
+  if (type === "landmass") return s.land;
+  if (type === "sea") return kind === "ocean" ? s.sea : s.water;
+  if (type === "forest") return s.forest;
+  if (type === "district") return s.district;
+  return s.building;
+}
+export function lineColor(s: Style, type: string) {
+  return type === "river" ? s.river : type === "wall" ? s.wall : type === "mountain-range" ? s.mountain : s.road;
+}
+export function labelScale(s: Style, zoom: number) {
+  return Math.min(s.maxLabelScale, Math.max(1, 1 + s.labelGrowth * Math.log2(Math.max(zoom, 1e-6))));
+}
+/** Mountain symbols along a polyline: triangles every `step` map units, `size` map units tall. Flat triples [x, y, size]. */
+export function mountainMarks(points: number[], step: number, size: number): number[] {
+  const out: number[] = []; let carry = step / 2;
+  for (let i = 0; i + 3 < points.length; i += 2) {
+    const x0 = points[i], y0 = points[i + 1], dx = points[i + 2] - x0, dy = points[i + 3] - y0;
+    const L = Math.hypot(dx, dy); let t = carry;
+    while (t < L) { const j = ((out.length / 3) % 3) - 1; out.push(x0 + (dx * t) / L, y0 + (dy * t) / L + j * size * 0.15, size * (1 - 0.15 * Math.abs(j))); t += step; }
+    carry = t - L;
+  }
+  return out;
+}
