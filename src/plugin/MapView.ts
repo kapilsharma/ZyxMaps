@@ -25,6 +25,9 @@ export class MapView extends TextFileView {
   private zoom!: ZoomInput;
   private raf = 0; private dirty = true; private fitted = false; private mounting: Promise<void> | null = null;
   private rebuildTimer = 0;
+  /** Set once the user pans or zooms; until then the map re-fits when the pane changes size. */
+  private userMoved = false;
+  private emptyEl!: HTMLElement;
 
   constructor(leaf: WorkspaceLeaf) { super(leaf); }
   getViewType() { return MAP_VIEW; }
@@ -36,15 +39,21 @@ export class MapView extends TextFileView {
     this.mapEl = this.contentEl.createDiv("zyx-maps-map");
     this.sourceEl = this.contentEl.createDiv("zyx-maps-source");
     this.problemsEl = this.contentEl.createDiv("zyx-maps-problems");
+    this.emptyEl = this.mapEl.createDiv({ cls: "zyx-maps-empty", text: "Nothing is drawn on this map yet. Open the text with the </> button to add features; generation from the seed and intent comes with M2." });
+    this.emptyEl.toggle(false);
+    // The pane can be hidden or still sizing when the view opens (tabs restored at startup, splits).
+    // Watch its real size: mount the renderer once it has one, and keep the canvas in step.
+    const ro = new ResizeObserver(() => { if (this.mode === "map") { void this.ensureRenderer().then(() => this.onResize()); } });
+    ro.observe(this.mapEl); this.register(() => ro.disconnect());
     this.addAction("download", "Export as SVG", () => void this.exportSvg());
     this.addAction("code-2", "Show the text (source mode)", () => this.setMode(this.mode === "map" ? "source" : "map"));
     this.zoom = new ZoomInput(this.cam, () => (this.dirty = true));
-    this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => this.zoom.wheel(e, this.mapEl.getBoundingClientRect()), { passive: false } as AddEventListenerOptions);
+    this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); }, { passive: false } as AddEventListenerOptions);
     let drag: { id: number } | null = null;
     this.registerDomEvent(this.mapEl, "pointerdown", (e: PointerEvent) => { this.mapEl.setPointerCapture(e.pointerId); drag = { id: e.pointerId }; });
-    this.registerDomEvent(this.mapEl, "pointermove", (e: PointerEvent) => { if (drag) { this.cam.panBy(e.movementX, e.movementY); this.dirty = true; } });
+    this.registerDomEvent(this.mapEl, "pointermove", (e: PointerEvent) => { if (drag) { this.userMoved = true; this.cam.panBy(e.movementX, e.movementY); this.dirty = true; } });
     this.registerDomEvent(this.mapEl, "pointerup", () => (drag = null));
-    this.registerDomEvent(this.mapEl, "dblclick", () => { this.fit(); });
+    this.registerDomEvent(this.mapEl, "dblclick", () => { this.userMoved = false; this.fit(); });
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
     this.registerEvent(this.app.vault.on("modify", async (f) => {
       if (f !== this.file) return;
@@ -60,7 +69,7 @@ export class MapView extends TextFileView {
   getViewData() { return this.data; }
   setViewData(data: string, clear: boolean) {
     this.data = data;
-    if (clear) this.fitted = false;
+    if (clear) { this.fitted = false; this.userMoved = false; }
     if (this.editor && this.editor.state.doc.toString() !== data) this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: data } });
     this.rebuild();
   }
@@ -74,19 +83,22 @@ export class MapView extends TextFileView {
     this.problems = r.problems;
     this.model = buildModel(r.doc);
     this.renderProblems();
+    this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
     void this.ensureRenderer().then(() => { if (this.model && this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(this.model); this.dirty = true; } });
   }
 
   private async ensureRenderer() {
     if (this.renderer) return;
+    if (!this.hasSize()) return; // mounted later by the ResizeObserver
     if (!this.mounting) this.mounting = (async () => {
       const { w, h } = this.size(); const r = new PixiRenderer();
-      try { await r.mount(this.mapEl, w, h); this.renderer = r; }
+      try { await r.mount(this.mapEl, w, h); this.renderer = r; if (this.model) { this.fit(); r.setModel(this.model); } }
       catch (e) { this.mapEl.setText("Zyx Maps needs WebGL to draw maps, and it is not available here. " + (e as Error).message); }
     })();
     await this.mounting;
   }
 
+  private hasSize() { const b = this.mapEl.getBoundingClientRect(); return b.width >= 2 && b.height >= 2; }
   private size() { const b = this.mapEl.getBoundingClientRect(); return { w: Math.max(50, Math.round(b.width)), h: Math.max(50, Math.round(b.height)) }; }
   fit() {
     if (!this.model) return;
@@ -96,8 +108,9 @@ export class MapView extends TextFileView {
     this.fitted = true; this.dirty = true;
   }
   onResize() {
-    if (!this.renderer) return; const { w, h } = this.size();
+    if (!this.renderer || !this.hasSize()) return; const { w, h } = this.size();
     if (w === this.cam.w && h === this.cam.h) return;
+    if (!this.userMoved) { this.renderer.resize(w, h); this.fit(); return; }
     const [cx, cy] = this.cam.toWorld(this.cam.w / 2, this.cam.h / 2);
     this.cam.w = w; this.cam.h = h; this.renderer.resize(w, h);
     this.cam.ox = cx - w / 2 / this.cam.scale; this.cam.oy = cy - h / 2 / this.cam.scale; this.dirty = true;

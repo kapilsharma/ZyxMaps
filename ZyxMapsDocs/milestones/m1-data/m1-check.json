@@ -7,10 +7,10 @@
  "frameStats": {
   "n": 719,
   "median": 16.7,
-  "p95": 17,
-  "p99": 17.2,
-  "max": 18.1,
-  "over16_7": 1,
+  "p95": 16.9,
+  "p99": 17.5,
+  "max": 18.3,
+  "over16_7": 5,
   "over33": 0
  },
  "afterBadEdit": {
@@ -35,5 +35,5 @@
   "problems": null,
   "features": null
  },
- "memoryMB": 34
+ "memoryMB": 31
 }
