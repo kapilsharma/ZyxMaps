@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -56,7 +56,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
         out.push(`<polygon data-id="${esc(f.id)}" points="${pts(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)))}" fill="${s.river}" stroke="none"/>`);
         continue;
       }
-      const w = s.roadPx * px;
+      const w = s.roadPx * (t === "road" ? ROAD_WIDTH[f.attrs.kind ?? "road"] ?? 1 : 1) * px;
       const dash = t === "road" && (f.attrs.kind === "path" || f.attrs.kind === "sea-route") ? ` stroke-dasharray="${n(4 * px)} ${n(3 * px)}"` : t === "route" ? ` stroke-dasharray="${n(6 * px)} ${n(3 * px)}"` : "";
       out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${t === "route" ? "#b0306a" : lineColor(s, t)}" stroke-width="${n(w)}"${dash}/>`);
     }

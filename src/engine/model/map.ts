@@ -65,7 +65,8 @@ const rect = (raw: string): [number, number, number, number] | undefined => {
 /** Default rank when the file gives none (zyxm-draft §11). */
 export function defaultRank(type: string, kind?: string): number {
   if (type === "settlement") return ({ capital: 1, city: 2, port: 3, town: 3, fort: 4, village: 4, hamlet: 5 } as Record<string, number>)[kind ?? ""] ?? 3;
-  if (type === "landmass" || type === "sea") return 1;
+  if (type === "landmass") return kind === "tiny" ? 3 : kind === "small" ? 2 : 1; // small islands: names only closer in
+  if (type === "sea") return 1;
   if (type === "district") return 2;
   if (type === "mountain-range" || type === "river" || type === "forest") return 3; // their lines always show; names from 3x
   if (type === "label") return 1;   // placed by hand: shown unless the author ranks it lower
@@ -113,7 +114,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
       id: s.name ? prefix + s.name : `${type}@${s.pos.line}`,
       type, label: type === "label" ? (positional ? unquote(positional.raw) : "") : attrs.name ?? "",
       section, layer: layer?.name ?? null, kind: g.kind, points: g.points,
-      rank: attrs.rank && /^\d$/.test(attrs.rank) ? +attrs.rank : defaultRank(type, attrs.kind),
+      rank: attrs.rank && /^\d$/.test(attrs.rank) ? +attrs.rank : defaultRank(type, type === "landmass" && !attrs.name ? attrs.size : attrs.kind), // islands named in the file stay rank 1
       minZoom: attrs["min-zoom"] !== undefined ? +attrs["min-zoom"] : undefined,
       note: attrs.note ? linkTarget(`${attrs.note}`) ?? undefined : undefined,
       hidden: attrs.display === "none" || !!layer?.hidden, attrs, line: s.pos.line,

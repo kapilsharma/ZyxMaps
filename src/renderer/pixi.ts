@@ -6,7 +6,7 @@ import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, R
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
 import { taperPolygon } from "../engine/geometry/line.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
@@ -92,7 +92,7 @@ export class PixiRenderer implements MapRenderer {
           continue;
         }
         if (t === "river") { g.poly(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)), true).fill(hex(s.river)); continue; } // tapered (D2)
-        const w = s.roadPx * px;
+        const w = s.roadPx * (t === "road" ? ROAD_WIDTH[f.attrs.kind ?? "road"] ?? 1 : 1) * px;
         g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
       }
       this.world.addChild(g);

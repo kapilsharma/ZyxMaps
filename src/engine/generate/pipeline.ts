@@ -10,7 +10,9 @@ import { climate, type Climate } from "./climate.ts";
 import { water as computeWater, type Water } from "./rivers.ts";
 import { cultures as computeCultures, type Cultures } from "./cultures.ts";
 import { NameChain, SOUNDS, featureName } from "./names.ts";
-import { applyEdit, labelPoint } from "../model/map.ts";
+import { applyEdit, labelPoint, defaultRank } from "../model/map.ts";
+import { siteData, pickCell, type Placed } from "./settlements.ts";
+import { travelCost, cheapestPath } from "./roads.ts";
 import { biomes as computeBiomes, BIOMES, BIOME, FOREST_KIND, forestKindOf, type Biomes } from "./biomes.ts";
 import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
@@ -37,7 +39,7 @@ export interface Generated {
 }
 
 /** Geometry made for an authored feature that had none (a landmass, range or river asked for by name). */
-export interface Filled { kind: "area" | "line"; points: number[]; widths?: number[]; }
+export interface Filled { kind: "area" | "line" | "point"; points: number[]; widths?: number[]; }
 
 export interface GenerateOptions { cells?: number; onProgress?: (step: string, done: number, total: number) => void; }
 
@@ -153,7 +155,7 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
 
 export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const timings: Record<string, number> = {};
-  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "names", "relief"];
+  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "settlements", "roads", "names", "relief"];
   let t = performance.now();
   const lap = (name: string, i: number) => { const now = performance.now(); timings[name] = now - t; t = now; opts.onProgress?.(name, i + 1, steps.length); };
   const seed = m.seed;
@@ -287,8 +289,110 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   });
   lap("biomes", 6);
 
-  // cultures and names (G6): every feature the file does not name gets a name in its culture's sound
   const cul = computeCultures(g, h, cl, bio.biome, randomFor(seed, "cultures"));
+
+  // settlements (G2, G7): named ones first at their hints, then the rest by score with spacing
+  const cellsAlong = (p: number[]) => { const out = new Set<number>(); if (p.length === 2) { out.add(findCell(g, p[0], p[1])); return out; }
+    for (let k = 0; k + 3 < p.length; k += 2) { const st = Math.max(1, Math.ceil(Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) / (g.spacing / 2))); for (let t = 0; t <= st; t++) out.add(findCell(g, p[k] + ((p[k + 2] - p[k]) * t) / st, p[k + 1] + ((p[k + 3] - p[k + 1]) * t) / st)); }
+    return out; };
+  const riverCells = new Uint8Array(g.n);
+  for (const r of w.rivers) for (const c of r.cells.slice(0, -1)) riverCells[c] = 1;
+  for (let i = 0; i < g.n; i++) if (drawnRiver[i]) riverCells[i] = 1;
+  const site = siteData(g, h, bio.biome, w, riverCells);
+  const landComp = components(g, Uint8Array.from(h, (v, i) => (v >= SEA_LEVEL && !w.lake[i] ? 1 : 0)));
+  const geomOf = (id: string) => { const x = m.features.find((q) => q.id === id) ?? features.find((q) => q.id === id); if (!x) return null; const fl = filled.get(id); return { f: x, points: fl?.points ?? x.points, kind: fl?.kind ?? x.kind }; };
+  const placed: Placed[] = [];
+  for (const x of m.features) if (x.type === "settlement" && x.kind === "point") placed.push({ cell: findCell(g, x.points[0], x.points[1]), kind: x.attrs.kind ?? "town", id: x.id });
+  const settleRnd = randomFor(seed, "settlements");
+  const placeOk = (place: string | undefined): ((i: number) => boolean) => {
+    switch (place) {
+      case "river-bank": return (i) => site.river[i] === 1;
+      case "river-mouth": return (i) => site.mouth[i] === 1;
+      case "coast": return (i) => site.coast[i] === 1;
+      case "lake-shore": return (i) => site.lakeShore[i] === 1;
+      case "island": return (i) => landComp.id[i] >= 0 && landSize(landComp.id[i]) < 150;
+      case "hill": return (i) => { for (const q of neighbours(g, i)) if (h[q] > h[i]) return false; return h[i] > 30; };
+      case "valley": return (i) => { let up = 0; for (const q of neighbours(g, i)) if (h[q] > h[i] + 2) up++; return up >= 3; };
+      case "pass": return (i) => h[i] > 50;
+      case "plain": return (i) => { for (const q of neighbours(g, i)) if (Math.abs(h[q] - h[i]) > 3) return false; return true; };
+      default: return () => true;
+    }
+  };
+  const sizes = new Int32Array(landComp.count); for (let i = 0; i < g.n; i++) if (landComp.id[i] >= 0) sizes[landComp.id[i]]++;
+  function landSize(c: number) { return sizes[c]; }
+  for (const x of m.features.filter((q) => q.type === "settlement" && q.kind === "none")) {
+    const kind = x.attrs.kind ?? "town";
+    const tests: ((i: number) => boolean)[] = [];
+    if (x.attrs.on) { const t = geomOf(x.attrs.on); if (t) { if (t.f.type === "landmass") { const lc = new Set(landCells.get(t.f.id) ?? []); tests.push((i) => lc.has(i)); } else { const cs = cellsAlong(t.points); tests.push((i) => cs.has(i)); } } }
+    if (x.attrs.near) { const t = geomOf(x.attrs.near); if (t) { const lim = 5 * g.spacing; tests.push((i) => (t.kind === "area" && pointInPolygon(g.x[i], g.y[i], t.points)) || distanceToLine(g.x[i], g.y[i], t.points) < lim); } }
+    if (x.attrs.place) tests.push(placeOk(x.attrs.place));
+    if (x.attrs.region && REGION[x.attrs.region]) { const [rx, ry] = REGION[x.attrs.region]; tests.push((i) => Math.hypot(g.x[i] / g.width * 100 - rx, (g.y[i] / g.height * 100 - ry) / 2) < 22); }
+    // relax hints one by one (last first) until a cell fits
+    let cell = -1;
+    for (let keep = tests.length; keep >= 0 && cell < 0; keep--) cell = pickCell(g, site, placed, kind, (i) => tests.slice(0, keep).every((t) => t(i)), settleRnd);
+    if (cell < 0) continue;
+    placed.push({ cell, kind, id: x.id });
+    filled.set(x.id, { kind: "point", points: [g.x[cell], g.y[cell]] });
+  }
+  // the rest: generate lines, or a default hierarchy (a capital per culture, cities and towns by land area)
+  let landN = 0; for (let i = 0; i < g.n; i++) if (landComp.id[i] >= 0) landN++;
+  const genLines = m.generate.filter((q) => q.type === "settlement");
+  // `generate settlement(kind=..., count=...)` lines; kinds they do not mention keep the default hierarchy
+  const wanted: { kind: string; count: number; rank?: number }[] = genLines.map((q) => ({ kind: q.attrs.kind ?? "town", count: Math.min(500, Number(q.attrs.count ?? 1)), rank: q.attrs.rank ? Number(q.attrs.rank) : undefined }));
+  const defaults = [{ kind: "capital", count: cul.list.length }, { kind: "city", count: Math.round(landN / 300) }, { kind: "town", count: Math.round(landN / 150) }];
+  for (const d of defaults) if (!wanted.some((x) => x.kind === d.kind)) wanted.push(d);
+  const order = ["capital", "city", "port", "town", "fort", "village", "hamlet"];
+  wanted.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  let nSettle = 0;
+  for (const want of wanted) {
+    for (let k = 0; k < want.count; k++) {
+      let ok: (i: number) => boolean = () => true;
+      if (want.kind === "capital") { // one capital per culture, in its own land
+        const have = new Set(placed.filter((p) => p.kind === "capital").map((p) => cul.of[p.cell]));
+        const free = cul.list.find((c) => !have.has(c.id)); if (!free) break;
+        ok = (i) => cul.of[i] === free.id;
+      }
+      if (want.kind === "port") ok = (i) => site.coast[i] === 1;
+      const cell = pickCell(g, site, placed, want.kind, ok, settleRnd);
+      if (cell < 0) break;
+      const id = `generated.settlement.${++nSettle}`;
+      placed.push({ cell, kind: want.kind, id });
+      features.push({ ...genFeature("settlement", nSettle, [g.x[cell], g.y[cell]], { kind: want.kind }), kind: "point", rank: want.rank ?? defaultRank("settlement", want.kind) });
+    }
+  }
+  lap("settlements", 7);
+
+  // roads (G2): least-cost paths; existing roads are cheap so roads merge into networks
+  const tcost = travelCost(g, h, bio.biome, riverCells, w.lake);
+  const roadCells = new Uint8Array(g.n);
+  for (const x of m.features.filter((q) => q.type === "road" && q.kind === "line")) for (const c of cellsAlong(x.points)) if (Number.isFinite(tcost[c])) roadCells[c] = 1;
+  const roadLine = (cells: number[]) => { const pts: number[] = []; for (const c of cells) pts.push(g.x[c], g.y[c]); return chaikinOpen(pts, 1).points; }; // one pass: more would cut coastal corners
+  // roads the file names without points (kings_road is road(from=zyx, to=harrow))
+  const cellOf = (id?: string) => { const p = placed.find((q) => q.id === id); return p ? p.cell : -1; };
+  for (const x of m.features.filter((q) => q.type === "road" && q.kind === "none")) {
+    const a = cellOf(x.attrs.from), b = cellOf(x.attrs.to); if (a < 0 || b < 0) continue;
+    const path = cheapestPath(g, tcost, roadCells, a, (i) => i === b); if (path.length < 2) continue;
+    for (const c of path) roadCells[c] = 1;
+    filled.set(x.id, { kind: "line", points: roadLine(path) });
+  }
+  const rank = (k: string) => { const r = order.indexOf(k); return r < 0 ? 9 : r; };
+  const bySize = [...placed].sort((p, q) => rank(p.kind) - rank(q.kind) || p.cell - q.cell);
+  const linked = new Set<number>(); const firstOnLand = new Set<number>();
+  let nRoad = 0;
+  for (const p of bySize) {
+    const comp = landComp.id[p.cell]; if (comp < 0) continue;
+    if (!firstOnLand.has(comp)) { firstOnLand.add(comp); linked.add(p.cell); continue; } // the most important place on each landmass starts its network
+    const small = p.kind === "village" || p.kind === "hamlet";
+    const path = cheapestPath(g, tcost, roadCells, p.cell, (i) => linked.has(i) || roadCells[i] === 1, small ? 14 : Infinity);
+    linked.add(p.cell);
+    if (path.length < 2) continue;
+    for (const c of path) roadCells[c] = 1;
+    const kind = p.kind === "capital" || p.kind === "city" ? "highway" : small ? "path" : "road";
+    features.push({ ...genFeature("road", ++nRoad, roadLine(path), { kind }), kind: "line", rank: 4 });
+  }
+  lap("roads", 8);
+
+  // cultures and names (G6): every feature the file does not name gets a name in its culture's sound
   const chains = new Map(SOUNDS.map((s) => [s.key, new NameChain(s.corpus)]));
   const nameRnd = randomFor(seed, "names");
   const usedNames = new Set<string>(m.features.map((f) => f.label).filter(Boolean));
@@ -299,7 +403,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     return cul.of[c] >= 0 ? cul.list[cul.of[c]] : cul.list[0];
   };
   const nameOf = (f: Feature) => {
-    if (!cul.list.length || f.label || f.type === "label" || f.type === "settlement" || f.type === "marker") return; // settlements: slice 2.6
+    if (!cul.list.length || f.label || f.type === "label" || f.type === "marker" || f.type === "road") return;
     const pts = filled.get(f.id)?.points ?? f.points; if (!pts.length) return;
     const at = f.type === "river" ? [pts[pts.length - 2], pts[pts.length - 1]] : labelPoint({ ...f, points: pts, kind: filled.get(f.id)?.kind ?? f.kind });
     if (!at) return;
@@ -309,7 +413,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   };
   for (const f of m.features) nameOf(f);
   for (const f of features) nameOf(f);
-  lap("names", 7);
+  lap("names", 9);
 
   // relief: every land cell (drawn or generated), for shading
   const starts: number[] = [0]; const polys: number[] = []; const height: number[] = []; const biome: number[] = [];
@@ -318,7 +422,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     for (let k = g.cellStart[i]; k < g.cellStart[i + 1]; k++) polys.push(g.vx[g.cellVerts[k]], g.vy[g.cellVerts[k]]);
     starts.push(polys.length); height.push(h[i]); biome.push(bio.biome[i]);
   }
-  lap("relief", 8);
+  lap("relief", 10);
   void handDrawn;
   return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
 }
@@ -362,7 +466,7 @@ function inlandPath(g: CellGraph, h: Float32Array, cells: number[]): number[] {
 
 function genFeature(type: string, n: number, points: number[], attrs: Record<string, string>): Feature {
   // kind and rank are set by the caller where they differ (rivers are lines)
-  return { id: `generated.${type}.${n}`, type, label: "", section: "generated", layer: null, kind: "area", points, rank: type === "landmass" ? 1 : 3, hidden: false, attrs, line: 0 };
+  return { id: `generated.${type}.${n}`, type, label: "", section: "generated", layer: null, kind: "area", points, rank: type === "landmass" ? defaultRank("landmass", attrs.size) : 3, hidden: false, attrs, line: 0 };
 }
 
 /** The model with generated content merged in: requested features get their geometry, new ones are added. */

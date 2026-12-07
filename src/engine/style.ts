@@ -55,6 +55,9 @@ export function riverWidths(f: { points: number[]; widths?: number[]; attrs: Rec
   return Array.from({ length: n }, (_, i) => 0.4 + (end - 0.4) * Math.sqrt(i / Math.max(1, n - 1)));
 }
 
+/** Road width factor by kind (x roadPx). */
+export const ROAD_WIDTH: Record<string, number> = { highway: 1.6, road: 1.1, path: 0.7, street: 1, alley: 0.6, "sea-route": 0.8 };
+
 export const AREA_ORDER = ["landmass", "sea", "forest", "district", "building"];
 export const LINE_ORDER = ["wall", "road", "river", "mountain-range", "route"];
 

@@ -20,7 +20,7 @@ Rules from the ADRs:
 | 2.3 | Climate and water | Temperature (latitude, height); precipitation (prevailing winds, rain shadow); rivers by flow accumulation with depression filling; lakes; named rivers (`from`/`to`) honoured; ranges asked for by name; tapered rivers | Done |
 | 2.4 | Biomes | Biome matrix by temperature and moisture; forests from biomes; hand-drawn forests kept; forests asked for by name | Done |
 | 2.5 | Cultures and names | A few cultures with their own sound (G6); our own name corpora; Markov name generator; names for every unnamed feature; overrides of generated features | Done |
-| 2.6 | Settlements and roads | Placement by score (water, coast, fertility, spacing); named settlements first, at their hints (`place`, `on`, `near`, `region`); roads by least-cost paths (G2) | |
+| 2.6 | Settlements and roads | Placement by score (water, coast, fertility, spacing); named settlements first, at their hints (`place`, `on`, `near`, `region`); roads by least-cost paths (G2); named roads | Done |
 | 2.7 | Integration | Web Worker; cache in `.zyxmaps-cache/` keyed by content hash and generator version; `generated(...)` IDs; overrides with `at=` matching; level-of-detail bands for generated geometry; regenerate command; progress in the view | |
 
 ## Test maps
@@ -55,9 +55,16 @@ Rules from the ADRs:
 - **Names by feature type,** in English patterns around the generated word: lakes "Lake X" or "X Mere", forests "X Wood" or "the X Woods", ranges "X Mountains", rivers "the X" or "X River", small islands "X Isle" or "Isle of X". Every feature the file leaves unnamed is named, authored or generated, except settlements (slice 2.6) and city-level types.
 - **Generated names stay editable** (G6): `edit generated.forest.1(name="Old Wood")` and `delete generated.river.2` now apply after generation. Re-matching by `at=` when the map changes is slice 2.7.
 - **Real words by chance.** A Markov chain can produce a real word or place name ("Altai", "Khan", "Bella" appeared in samples). Authors can rename any of them with an override. A blocklist of real words is left for later, if it bothers people.
+- **Settlement score** per land cell: biome fertility, fresh water (river flow), river cells, coast, lake shore and river mouths (+1, for harbours), minus high and steep ground. Land never scores 0, so a hint can always win over a poor score.
+- **Named settlements without coordinates are placed first,** at the best cell that meets all their hints: `on=` (a landmass, river, road or range), `near=` (within 5 cells), `place=` (river-bank, river-mouth, coast, lake-shore, island, hill, valley, plain, pass) and `region=`. Hints are dropped from the last one back until a cell fits.
+- **The rest:** each `generate settlement(kind=..., count=...)` line adds that many of its kind. For kinds no line mentions, a default hierarchy is generated: a capital per culture (unless the file places one), one city per 300 land cells and one town per 150. Places keep a distance by kind (capital 9 cells, city 6, town 4, village 2.5).
+- **Settlements are named** in their culture's sound, like everything else.
+- **Roads** are least-cost paths over land. Height above 40, glaciers, wetland, rainforest, forest and river crossings cost more; cells that already carry a road cost a third, so roads merge into networks. On each landmass the most important place starts the network, and every other place connects to the nearest place or road already in it. Capitals and cities get highways, towns roads, villages paths (villages only within 14 cost units). Roads get one smoothing pass, since more cut coastal corners into the sea.
+- **Named roads without points** (`kings_road is road(from=zyx, to=harrow)`) take the least-cost path between their two settlements. They are not built when the two are on different landmasses: sea routes are not part of this slice.
+- **Small islands rank lower:** a landmass the file does not name gets rank 3 if tiny and 2 if small, so a cluster of islet names does not crowd the overview. Landmasses named in the file stay rank 1.
 - **Land outside the drawn coasts.** On a map whose land is drawn by hand, the generator adds no land outside it, unless the file asks for more: a landmass without points, or `generate landmass(...)`. Generated land keeps at least two cells away from drawn land, so the two never merge.
 
-## Results so far (slices 2.1 to 2.5)
+## Results so far (slices 2.1 to 2.6)
 
 From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and `npm test`. Report: [m2-data/m2-check.json](m2-data/m2-check.json).
 
@@ -68,13 +75,17 @@ From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and 
 | Biomes | Thettana: taiga 27 %, tundra 21 %, cold steppe 10 %, temperate forest 9 %, grassland 8 %, and smaller shares of the rest. Varn (far south) is over 80 % cold biomes, matching the intent "cold, empty tundra in the far south". Biomes add 15–20 ms. ([intent world](m2-data/intent-overview.png), [Thettana](m2-data/thettana-overview.png)) |
 | Forests | Thettana: generated forests within `generate forest(count=12)`, none overlapping hand-drawn Greywood, which became taiga as `kind=conifer` says. Intent world: Deepwood found a conifer forest on Aurelan |
 | Cultures and names | Intent world: 5 cultures (northern, sylvan, steppe, aurelic, desert); Thettana: 4. Every unnamed landmass, lake, river, forest and range is named; no generated name repeats. Names add 60–95 ms. ([named overview](m2-data/intent-overview.png), [zoomed in](m2-data/intent-zoomed.png)) |
+| Settlements and roads | Intent world: 56 settlements (5 capitals, 7 cities, 13 towns, 30 villages, 1 port); 51 roads (9 highways, 12 roads, 30 paths). Zyx at the Silverrun's mouth, Harrow on a lake shore, King's Road between them. Thettana: its 4 hand-placed places kept, 60 villages from its `generate` line, default capitals, cities and towns for the other cultures; the unnamed port near Cape Vell placed and named. Settlements add 50–110 ms, roads 3–20 ms ([Thettana](m2-data/thettana-overview.png), [intent world zoomed in](m2-data/intent-zoomed.png)) |
 | Climate on Thettana's land | Temperature 5th–95th percentile −6 to 21 °C (median 6); precipitation median 0.26, up to 2.7 on windward slopes |
 | Pan and zoom with relief and rivers (569 frames) | p95 16.9–17.0 ms. Intent world: max 18.7 ms. Thettana: max 17.3 ms when opened alone; after switching from another map in the same tab, one or two frames of 100–233 ms in about half the runs (see open points) |
 | Determinism | Same file twice: identical heights and outlines; seed + 1: different |
 | Crescent "open side facing east" | Test passes: land on the west side, water on the east |
-| Engine tests | 45 pass, incl. every unnamed feature named in its culture's letters, cultures cover all land, overrides of generated features; incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
+| Engine tests | 48 pass, incl. settlements on land and apart, named settlements at their hints, the named road joining its two places, roads on land; incl. every unnamed feature named in its culture's letters, cultures cover all land, overrides of generated features; incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
 
 Open points, to tune in later slices:
+- **Generation time** in Obsidian is now 240–640 ms for a world. That is inside the 5 s target, but it runs on the main thread. Settlement placement scans every cell for each place, and roads run many path searches. Slice 2.7 moves generation to a worker.
+- **Labels overlap** where places are dense (for example Bjolm under the Cape Vell label). Label collision is a Should for a later milestone.
+- **No sea routes yet:** settlements on islands are not connected.
 - **An occasional frame drop on Thettana** after switching maps in the same tab: one frame of 100–233 ms while zooming out, in about half the runs. Measured: the draw call takes 0.2 ms, no long task runs on the main thread, and nothing is rebuilt or regenerated. So the stall is in the GPU or compositor process, probably freeing the previous map's GPU resources. It does not happen when the map is opened alone. To investigate with GPU tracing in slice 2.7, when the renderer's resource lifecycle is reworked. Labels are now drawn once off screen after loading, as in the spike; that did not change this drop.
 - Many generated rivers are short, coast to nearby hills, because the land is narrow. Rivers start where flow crosses the threshold, so the upper courses are not drawn; extending sources upstream would look better.
 - In the intent world, the equatorial archipelago overlaps the crescent's southern arm, so some of its islands are absorbed. Requested regions should repel each other.

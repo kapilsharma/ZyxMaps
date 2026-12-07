@@ -187,3 +187,44 @@ test("generated names stay editable: overrides apply to generated features (G6)"
   assert.equal(mm.features.find((f) => f.id === "generated.river.2"), undefined);
   assert.ok(mm.features.find((f) => f.id === "generated.river.1"));
 });
+
+test("settlements: on land, spaced apart, named ones at their hints", async () => {
+  const { findCell, neighbours: nb } = await import("../src/engine/generate/graph.ts");
+  const m = load("Intent/intent-world.zyxm"); const g = generate(m); const mm = withGenerated(m, g);
+  const st = mm.features.filter((f) => f.type === "settlement" && f.kind === "point");
+  assert.ok(st.length >= 40, `${st.length} settlements`);
+  const cells = st.map((f) => findCell(g.graph, f.points[0], f.points[1]));
+  for (const c of cells) assert.ok(g.h[c] >= SEA_LEVEL && !g.water.lake[c], "a settlement in the water");
+  for (let a = 0; a < cells.length; a++) for (let b = a + 1; b < cells.length; b++) assert.notEqual(cells[a], cells[b], "two settlements in one cell");
+  const zyx = cells[st.findIndex((f) => f.id === "zyx")];
+  assert.ok([...nb(g.graph, zyx)].some((q) => g.h[q] < SEA_LEVEL), "Zyx (place=river-mouth) is on the coast");
+  const harrow = cells[st.findIndex((f) => f.id === "harrow")];
+  assert.ok([...nb(g.graph, harrow)].some((q) => g.water.lake[q]), "Harrow (place=lake-shore) is next to a lake");
+  assert.equal(st.filter((f) => f.attrs.kind === "village").length, 30, "generate settlement(count=30, kind=village)");
+  assert.ok(st.filter((f) => f.attrs.kind === "capital").length >= 3, "default capitals (one per culture)");
+  assert.ok(st.every((f) => f.label), "every settlement has a name");
+});
+
+test("roads: on land, and the named road joins its two settlements", async () => {
+  const { findCell } = await import("../src/engine/generate/graph.ts");
+  const m = load("Intent/intent-world.zyxm"); const g = generate(m); const mm = withGenerated(m, g);
+  const road = mm.features.find((f) => f.id === "kings_road")!;
+  assert.equal(road.kind, "line");
+  const at = (id: string) => mm.features.find((f) => f.id === id)!.points;
+  const [zx, zy] = at("zyx"), [hx, hy] = at("harrow"); const p = road.points;
+  assert.ok(Math.hypot(p[0] - zx, p[1] - zy) < g.graph.spacing, "starts at Zyx");
+  assert.ok(Math.hypot(p[p.length - 2] - hx, p[p.length - 1] - hy) < g.graph.spacing, "ends at Harrow");
+  for (const r of mm.features.filter((f) => f.type === "road" && f.kind === "line"))
+    for (let i = 0; i < r.points.length; i += 2) {
+      const x = r.points[i], y = r.points[i + 1]; let near = Infinity;
+      for (let c = 0; c < g.graph.n; c++) if (g.h[c] >= SEA_LEVEL) near = Math.min(near, Math.hypot(g.graph.x[c] - x, g.graph.y[c] - y));
+      assert.ok(near < g.graph.spacing * 0.75, `${r.id} runs through the sea at ${x.toFixed(0)},${y.toFixed(0)}`);
+    }
+});
+
+test("thettana: hand-placed settlements stay; villages from the generate line; the unnamed port is placed and named", () => {
+  const m = load("Thettana/thettana.zyxm"); const mm = withGenerated(m, generate(m));
+  const aurel = mm.features.find((f) => f.id === "aurel")!; assert.deepEqual(aurel.points, m.features.find((f) => f.id === "aurel")!.points);
+  assert.equal(mm.features.filter((f) => f.type === "settlement" && f.attrs.kind === "village").length, 60);
+  const port = mm.features.find((f) => f.id === "vell_port")!; assert.equal(port.kind, "point"); assert.ok(port.label);
+});

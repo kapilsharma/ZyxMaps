@@ -23,6 +23,13 @@ terrain is layer():
   deepwood is forest(name="Deepwood", on=aurelan, kind=conifer)
   generate forest(count=8)
 
+political is layer():
+  zyx is settlement(name="Zyx", kind=city, on=silverrun, place=river-mouth)
+  haven is settlement(kind=port, place=coast, near=embers)  # name generated
+  harrow is settlement(name="Harrow", kind=town, on=aurelan, place=lake-shore)
+  kings_road is road(name="King's Road", from=zyx, to=harrow, kind=highway)
+  generate settlement(count=30, kind=village)
+
 water is layer():
   silverrun is river(name="Silverrun", from=spine, to=inner_sea)
   generate river(count=40)
