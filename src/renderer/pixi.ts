@@ -12,7 +12,6 @@ import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
 
 const hex = (c: string) => parseInt(c.slice(1), 16);
-const FONT_CHARS = [[" ", "~"], [" ", "ſ"]] as (string | string[])[];
 
 /** Fade per zoom threshold, Google Maps style: alpha eases to 0 or 1 over `ms` when the threshold is crossed. */
 class Fader {
@@ -60,7 +59,11 @@ export class PixiRenderer implements MapRenderer {
   /** Camera scale (screen px per map unit) when the whole map fits the view. Strokes and symbols are sized from it. */
   setFitScale(s: number) { if (Math.abs(s - this.fitScale) / s > 1e-6) { this.fitScale = s; if (this.model) this.setModel(this.model); } }
 
+  /** How long the last setModel's parts took (ms), for the bench harness. */
+  lastTimings: Record<string, number> = {};
   setModel(m: MapModel) {
+    const t0 = performance.now(); const lap: Record<string, number> = {}; let tl = t0;
+    const mark = (k: string) => { const n = performance.now(); lap[k] = n - tl; tl = n; };
     this.model = m;
     for (const c of this.world.removeChildren()) c.destroy({ children: true });
     for (const t of this.textures.splice(0)) t.destroy(true);
@@ -71,7 +74,7 @@ export class PixiRenderer implements MapRenderer {
     const bg = new Graphics().rect(0, 0, m.width, m.height).fill(hex(s.sea));
     this.world.addChild(bg);
     for (const t of AREA_ORDER) {
-      if (t === "sea" && m.terrain) this.world.addChild(...this.relief(m, vis));
+      if (t === "sea" && m.terrain) { mark("areasBeforeRelief"); this.world.addChild(...this.relief(m, vis)); mark("relief"); }
       const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
       for (const f of fs) {
@@ -97,6 +100,7 @@ export class PixiRenderer implements MapRenderer {
       }
       this.world.addChild(g);
     }
+    mark("areasAndLines");
     // screen space: settlement dots, markers, labels
     for (const f of vis) {
       if (f.kind === "point" && (f.type === "settlement" || f.type === "marker")) {
@@ -108,13 +112,15 @@ export class PixiRenderer implements MapRenderer {
         const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
         const area = f.type === "landmass" || f.type === "sea";
         const size = f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1];
-        const font = this.font(Math.round(size), area ? "italic" : f.rank === 1 ? "bold" : "normal", f.type === "sea" ? s.seaLabel : s.label);
+        const font = this.font(Math.round(size), area ? "italic" : f.rank === 1 ? "bold" : "normal", f.type === "sea" ? s.seaLabel : s.label, f.label);
         const txt = new BitmapText({ text: f.label, style: { fontFamily: font, fontSize: Math.round(size) } });
         txt.anchor.set(0.5, f.kind === "point" && f.type !== "label" ? 1 : 0.5);
         this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
       }
     }
+    mark("labels");
     this.prewarm();
+    this.lastTimings = { ...lap, total: performance.now() - t0 };
   }
 
   /**
@@ -170,14 +176,25 @@ export class PixiRenderer implements MapRenderer {
     }
     return t;
   }
-  private font(size: number, kind: "normal" | "bold" | "italic", color: string): string {
-    const name = `zyx-${size}-${kind}-${color.slice(1)}`;
-    if (!this.fonts.has(name)) {
-      BitmapFont.install({ name, chars: FONT_CHARS, resolution: this.dpr * 2, style: {
-        fontFamily: "Georgia, serif", fontSize: size, fill: hex(color), fontWeight: kind === "bold" ? "bold" : "normal",
-        fontStyle: kind === "italic" ? "italic" : "normal", stroke: { color: hex(this.style.halo), width: 3, join: "round" },
+/**
+   * One bitmap font per style and colour, at a single base size; labels scale it with fontSize. Only the
+   * characters the map uses are rendered, and a font is rebuilt with more when a new label needs them.
+   * (Installing a full font per label size cost 4.4 s once settlements, rivers and forests had names.)
+   */
+  private static readonly BASE = 24;
+  private fontChars = new Map<string, Set<string>>();
+  private font(_size: number, kind: "normal" | "bold" | "italic", color: string, text: string): string {
+    const name = `zyx-${kind}-${color.slice(1)}`;
+    const have = this.fontChars.get(name);
+    const need = [...new Set(text)].filter((ch) => !have?.has(ch));
+    if (!have || need.length) {
+      const chars = new Set([...(have ?? []), ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-.,", ...need]);
+      if (have) BitmapFont.uninstall(name);
+      BitmapFont.install({ name, chars: [...chars].join(""), resolution: this.dpr * 1.5, style: {
+        fontFamily: "Georgia, serif", fontSize: PixiRenderer.BASE, fill: hex(color), fontWeight: kind === "bold" ? "bold" : "normal",
+        fontStyle: kind === "italic" ? "italic" : "normal", stroke: { color: hex(this.style.halo), width: 3 * PixiRenderer.BASE / 14, join: "round" },
       } });
-      this.fonts.add(name);
+      this.fontChars.set(name, chars); this.fonts.add(name);
     }
     return name;
   }

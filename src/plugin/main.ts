@@ -2,10 +2,18 @@ import { App, Modal, Notice, Plugin, Setting, TFile, TFolder, normalizePath } fr
 import { MapView, MAP_VIEW } from "./MapView.ts";
 import { ProjectView, PROJECT_VIEW } from "./ProjectView.ts";
 import { newProjectFile, projectOf } from "../engine/project.ts";
+import { Generator } from "./generator.ts";
+import type { GenResult } from "../engine/generate/result.ts";
 
 export default class ZyxMapsPlugin extends Plugin {
+  generator!: Generator;
+  /** Generated results by cache key, shared by all open views. */
+  memCache = new Map<string, GenResult>();
+
   async onload() {
-    this.registerView(MAP_VIEW, (leaf) => new MapView(leaf));
+    this.generator = new Generator();
+    this.register(() => this.generator.destroy());
+    this.registerView(MAP_VIEW, (leaf) => new MapView(leaf, this.generator, this.memCache));
     this.registerView(PROJECT_VIEW, (leaf) => new ProjectView(leaf));
     this.registerExtensions(["zyxm"], MAP_VIEW);
     this.registerExtensions(["zyxmaps"], PROJECT_VIEW);
@@ -18,6 +26,8 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "toggle-source", name: "Switch between map and text", checkCallback: withMap((v) => v.setMode(v.mode === "map" ? "source" : "map")) });
     this.addCommand({ id: "copy-problems", name: "Copy problems of this map", checkCallback: withMap((v) => { void navigator.clipboard.writeText(v.problemsText() || "No problems"); new Notice(v.problems.length ? "Problems copied" : "No problems"); }) });
     this.addCommand({ id: "fit", name: "Fit map to view", checkCallback: withMap((v) => v.fit()) });
+    this.addCommand({ id: "regenerate", name: "Regenerate map", checkCallback: withMap((v) => void v.regenerate()) });
+    this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
   }
 
   /** ADR 0007: a project is a folder with `<name>.zyxmaps` and a root world map. */

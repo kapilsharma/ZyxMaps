@@ -1,6 +1,6 @@
 # M2: World generation
 
-Status: in progress · started Dec 7, 2026
+Status: done, waiting for the owner's manual check in Obsidian · Dec 7, 2026
 
 Goal (PRD): generate Thettana from a seed and written intent: terrain, rivers, climate, settlements, roads (G1, G2, G3, G6, G7), deterministic, in seconds, off the main thread.
 
@@ -21,7 +21,7 @@ Rules from the ADRs:
 | 2.4 | Biomes | Biome matrix by temperature and moisture; forests from biomes; hand-drawn forests kept; forests asked for by name | Done |
 | 2.5 | Cultures and names | A few cultures with their own sound (G6); our own name corpora; Markov name generator; names for every unnamed feature; overrides of generated features | Done |
 | 2.6 | Settlements and roads | Placement by score (water, coast, fertility, spacing); named settlements first, at their hints (`place`, `on`, `near`, `region`); roads by least-cost paths (G2); named roads | Done |
-| 2.7 | Integration | Web Worker; cache in `.zyxmaps-cache/` keyed by content hash and generator version; `generated(...)` IDs; overrides with `at=` matching; level-of-detail bands for generated geometry; regenerate command; progress in the view | |
+| 2.7 | Integration | Web Worker; cache in `.zyxmaps-cache/` keyed by content hash and generator version; overrides with `at=` matching and orphan warnings; regenerate and new-seed commands; progress in the view. Deferred: level-of-detail bands for generated geometry, and a `generated(...)` section written into the file (see below) | Done |
 
 ## Test maps
 
@@ -62,9 +62,17 @@ Rules from the ADRs:
 - **Roads** are least-cost paths over land. Height above 40, glaciers, wetland, rainforest, forest and river crossings cost more; cells that already carry a road cost a third, so roads merge into networks. On each landmass the most important place starts the network, and every other place connects to the nearest place or road already in it. Capitals and cities get highways, towns roads, villages paths (villages only within 14 cost units). Roads get one smoothing pass, since more cut coastal corners into the sea.
 - **Named roads without points** (`kings_road is road(from=zyx, to=harrow)`) take the least-cost path between their two settlements. They are not built when the two are on different landmasses: sea routes are not part of this slice.
 - **Small islands rank lower:** a landmass the file does not name gets rank 3 if tiny and 2 if small, so a cluster of islet names does not crowd the overview. Landmasses named in the file stay rank 1.
+- **Generation runs in a Web Worker,** bundled separately and inlined into `main.js` as text, so the plugin stays three files. If a worker cannot start or dies, generation falls back to the main thread. The view draws the hand-made features at once and adds the generated content when it arrives, with progress ("Generating · rivers (6/11)"). Results for text that has changed in the meantime are dropped.
+- **Cache** (ADR 0002, 0007): `<project>/.zyxmaps-cache/<map>.<key>.json`, where the key hashes the file text and the generator version. One file per map is kept. Up to 8 results are also kept in memory, shared by all open views. The cache is never needed for correctness: deleting it only means generating again.
+- **Overrides of generated features** (ADR 0006): with `at="x,y"`, the nearest generated feature of the same type within 2 % of the map is chosen, and the id only breaks a tie. Without `at=`, the id alone is used. An override that matches nothing is kept and shown as a warning, `ZYXM033`, with its line.
+- **Commands:** *Regenerate map* (forgets the cached result) and *New seed for this map* (changes the `seed:` line, one line of the file).
+- **Label fonts:** one bitmap font per style and colour (normal, bold, italic, sea italic), installed at a single base size; labels scale it with `fontSize`. Only the characters the map uses are rendered, and a font is rebuilt when new characters appear. Before, every label size installed its own full font, and once settlements, rivers and forests had names this took 4.4 s on the main thread.
+- **Not done in 2.7, on purpose:**
+  - **Level-of-detail bands** for generated geometry: generated outlines are still small, and pan/zoom holds a 17 ms p95 without them. They come with larger maps or sub-maps (M4).
+  - **A `generated(...)` section written into the file:** overrides already carry their id and `at=`, and rewriting the author's file on every regeneration would go against "the text is yours" (ADR 0002). The `generated(...)` syntax stays valid for files that list generated features by hand.
 - **Land outside the drawn coasts.** On a map whose land is drawn by hand, the generator adds no land outside it, unless the file asks for more: a landmass without points, or `generate landmass(...)`. Generated land keeps at least two cells away from drawn land, so the two never merge.
 
-## Results so far (slices 2.1 to 2.6)
+## Results
 
 From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and `npm test`. Report: [m2-data/m2-check.json](m2-data/m2-check.json).
 
@@ -77,16 +85,18 @@ From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and 
 | Cultures and names | Intent world: 5 cultures (northern, sylvan, steppe, aurelic, desert); Thettana: 4. Every unnamed landmass, lake, river, forest and range is named; no generated name repeats. Names add 60–95 ms. ([named overview](m2-data/intent-overview.png), [zoomed in](m2-data/intent-zoomed.png)) |
 | Settlements and roads | Intent world: 56 settlements (5 capitals, 7 cities, 13 towns, 30 villages, 1 port); 51 roads (9 highways, 12 roads, 30 paths). Zyx at the Silverrun's mouth, Harrow on a lake shore, King's Road between them. Thettana: its 4 hand-placed places kept, 60 villages from its `generate` line, default capitals, cities and towns for the other cultures; the unnamed port near Cape Vell placed and named. Settlements add 50–110 ms, roads 3–20 ms ([Thettana](m2-data/thettana-overview.png), [intent world zoomed in](m2-data/intent-zoomed.png)) |
 | Climate on Thettana's land | Temperature 5th–95th percentile −6 to 21 °C (median 6); precipitation median 0.26, up to 2.7 on windward slopes |
-| Pan and zoom with relief and rivers (569 frames) | p95 16.9–17.0 ms. Intent world: max 18.7 ms. Thettana: max 17.3 ms when opened alone; after switching from another map in the same tab, one or two frames of 100–233 ms in about half the runs (see open points) |
+| Generation off the main thread | Both maps generate in the worker. From opening the file until the generated content is drawn: intent world 0.8–1.1 s, Thettana 0.4–0.5 s. The longest main-thread task is 0.3–0.46 s (merging and building the drawing, mostly labels), down from 4.6 s before the font change |
+| Opening again | From the memory cache: about 0.32 s until drawn. After reloading the window, from the disk cache: 0.18–0.31 s (target under 1 s) |
+| Pan and zoom with everything generated (569 frames) | p95 16.9–17.0 ms, max 18.9 ms, no frame over 33 ms in three runs of both maps. The occasional 100–233 ms drop seen in slices 2.3 to 2.6 is gone; it was most likely the many oversized font textures |
+| Commands | *New seed* changed the `seed:` line and regenerated in the worker; *Regenerate map* regenerated; one cache file remained |
 | Determinism | Same file twice: identical heights and outlines; seed + 1: different |
 | Crescent "open side facing east" | Test passes: land on the west side, water on the east |
-| Engine tests | 48 pass, incl. settlements on land and apart, named settlements at their hints, the named road joining its two places, roads on land; incl. every unnamed feature named in its culture's letters, cultures cover all land, overrides of generated features; incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
+| Engine tests | 51 pass, incl. cache round trip and keys, overrides re-attaching by `at=` and orphans reported, the worker's progress and result; incl. settlements on land and apart, named settlements at their hints, the named road joining its two places, roads on land; incl. every unnamed feature named in its culture's letters, cultures cover all land, overrides of generated features; incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
 
 Open points, to tune in later slices:
-- **Generation time** in Obsidian is now 240–640 ms for a world. That is inside the 5 s target, but it runs on the main thread. Settlement placement scans every cell for each place, and roads run many path searches. Slice 2.7 moves generation to a worker.
+- **Building the drawing** still takes 0.3–0.46 s on the main thread after generation, mostly creating label objects. It could be spread over several frames.
 - **Labels overlap** where places are dense (for example Bjolm under the Cape Vell label). Label collision is a Should for a later milestone.
 - **No sea routes yet:** settlements on islands are not connected.
-- **An occasional frame drop on Thettana** after switching maps in the same tab: one frame of 100–233 ms while zooming out, in about half the runs. Measured: the draw call takes 0.2 ms, no long task runs on the main thread, and nothing is rebuilt or regenerated. So the stall is in the GPU or compositor process, probably freeing the previous map's GPU resources. It does not happen when the map is opened alone. To investigate with GPU tracing in slice 2.7, when the renderer's resource lifecycle is reworked. Labels are now drawn once off screen after loading, as in the spike; that did not change this drop.
 - Many generated rivers are short, coast to nearby hills, because the land is narrow. Rivers start where flow crosses the threshold, so the upper courses are not drawn; extending sources upstream would look better.
 - In the intent world, the equatorial archipelago overlaps the crescent's southern arm, so some of its islands are absorbed. Requested regions should repel each other.
 - Generated landmasses have no names yet (slice 2.5).

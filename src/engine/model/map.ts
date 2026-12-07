@@ -50,6 +50,8 @@ export interface MapModel {
   pendingOverrides: Stmt[];
   /** Set when the map has been generated. */
   terrain?: Terrain;
+  /** Overrides whose generated target no longer exists (after generation). */
+  orphanOverrides?: Stmt[];
 }
 
 export function unquote(raw: string): string {

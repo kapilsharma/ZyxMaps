@@ -5,6 +5,7 @@ import path from "node:path";
 import { parse } from "../src/engine/format/parser.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { generate, withGenerated } from "../src/engine/generate/pipeline.ts";
+import { labelPoint } from "../src/engine/model/map.ts";
 import { buildGraph, neighbours } from "../src/engine/generate/graph.ts";
 import { randomFor, hashString } from "../src/engine/generate/random.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
@@ -181,7 +182,7 @@ test("cultures cover all land, and names are deterministic", () => {
 });
 
 test("generated names stay editable: overrides apply to generated features (G6)", () => {
-  const text = fs.readFileSync(path.join(TM, "Intent/intent-world.zyxm"), "utf8") + "\noverrides:\n  edit generated.forest.1(at=\"0,0\", name=\"Old Wood\")\n  delete generated.river.2(at=\"0,0\")\n";
+  const text = fs.readFileSync(path.join(TM, "Intent/intent-world.zyxm"), "utf8") + "\noverrides:\n  edit generated.forest.1(name=\"Old Wood\")\n  delete generated.river.2\n"; // by id alone (no at=)
   const m = buildModel(parse(text).doc); const mm = withGenerated(m, generate(m));
   assert.equal(mm.features.find((f) => f.id === "generated.forest.1")!.label, "Old Wood");
   assert.equal(mm.features.find((f) => f.id === "generated.river.2"), undefined);
@@ -227,4 +228,38 @@ test("thettana: hand-placed settlements stay; villages from the generate line; t
   const aurel = mm.features.find((f) => f.id === "aurel")!; assert.deepEqual(aurel.points, m.features.find((f) => f.id === "aurel")!.points);
   assert.equal(mm.features.filter((f) => f.type === "settlement" && f.attrs.kind === "village").length, 60);
   const port = mm.features.find((f) => f.id === "vell_port")!; assert.equal(port.kind, "point"); assert.ok(port.label);
+});
+
+test("cache: a result survives serialisation, and the key follows the text and the generator version", async () => {
+  const { toResult, serializeResult, deserializeResult, cacheKey } = await import("../src/engine/generate/result.ts");
+  const { GENERATOR_VERSION } = await import("../src/engine/generate/pipeline.ts");
+  const m = load("Thettana/thettana.zyxm"); const r = toResult(generate(m));
+  const back = deserializeResult(serializeResult(r), GENERATOR_VERSION)!;
+  const a = withGenerated(m, r), b = withGenerated(m, back);
+  assert.deepEqual(b.features.map((f) => [f.id, f.label, f.points.length]), a.features.map((f) => [f.id, f.label, f.points.length]));
+  assert.equal(back.terrain.height.length, r.terrain.height.length);
+  assert.equal(deserializeResult(serializeResult(r), "zyx-gen 9.9.9"), null, "another generator version is not used");
+  assert.equal(deserializeResult("not json", GENERATOR_VERSION), null);
+  assert.notEqual(cacheKey("a", "v1"), cacheKey("b", "v1")); assert.notEqual(cacheKey("a", "v1"), cacheKey("a", "v2"));
+});
+
+test("overrides re-attach by at= when ids shift, and orphans are reported, never dropped (ADR 0006)", () => {
+  const base = fs.readFileSync(path.join(TM, "Intent/intent-world.zyxm"), "utf8");
+  const m0 = load("Intent/intent-world.zyxm"); const g0 = withGenerated(m0, generate(m0));
+  const forest = g0.features.find((f) => f.id === "generated.forest.2")!;
+  const [x, y] = labelPoint(forest)!;
+  // the override names the wrong id, but its at= is inside forest 2
+  const text = base + `\noverrides:\n  edit generated.forest.1(at="${x.toFixed(1)},${y.toFixed(1)}", name="Old Wood")\n  edit generated.forest.99(at="5,5", name="Nowhere Wood")\n`;
+  const m = buildModel(parse(text).doc); const mm = withGenerated(m, generate(m));
+  assert.equal(mm.features.find((f) => f.label === "Old Wood")!.id, "generated.forest.2", "re-attached to the forest at its at=");
+  assert.deepEqual(mm.orphanOverrides!.map((o) => o.name), ["generated.forest.99"]);
+});
+
+test("worker: runGeneration reports progress for every step, then the result", async () => {
+  const { runGeneration } = await import("../src/worker/run.ts");
+  const msgs: { type: string; step?: string }[] = [];
+  runGeneration({ id: 1, model: load("Intent/intent-world.zyxm") }, (m) => msgs.push(m));
+  const steps = msgs.filter((m) => m.type === "progress").map((m) => m.step);
+  assert.deepEqual(steps, ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "settlements", "roads", "names", "relief"]);
+  assert.equal(msgs.at(-1)!.type, "done");
 });

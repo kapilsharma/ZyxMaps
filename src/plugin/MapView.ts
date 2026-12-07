@@ -7,7 +7,10 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { check, formatProblems } from "../engine/format/validator.ts";
 import type { Problem } from "../engine/format/ast.ts";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
-import { generate, withGenerated } from "../engine/generate/pipeline.ts";
+import { GENERATOR_VERSION, withGenerated } from "../engine/generate/pipeline.ts";
+import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
+import { CACHE_DIR, projectOf } from "../engine/project.ts";
+import type { Generator } from "./generator.ts";
 import { renderSvg } from "../engine/export/svg.ts";
 import { resolveMapLink } from "../engine/project.ts";
 import { Camera, ZoomInput } from "../renderer/camera.ts";
@@ -29,9 +32,13 @@ export class MapView extends TextFileView {
   /** Set once the user pans or zooms; until then the map re-fits when the pane changes size. */
   private userMoved = false;
   genMs = 0;
+  /** How the last generation was done, for the status line and the bench harness. */
+  genInfo: { ms: number; source: "memory" | "disk" | "worker" | "main thread" | "none"; key: string; steps?: Record<string, number> } = { ms: 0, source: "none", key: "" };
+  private genSeq = 0;
+  private progressEl!: HTMLElement;
   private emptyEl!: HTMLElement;
 
-  constructor(leaf: WorkspaceLeaf) { super(leaf); }
+  constructor(leaf: WorkspaceLeaf, private generator: Generator, private memCache: Map<string, GenResult>) { super(leaf); }
   getViewType() { return MAP_VIEW; }
   getIcon() { return "map"; }
   getDisplayText() { return this.file?.basename ?? "Map"; }
@@ -43,6 +50,7 @@ export class MapView extends TextFileView {
     this.problemsEl = this.contentEl.createDiv("zyx-maps-problems");
     this.emptyEl = this.mapEl.createDiv({ cls: "zyx-maps-empty", text: "Nothing is drawn on this map yet. Open the text with the </> button to add features; generation from the seed and intent comes with M2." });
     this.emptyEl.toggle(false);
+    this.progressEl = this.mapEl.createDiv({ cls: "zyx-maps-progress" }); this.progressEl.toggle(false);
     // The pane can be hidden or still sizing when the view opens (tabs restored at startup, splits).
     // Watch its real size: mount the renderer once it has one, and keep the canvas in step.
     const ro = new ResizeObserver(() => { if (this.mode === "map") { void this.ensureRenderer().then(() => this.onResize()); } });
@@ -84,14 +92,90 @@ export class MapView extends TextFileView {
     const r = check(this.data, { resolveMap: (t) => resolveMapLink(t, here, paths).result });
     this.problems = r.problems;
     this.model = buildModel(r.doc);
-    // M2: generate on the main thread for now; a worker and a cache come in slice 2.7
-    if (this.model.level === "world" || this.model.level === "region") {
-      try { const t0 = performance.now(); const gen = generate(this.model); this.model = withGenerated(this.model, gen); this.genMs = performance.now() - t0; }
-      catch (e) { console.error("Zyx Maps: generation failed", e); this.problems.push({ line: 1, col: 1, severity: "warning", code: "ZYXM900", message: `Generation failed: ${(e as Error).message}` }); }
-    }
+    // Generated content arrives later (worker or cache); hand-made features are drawn right away.
+    if (this.model.level === "world" || this.model.level === "region") void this.generateFor(this.model, this.problems.slice());
+    else this.genSeq++;
     this.renderProblems();
     this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
     void this.ensureRenderer().then(() => { if (this.model && this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(this.model); this.dirty = true; } });
+  }
+
+  /** Generated content for the current text: from memory, the disk cache, or the worker (ADR 0002, 0005). */
+  private async generateFor(authored: MapModel, baseProblems: Problem[]) {
+    const seq = ++this.genSeq; const t0 = performance.now();
+    const key = cacheKey(this.data, GENERATOR_VERSION);
+    let source: MapView["genInfo"]["source"] = "memory";
+    let res = this.memCache.get(key) ?? null;
+    if (!res) { res = await this.readCache(key); source = "disk"; }
+    if (!res) {
+      source = this.generator.usingWorker ? "worker" : "main thread";
+      this.showProgress("Generating…");
+      try { res = await this.generator.generate(authored, (step, done, total) => { if (seq === this.genSeq) this.showProgress(`Generating · ${step} (${done}/${total})`); }); }
+      catch (e) {
+        if (seq !== this.genSeq) return;
+        this.showProgress(null); console.error("Zyx Maps: generation failed", e);
+        this.problems = [...baseProblems, { line: 1, col: 1, severity: "warning", code: "ZYXM900", message: `Generation failed: ${(e as Error).message}` }];
+        this.renderProblems(); return;
+      }
+      const tw = performance.now(); void this.writeCache(key, res); this.lastWriteMs = performance.now() - tw;
+    }
+    this.memCache.set(key, res);
+    if (this.memCache.size > 8) this.memCache.delete(this.memCache.keys().next().value!);
+    if (seq !== this.genSeq) return; // the text changed meanwhile
+    this.showProgress(null);
+    this.genMs = performance.now() - t0; this.genInfo = { ms: this.genMs, source, key };
+    const tm = performance.now();
+    const merged = withGenerated(authored, res);
+    const mergeMs = performance.now() - tm;
+    this.model = merged;
+    this.problems = [...baseProblems, ...(merged.orphanOverrides ?? []).map((o) => ({ line: o.pos.line, col: o.pos.col, severity: "warning" as const, code: "ZYXM033",
+      message: `\`${o.form} ${o.name}\` no longer matches a generated feature (none of that type near its at=). The override is kept; point it at another feature or delete it.` }))];
+    this.renderProblems();
+    this.emptyEl.toggle(!merged.features.some((f) => f.kind !== "none"));
+    const ts = performance.now();
+    if (this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(merged); this.dirty = true; }
+    this.genInfo.steps = { mergeMs, setModelMs: performance.now() - ts, cacheWriteSyncMs: this.lastWriteMs, ...this.renderer?.lastTimings };
+  }
+  private lastWriteMs = 0;
+
+  private showProgress(text: string | null) { this.progressEl.toggle(!!text); if (text) this.progressEl.setText(text); }
+
+  /** `<project>/.zyxmaps-cache/<map>.<key>.json` (ADR 0007): disposable, never needed for correctness. */
+  private cachePath(key: string) {
+    if (!this.file) return null;
+    const paths = this.app.vault.getFiles().map((f) => f.path);
+    const dir = projectOf(this.file.path, paths) ?? this.file.parent?.path ?? "";
+    const base = (dir && dir !== "/" ? dir + "/" : "") + CACHE_DIR;
+    return { dir: base, file: `${base}/${this.file.basename}.${key}.json`, prefix: `${base}/${this.file.basename}.` };
+  }
+  private async readCache(key: string): Promise<GenResult | null> {
+    const p = this.cachePath(key); if (!p) return null;
+    try { if (!(await this.app.vault.adapter.exists(p.file))) return null; return deserializeResult(await this.app.vault.adapter.read(p.file), GENERATOR_VERSION); }
+    catch { return null; }
+  }
+  private async writeCache(key: string, res: GenResult) {
+    const p = this.cachePath(key); if (!p) return;
+    try {
+      const a = this.app.vault.adapter;
+      if (!(await a.exists(p.dir))) await a.mkdir(p.dir);
+      await a.write(p.file, serializeResult(res));
+      for (const old of (await a.list(p.dir)).files) if (old.startsWith(p.prefix) && old !== p.file && /\.[0-9a-f]{16}\.json$/.test(old)) await a.remove(old);
+    } catch (e) { console.warn("Zyx Maps: could not write the generation cache", e); }
+  }
+
+  /** Forget the cached result and generate again. */
+  async regenerate() {
+    const key = cacheKey(this.data, GENERATOR_VERSION); this.memCache.delete(key);
+    const p = this.cachePath(key); if (p && (await this.app.vault.adapter.exists(p.file))) await this.app.vault.adapter.remove(p.file);
+    this.rebuild();
+  }
+
+  /** A new random seed in the frontmatter: one line of the file changes, and the map is generated again. */
+  newSeed() {
+    const seed = Math.floor(Math.random() * 1_000_000);
+    if (!/^seed:\s*\S+/m.test(this.data)) { new Notice("This map has no seed line in its frontmatter."); return; }
+    const text = this.data.replace(/^seed:\s*\S+/m, `seed: ${seed}`);
+    this.setViewData(text, false); this.requestSave(); new Notice(`New seed: ${seed}`);
   }
 
   private async ensureRenderer() {

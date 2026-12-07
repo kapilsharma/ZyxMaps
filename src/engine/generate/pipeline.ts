@@ -2,6 +2,7 @@
 // progress and timings. Input is the map model (authored features are fixed); output is generated
 // features plus per-cell data for the renderers. Engine code: runs in Node and in a worker.
 import type { Feature, MapModel, Terrain } from "../model/map.ts";
+import type { Stmt } from "../format/ast.ts";
 import { buildGraph, findCell, neighbours, type CellGraph } from "./graph.ts";
 import { randomFor, between, type Random } from "./random.ts";
 import { SEA_LEVEL, TEMPLATES, applySteps, parseTemplate, ridgeThrough } from "./heightmap.ts";
@@ -470,14 +471,40 @@ function genFeature(type: string, n: number, points: number[], attrs: Record<str
 }
 
 /** The model with generated content merged in: requested features get their geometry, new ones are added. */
-export function withGenerated(m: MapModel, gen: Generated): MapModel {
+/**
+ * The model with generated content merged in: requested features get their geometry, new ones are added,
+ * and overrides of generated features are applied (ADR 0006). An override's `at="x,y"` re-attaches it to
+ * the nearest generated feature of the same type (the id only breaks a tie); an override
+ * whose target is gone is kept and listed in `orphanOverrides`, never dropped silently.
+ */
+export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "filled" | "names" | "terrain">): MapModel {
   const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
   const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, ...(x.widths ? { widths: x.widths } : {}) } : f); });
   let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs } }));
-  // overrides of generated features (G6: generated names stay editable). Matching by at= after the map changes: slice 2.7.
+  const orphans: Stmt[] = [];
+  const tolerance = Math.max(m.width, m.height) * 0.02; // 2 % of the map
   for (const o of m.pendingOverrides) {
-    const f = generated.find((x) => x.id === o.name); if (!f) continue;
+    let f = generated.find((x) => x.id === o.name);
+    const atRaw = o.attrs.find((x) => x.key === "at")?.raw.replace(/^"|"$/g, "");
+    const at = atRaw && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(atRaw) ? atRaw.split(",").map(Number) : null;
+    if (at) {
+      const type = o.name!.split(".")[1];
+      // at= decides: the nearest feature of that type within the tolerance; the id only breaks a tie
+      let best: Feature | undefined, bd = tolerance;
+      for (const x of generated) if (x.type === type) { const d = distanceTo(x, at[0], at[1]); if (d < bd) { bd = d; best = x; } }
+      if (f && f.type === type && distanceTo(f, at[0], at[1]) <= bd + 1e-9) best = f;
+      f = best;
+    }
+    if (!f) { orphans.push(o); continue; }
     if (o.form === "delete") generated = generated.filter((x) => x !== f); else applyEdit(f, o);
   }
-  return { ...m, features: [...features, ...generated], terrain: gen.terrain };
+  return { ...m, features: [...features, ...generated], terrain: gen.terrain, orphanOverrides: orphans };
 }
+
+/** Distance from a point to a feature: 0 inside an area, else to its outline, line or point. */
+export function distanceTo(f: Feature, x: number, y: number): number {
+  if (f.kind === "point") return Math.hypot(f.points[0] - x, f.points[1] - y);
+  if (f.kind === "area") { if (pointInPolygon(x, y, f.points)) return 0; return distanceToLine(x, y, [...f.points, f.points[0], f.points[1]]); }
+  return distanceToLine(x, y, f.points);
+}
+
