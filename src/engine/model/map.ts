@@ -169,7 +169,8 @@ export function applyEdit(f: Feature, o: Stmt) {
     if (a.key === "rank") f.rank = +v;
     if (a.key === "display") f.hidden = v === "none";
     if (a.key === "note") f.note = linkTarget(a.raw);
-    if (a.key === "x" || a.key === "y") { if (f.kind === "point") f.points[a.key === "x" ? 0 : 1] = +v; }
+    // a new array: never change points that may be shared with a cached generation result
+    if (a.key === "x" || a.key === "y") { if (f.kind === "point") { const p = f.points.slice(); p[a.key === "x" ? 0 : 1] = +v; f.points = p; } }
   }
   const g = geomOf(f.type, o); if (g.kind !== "none" && g.kind !== "point") { f.points = g.points; f.kind = g.kind; }
 }

@@ -37,6 +37,9 @@ export class PixiRenderer implements MapRenderer {
   private app = new Application();
   private world = new Container();
   private screen = new Container();
+  /** Selection highlight, drawn in screen space over everything. */
+  private overlay = new Graphics();
+  private selection: { f: Feature; dx: number; dy: number } | null = null;
   private items: ScreenItem[] = [];
   private model: MapModel | null = null;
   private fitScale = 1;
@@ -51,7 +54,7 @@ export class PixiRenderer implements MapRenderer {
     await this.app.init({ preference: "webgl", width, height, antialias: true, resolution: this.dpr, autoDensity: true, autoStart: false, background: this.style.sea });
     this.app.ticker.stop();
     host.appendChild(this.app.canvas);
-    this.app.stage.addChild(this.world, this.screen);
+    this.app.stage.addChild(this.world, this.screen, this.overlay);
   }
 
   resize(width: number, height: number) { this.app.renderer.resize(width, height); }
@@ -199,6 +202,24 @@ export class PixiRenderer implements MapRenderer {
     return name;
   }
 
+  /** Highlight a feature, optionally shifted by (dx, dy) map units while it is being dragged. */
+  setSelection(f: Feature | null, dx = 0, dy = 0) { this.selection = f ? { f, dx, dy } : null; }
+
+  private drawSelection(cam: Camera) {
+    const o = this.overlay; o.clear(); const sel = this.selection; if (!sel) return;
+    const { f, dx, dy } = sel; const s = cam.scale;
+    const X = (x: number) => (x + dx - cam.ox) * s, Y = (y: number) => (y + dy - cam.oy) * s;
+    const color = 0x2f80ed;
+    if (f.kind === "point" || (f.type === "label" && f.attrs.x !== undefined)) {
+      const [x, y] = f.type === "label" ? [+f.attrs.x, +f.attrs.y] : [f.points[0], f.points[1]];
+      o.circle(X(x), Y(y), 9).stroke({ width: 3, color: 0xffffff }).circle(X(x), Y(y), 9).stroke({ width: 1.5, color });
+      return;
+    }
+    const pts: number[] = []; for (let i = 0; i < f.points.length; i += 2) pts.push(X(f.points[i]), Y(f.points[i + 1]));
+    o.poly(pts, f.kind === "area").stroke({ width: 4, color: 0xffffff, alpha: 0.8 });
+    o.poly(pts, f.kind === "area").stroke({ width: 2, color });
+  }
+
   draw(cam: Camera, now: number): boolean {
     const s = cam.scale; const zoom = s / this.fitScale;
     this.world.scale.set(s); this.world.position.set(-cam.ox * s, -cam.oy * s);
@@ -212,6 +233,7 @@ export class PixiRenderer implements MapRenderer {
       it.obj.alpha = a; if (it.scales) it.obj.scale.set(ls);
       it.obj.position.set((it.x - cam.ox) * s, (it.y - cam.oy) * s + it.dy);
     }
+    this.drawSelection(cam);
     this.app.renderer.render(this.app.stage);
     return moving;
   }

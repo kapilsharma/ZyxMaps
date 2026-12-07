@@ -11,6 +11,8 @@ import { GENERATOR_VERSION, withGenerated } from "../engine/generate/pipeline.ts
 import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import { CACHE_DIR, projectOf } from "../engine/project.ts";
 import type { Generator } from "./generator.ts";
+import { MapEditor } from "./MapEditor.ts";
+import { generationText } from "../engine/generate/result.ts";
 import { renderSvg } from "../engine/export/svg.ts";
 import { resolveMapLink } from "../engine/project.ts";
 import { Camera, ZoomInput } from "../renderer/camera.ts";
@@ -35,6 +37,9 @@ export class MapView extends TextFileView {
   /** How the last generation was done, for the status line and the bench harness. */
   genInfo: { ms: number; source: "memory" | "disk" | "worker" | "main thread" | "none"; key: string; steps?: Record<string, number> } = { ms: 0, source: "none", key: "" };
   private genSeq = 0;
+  mapEditor!: MapEditor;
+  /** The last generated result, shown (re-merged) while the next one is made, so edits do not flicker. */
+  private lastResult: GenResult | null = null;
   private progressEl!: HTMLElement;
   private emptyEl!: HTMLElement;
 
@@ -59,10 +64,14 @@ export class MapView extends TextFileView {
     this.addAction("code-2", "Show the text (source mode)", () => this.setMode(this.mode === "map" ? "source" : "map"));
     this.zoom = new ZoomInput(this.cam, () => (this.dirty = true));
     this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); }, { passive: false } as AddEventListenerOptions);
-    let drag: { id: number } | null = null;
-    this.registerDomEvent(this.mapEl, "pointerdown", (e: PointerEvent) => { this.mapEl.setPointerCapture(e.pointerId); drag = { id: e.pointerId }; });
-    this.registerDomEvent(this.mapEl, "pointermove", (e: PointerEvent) => { if (drag) { this.userMoved = true; this.cam.panBy(e.movementX, e.movementY); this.dirty = true; } });
-    this.registerDomEvent(this.mapEl, "pointerup", () => (drag = null));
+    // select, move, rename, delete, undo; dragging on empty map pans (M3)
+    const view = this; // eslint-disable-line @typescript-eslint/no-this-alias
+    this.mapEditor = new MapEditor({
+      get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; },
+      model: () => view.model, text: () => view.data,
+      setText: (next) => { view.setViewData(next, false); view.requestSave(); },
+      redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
+    }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
     this.registerDomEvent(this.mapEl, "dblclick", () => { this.userMoved = false; this.fit(); });
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
     this.registerEvent(this.app.vault.on("modify", async (f) => {
@@ -79,7 +88,7 @@ export class MapView extends TextFileView {
   getViewData() { return this.data; }
   setViewData(data: string, clear: boolean) {
     this.data = data;
-    if (clear) { this.fitted = false; this.userMoved = false; }
+    if (clear) { this.fitted = false; this.userMoved = false; this.lastResult = null; this.mapEditor?.reset(); } // another file
     if (this.editor && this.editor.state.doc.toString() !== data) this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: data } });
     this.rebuild();
   }
@@ -92,9 +101,14 @@ export class MapView extends TextFileView {
     const r = check(this.data, { resolveMap: (t) => resolveMapLink(t, here, paths).result });
     this.problems = r.problems;
     this.model = buildModel(r.doc);
-    // Generated content arrives later (worker or cache); hand-made features are drawn right away.
-    if (this.model.level === "world" || this.model.level === "region") void this.generateFor(this.model, this.problems.slice());
-    else this.genSeq++;
+    // Generated content arrives later (worker or cache). Meanwhile the last result is shown with the new text's
+    // own features and overrides, so an edit does not make the generated part disappear.
+    const authored = this.model;
+    if (authored.level === "world" || authored.level === "region") {
+      if (this.lastResult) this.model = withGenerated(authored, this.lastResult);
+      void this.generateFor(authored, this.problems.slice());
+    } else this.genSeq++;
+    this.mapEditor?.refresh();
     this.renderProblems();
     this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
     void this.ensureRenderer().then(() => { if (this.model && this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(this.model); this.dirty = true; } });
@@ -103,7 +117,7 @@ export class MapView extends TextFileView {
   /** Generated content for the current text: from memory, the disk cache, or the worker (ADR 0002, 0005). */
   private async generateFor(authored: MapModel, baseProblems: Problem[]) {
     const seq = ++this.genSeq; const t0 = performance.now();
-    const key = cacheKey(this.data, GENERATOR_VERSION);
+    const key = cacheKey(generationText(this.data), GENERATOR_VERSION);
     let source: MapView["genInfo"]["source"] = "memory";
     let res = this.memCache.get(key) ?? null;
     if (!res) { res = await this.readCache(key); source = "disk"; }
@@ -125,6 +139,7 @@ export class MapView extends TextFileView {
     this.showProgress(null);
     this.genMs = performance.now() - t0; this.genInfo = { ms: this.genMs, source, key };
     const tm = performance.now();
+    this.lastResult = res;
     const merged = withGenerated(authored, res);
     const mergeMs = performance.now() - tm;
     this.model = merged;
@@ -134,6 +149,7 @@ export class MapView extends TextFileView {
     this.emptyEl.toggle(!merged.features.some((f) => f.kind !== "none"));
     const ts = performance.now();
     if (this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(merged); this.dirty = true; }
+    this.mapEditor?.refresh();
     this.genInfo.steps = { mergeMs, setModelMs: performance.now() - ts, cacheWriteSyncMs: this.lastWriteMs, ...this.renderer?.lastTimings };
   }
   private lastWriteMs = 0;
@@ -165,7 +181,7 @@ export class MapView extends TextFileView {
 
   /** Forget the cached result and generate again. */
   async regenerate() {
-    const key = cacheKey(this.data, GENERATOR_VERSION); this.memCache.delete(key);
+    const key = cacheKey(generationText(this.data), GENERATOR_VERSION); this.memCache.delete(key);
     const p = this.cachePath(key); if (p && (await this.app.vault.adapter.exists(p.file))) await this.app.vault.adapter.remove(p.file);
     this.rebuild();
   }

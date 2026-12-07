@@ -480,7 +480,8 @@ function genFeature(type: string, n: number, points: number[], attrs: Record<str
 export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "filled" | "names" | "terrain">): MapModel {
   const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
   const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, ...(x.widths ? { widths: x.widths } : {}) } : f); });
-  let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs } }));
+  // copies: overrides must never change the (possibly cached) generation result itself
+  let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs }, points: f.points.slice() }));
   const orphans: Stmt[] = [];
   const tolerance = Math.max(m.width, m.height) * 0.02; // 2 % of the map
   for (const o of m.pendingOverrides) {

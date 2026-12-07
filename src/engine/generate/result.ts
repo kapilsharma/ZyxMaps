@@ -45,3 +45,23 @@ export function deserializeResult(text: string, version: string): GenResult | nu
     terrain: { starts: Int32Array.from(t.starts as number[]), polys: Float32Array.from(t.polys as number[]), height: Float32Array.from(t.height as number[]), biome: t.biome ? Uint8Array.from(t.biome as number[]) : undefined, spacing: t.spacing as number },
   };
 }
+
+/**
+ * The part of the text generation depends on: everything except overrides of generated features, which
+ * are applied after generation. Renaming, moving or deleting a generated feature therefore reuses the
+ * cached result instead of generating again. (Overrides of the author's own features stay in the key:
+ * they are applied before generation.)
+ */
+export function generationText(text: string): string {
+  const out: string[] = []; let inOverrides = false; let skipDeeper = -1;
+  for (const l of text.split("\n")) {
+    const ind = l.length - l.trimStart().length;
+    if (!l.trim()) continue; // blank lines never change what is generated
+    if (/^overrides:\s*(#.*)?$/.test(l)) { inOverrides = true; continue; } // nor does the section header
+    if (inOverrides && ind === 0) inOverrides = false;
+    if (skipDeeper >= 0) { if (ind > skipDeeper) continue; skipDeeper = -1; }
+    if (inOverrides && /^\s+(edit|delete)\s+generated\./.test(l)) { skipDeeper = ind; continue; }
+    out.push(inOverrides ? "override " + l.trim() : l); // the author's own overrides are applied before generation
+  }
+  return out.join("\n");
+}

@@ -1,0 +1,62 @@
+{
+ "steps": [
+  {
+   "name": "click selects a generated town",
+   "target": "generated.settlement.12",
+   "selected": "generated.settlement.12",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "drag moves it (override with at=)",
+   "saved": true,
+   "ms": 1866,
+   "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
+   "selected": "generated.settlement.12",
+   "panel": true,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "rename in the inspector",
+   "renamed": true,
+   "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2, name=\"Brightwater\")",
+   "selected": "generated.settlement.12",
+   "panel": true,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Delete key removes a generated river (delete override)",
+   "river": "generated.river.1",
+   "deleted": true,
+   "present": false,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "drag moves Harrow in place (its own line)",
+   "moved": true,
+   "line": "harrow is settlement(name=\"Harrow\", kind=town, on=aurelan, place=lake-shore, x=1646.1, y=664.8)",
+   "selected": "harrow",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Ctrl+Z four times restores the file",
+   "undone": true,
+   "selected": "harrow",
+   "panel": true,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Ctrl+Y redoes",
+   "redone": true
+  }
+ ]
+}

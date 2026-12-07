@@ -17,3 +17,10 @@
 .zyx-maps-project-maps td, .zyx-maps-project-maps th { padding: 2px 12px 2px 0; text-align: left; }
 .zyx-maps-empty { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 32em; padding: 12px 16px; border-radius: 8px; background: var(--background-primary); color: var(--text-muted); text-align: center; z-index: 1; pointer-events: none; }
 .zyx-maps-progress { position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; border-radius: 6px; background: var(--background-primary); color: var(--text-muted); font-size: var(--font-ui-smaller); z-index: 1; pointer-events: none; }
+.zyx-maps-map:focus { outline: none; }
+.zyx-maps-inspector { position: absolute; top: 10px; right: 10px; width: 240px; padding: 8px 10px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-s); z-index: 2; display: flex; flex-direction: column; gap: 6px; font-size: var(--font-ui-small); cursor: default; }
+.zyx-maps-inspector-head { display: flex; gap: 4px; align-items: center; font-weight: var(--font-semibold); }
+.zyx-maps-inspector-close { margin-left: auto; cursor: pointer; color: var(--text-muted); display: flex; }
+.zyx-maps-inspector input[type=text] { width: 100%; }
+.zyx-maps-inspector-row { display: flex; gap: 6px; align-items: center; }
+.zyx-maps-inspector-note { font-size: var(--font-ui-smaller); }

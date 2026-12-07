@@ -156,6 +156,12 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
   const allNames = [...names.keys()];
   const checkRef = (raw: string, pos: { line: number; col: number }, what: string, isEdit = false) => {
     if (names.has(raw)) return;
+    // generated features are not listed in the file (ADR 0002): an override names them generated.<type>.<n>
+    const gen = /^generated\.([a-z-]+)\.(\d+)$/.exec(raw);
+    if (isEdit && gen) {
+      if (!TYPES[gen[1]]) err(pos, "ZYXM025", `${what}: \`${gen[1]}\` is not a feature type. Generated features are named generated.<type>.<number>, like generated.forest.3.`);
+      return;
+    }
     const dm = didYouMean(raw, allNames);
     const hint = isEdit ? " Generated features are named generated.<id>, inherited ones inherited.<name>." : " Give the feature a name with `name is type(...)`, or remove this attribute.";
     err(pos, "ZYXM025", `${what} refers to \`${raw}\`, but nothing in this file has that name.${dm ? ` Did you mean \`${dm}\`?` : hint}`, dm);
