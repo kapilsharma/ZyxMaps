@@ -14,7 +14,9 @@ import type { Generator } from "./generator.ts";
 import { MapEditor } from "./MapEditor.ts";
 import { generationText } from "../engine/generate/result.ts";
 import { renderSvg } from "../engine/export/svg.ts";
-import { resolveMapLink } from "../engine/project.ts";
+import { linkFor, resolveMapLink } from "../engine/project.ts";
+import { LEVEL_FOLDER, addSubmapLine, childLevel, newSubmapText, slug, type Area, type SubLevel } from "../engine/submap.ts";
+import { SubmapModal } from "./SubmapModal.ts";
 import { Camera, ZoomInput } from "../renderer/camera.ts";
 import { PixiRenderer } from "../renderer/pixi.ts";
 
@@ -68,7 +70,7 @@ export class MapView extends TextFileView {
     const view = this; // eslint-disable-line @typescript-eslint/no-this-alias
     this.mapEditor = new MapEditor({
       get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; },
-      model: () => view.model, text: () => view.data, customStamps: () => view.customStamps(),
+      model: () => view.model, text: () => view.data, customStamps: () => view.customStamps(), createSubmap: (area) => view.createSubmap(area),
       setText: (next) => { view.setViewData(next, false); view.requestSave(); },
       redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
@@ -164,6 +166,34 @@ export class MapView extends TextFileView {
     const dir = projectOf(this.file.path, this.app.vault.getFiles().map((f) => f.path)) ?? this.file.parent?.path ?? "";
     return dir === "/" ? "" : dir;
   }
+  /**
+   * A sub-map of an area of this map (M4, Z2): asks for its name and level, writes the child file into
+   * the project (`cities/`, `regions/`, `districts/`) with the outlines it inherits, and adds the
+   * `submap(...)` line to this map as one undoable edit.
+   */
+  createSubmap(area: Area) {
+    const m = this.model; const file = this.file; if (!m || !file) return;
+    new SubmapModal(this.app, childLevel(m.level, area[2], m.width), (r) => { if (r) void this.writeSubmap(m, file.path, area, r.name, r.level); }).open();
+  }
+  private async writeSubmap(m: MapModel, parentPath: string, area: Area, name: string, level: SubLevel) {
+    const dir = this.projectDir(); const folder = (dir ? dir + "/" : "") + LEVEL_FOLDER[level];
+    const paths = this.app.vault.getFiles().map((f) => f.path);
+    const base = slug(name); let path = `${folder}/${base}.zyxm`;
+    for (let n = 2; paths.includes(path); n++) path = `${folder}/${base}-${n}.zyxm`;
+    const all = [...paths, path];
+    const childLink = linkFor(parentPath, path, all), parentLink = linkFor(path, parentPath, all);
+    const text = newSubmapText(m, area, { name, level, parentLink, childLink, seed: Math.floor(Math.random() * 1_000_000) });
+    try {
+      if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
+      await this.app.vault.create(path, text);
+    } catch (e) { new Notice(`Could not create ${path}: ${(e as Error).message}`); return; }
+    this.mapEditor.apply({ text: addSubmapLine(this.data, childLink, area, level) });
+    new Notice(`Created ${path}.`);
+    this.lastCreatedSubmap = path;
+  }
+  /** The path of the last sub-map made in this view (for the bench check). */
+  lastCreatedSubmap: string | null = null;
+
   /** `<project>/stamps/`: custom stamp sets, one folder of SVG files per set (D8). */
   private stampsDir() { const d = this.projectDir(); return (d ? d + "/" : "") + "stamps/"; }
   /** Custom stamps in this map's project: `stamps/<set>/<symbol>.svg`. */

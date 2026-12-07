@@ -1,0 +1,25 @@
+{
+ "steps": [
+  {
+   "name": "Sub-map tool: a rectangle around Harrow, named Harrow, makes cities/harrow.zyxm and a submap line",
+   "icon": true,
+   "modal": true,
+   "created": true,
+   "parentLine": true,
+   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 808902\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
+  },
+  {
+   "name": "Ctrl+Z removes the submap line from the parent, Ctrl+Y puts it back",
+   "lineGone": true,
+   "back": true
+  },
+  {
+   "name": "The new city opens: inherited Aurelan coast, no problems",
+   "file": "TestMaps/Thettana/cities/harrow.zyxm",
+   "problems": [],
+   "inherited": [
+    "inherited.aurelan"
+   ]
+  }
+ ]
+}

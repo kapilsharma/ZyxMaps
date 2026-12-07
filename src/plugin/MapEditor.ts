@@ -24,6 +24,8 @@ export interface EditorHost {
   model(): MapModel | null;
   /** Custom stamps in the map's project (`stamps/<set>/<symbol>.svg`). */
   customStamps(): { set: string; symbol: string }[];
+  /** Make a sub-map of this area (map units): asks for its name and level, writes the files (M4). */
+  createSubmap(area: [number, number, number, number]): void;
   text(): string;
   /** Replace the text (saved, re-parsed, regenerated if needed). */
   setText(next: string): void;
@@ -32,7 +34,7 @@ export interface EditorHost {
   panned(): void;
 }
 
-export type Tool = "select" | "river" | "road" | "border" | "label" | "brush" | "stamp";
+export type Tool = "select" | "river" | "road" | "border" | "label" | "brush" | "stamp" | "submap";
 const ROAD_KINDS = ["highway", "road", "path", "sea-route"];
 const STREET_KINDS = ["street", "alley", "road", "path"];
 const BORDER_KINDS = ["national", "regional", "disputed"];
@@ -43,6 +45,7 @@ const HINTS: Record<Tool, string> = {
   road: "Road: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
   border: "Border: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
   label: "Label: click to place text, or drag a curve for the text to follow. Right-drag pans.",
+  submap: "Sub-map: drag a rectangle around the area to map one level down. Right-drag pans.",
   stamp: "Stamp: click to place one, drag to place a row, or scatter. Alt-drag erases symbols. Right-drag pans.",
   brush: "Brush: drag to paint. Alt paints the opposite (water, clearing). [ and ] change the size. Right-drag pans.",
 };
@@ -135,7 +138,7 @@ export class MapEditor {
   private renderToolbar() {
     const tb = this.toolbar; tb.empty();
     const city = this.isCity();
-    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", city ? "Draw a street (O)" : "Draw a road (O)"], ["border", city ? "brick-wall" : "spline", city ? "Draw a wall (D)" : "Draw a border (D)"], ["label", "type", "Place a label (L)"], ["brush", "brush", "Paint land, water, forest or districts (B)"], ["stamp", "mountain", "Place mountains, hills, trees and other symbols (S)"]];
+    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", city ? "Draw a street (O)" : "Draw a road (O)"], ["border", city ? "brick-wall" : "spline", city ? "Draw a wall (D)" : "Draw a border (D)"], ["label", "type", "Place a label (L)"], ["brush", "brush", "Paint land, water, forest or districts (B)"], ["stamp", "mountain", "Place mountains, hills, trees and other symbols (S)"], ["submap", "square-dashed", "Make a sub-map of an area (M)"]];
     for (const [t, icon, title] of tools) {
       const b = tb.createEl("button", { cls: "clickable-icon" + (this.tool === t ? " is-active" : ""), attr: { "aria-label": title, title } });
       setIcon(b, icon); b.onclick = () => this.setTool(t);
@@ -155,7 +158,7 @@ export class MapEditor {
       const s = o.createEl("select"); for (const k of BORDER_KINDS) s.createEl("option", { text: k, value: k }).selected = k === this.borderKind;
       s.onchange = () => { this.borderKind = s.value; this.host.mapEl.focus(); };
     }
-    o.toggle(this.tool !== "select" && this.tool !== "label" && !(this.tool === "border" && city));
+    o.toggle(this.tool !== "select" && this.tool !== "label" && this.tool !== "submap" && !(this.tool === "border" && city));
     if (this.tool === "brush") {
       const s = o.createEl("select"); const city = this.host.model()?.level === "city" || this.host.model()?.level === "district";
       const targets: BrushTarget[] = city ? ["land", "water", "district", "clear-district", "forest", "clear-forest"] : ["land", "water", "forest", "clear-forest", "region", "clear-region"];
@@ -315,6 +318,7 @@ export class MapEditor {
     if (e.button !== 0) { this.drag = { mode: "pan", ...base, hit: null }; return; }
     const [wx, wy] = this.world(e);
     if (this.tool === "brush") { this.drag = { mode: "stroke", ...base, points: [wx, wy], alt: e.altKey }; this.brushPreview([wx, wy], e.altKey); return; }
+    if (this.tool === "submap") { this.drag = { mode: "stroke", ...base, points: [wx, wy] }; return; }
     if (this.tool === "stamp" || this.tool === "label") { this.drag = { mode: "stroke", ...base, points: [wx, wy], alt: e.altKey }; return; }
     if (this.tool !== "select") {
       if (this.tool === "river" && this.flowDownhill) { this.riverFrom(wx, wy); return; }
@@ -341,6 +345,7 @@ export class MapEditor {
       const b = this.host.mapEl.getBoundingClientRect();
       if (Math.hypot(last[0] - (e.clientX - b.left), last[1] - (e.clientY - b.top)) > 3) p.push(x, y);
       if (this.tool === "brush") { this.brushPreview(p, d.alt); return; }
+      if (this.tool === "submap") { const r = rectOf(p[0], p[1], x, y); this.host.renderer?.setDraft([r[0], r[1], r[0] + r[2], r[1], r[0] + r[2], r[1] + r[3], r[0], r[1] + r[3], r[0], r[1]], 0xb0306a); this.host.redraw(); return; }
       if (this.tool === "stamp") { if (d.moved) { this.host.renderer?.setDraft(p, d.alt ? 0xc9b98f : 0x7a6a58, (d.alt || this.scatter ? this.cursorRadius() : this.stampSize / 4) / this.host.cam.scale); this.host.redraw(); } return; }
       if (d.moved) { this.host.renderer?.setDraft(p, this.lineColor()); this.host.redraw(); }
       return;
@@ -355,6 +360,14 @@ export class MapEditor {
 
   private up(_e: PointerEvent) {
     const d = this.drag; this.drag = null; if (!d) return;
+    if (d.mode === "stroke" && this.tool === "submap") {
+      this.host.renderer?.setDraft(null); this.host.redraw();
+      const m = this.host.model(); const p = d.points; if (!m || !d.moved) return;
+      let [x, y, w, h] = rectOf(p[0], p[1], p[p.length - 2], p[p.length - 1]);
+      x = Math.max(0, x); y = Math.max(0, y); w = Math.min(w, m.width - x); h = Math.min(h, m.height - y); // inside the map
+      if (w * this.host.cam.scale < 12 || h * this.host.cam.scale < 12) { new Notice("Drag a larger rectangle for the sub-map."); return; }
+      this.host.createSubmap([x, y, w, h]); return;
+    }
     if (d.mode === "stroke" && this.tool === "label") { this.placeLabel(d.points, d.moved); return; }
     if (d.mode === "stroke" && this.tool === "stamp") { this.host.renderer?.setDraft(null); this.commitStamps(d.points, d.moved, !!d.alt); return; }
     if (d.mode === "stroke" && this.tool === "brush") {
@@ -393,6 +406,7 @@ export class MapEditor {
     if (k === "s") return this.setTool("stamp");
     if (k === "d") return this.setTool("border");
     if (k === "l") return this.setTool("label");
+    if (k === "m") return this.setTool("submap");
     if ((this.tool === "brush" || this.tool === "stamp") && (e.key === "[" || e.key === "]")) { this.brushSize = Math.max(4, Math.min(120, Math.round(this.brushSize * (e.key === "]" ? 1.25 : 0.8)))); this.renderToolbar(); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && this.feature()) { e.preventDefault(); this.deleteSelected(); }
   }
@@ -408,7 +422,7 @@ export class MapEditor {
     this.host.setText(r.text);
   }
   /** Another file was opened in this view: forget its selection and history. */
-  reset() { this.selected = null; this.undoStack = []; this.redoStack = []; this.cancelDraft(); this.host.renderer?.setSelection(null); this.renderPanel(); }
+  reset() { this.selected = null; this.undoStack = []; this.redoStack = []; this.reattaching = null; this.tool = "select"; this.cancelDraft(); this.host.renderer?.setSelection(null); this.host.renderer?.setCursor(null); this.renderToolbar(); this.renderPanel(); }
   undo() { const prev = this.undoStack.pop(); if (prev === undefined) return; this.redoStack.push(this.host.text()); this.host.setText(prev); }
   redo() { const next = this.redoStack.pop(); if (next === undefined) return; this.undoStack.push(this.host.text()); this.host.setText(next); }
 
@@ -461,4 +475,9 @@ function resample(p: number[], step: number): number[] {
 function keepInside(p: number[], w: number, h: number): number[] {
   const out: number[] = []; for (let i = 0; i < p.length; i += 2) if (p[i] >= 0 && p[i] <= w && p[i + 1] >= 0 && p[i + 1] <= h) out.push(p[i], p[i + 1]);
   return out;
+}
+
+/** The rectangle between two corners: x, y, width, height. */
+function rectOf(ax: number, ay: number, bx: number, by: number): [number, number, number, number] {
+  return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)];
 }
