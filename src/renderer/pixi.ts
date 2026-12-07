@@ -1,0 +1,163 @@
+// PixiJS (WebGL) backend (ADR 0003). Rules learned in the M0 spike:
+// - label fonts are installed once with BitmapFont.install (dynamic fonts grew the GPU process to 3.7 GB);
+// - lakes are painted over land, never cut as holes (cut() drew slivers across the sea);
+// - map geometry lives in a scaled world container; points and labels are placed in screen space.
+import { Application, BitmapFont, BitmapText, Container, Graphics, Sprite, Texture } from "pixi.js";
+import type { MapModel, Feature } from "../engine/model/map.ts";
+import { labelPoint } from "../engine/model/map.ts";
+import { outlineRuns } from "../engine/geometry/polygon.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, type Style } from "../engine/style.ts";
+import type { Camera } from "./camera.ts";
+import type { MapRenderer } from "./types.ts";
+
+const hex = (c: string) => parseInt(c.slice(1), 16);
+const FONT_CHARS = [[" ", "~"], [" ", "ſ"]] as (string | string[])[];
+
+/** Fade per zoom threshold, Google Maps style: alpha eases to 0 or 1 over `ms` when the threshold is crossed. */
+class Fader {
+  private alpha = new Map<number, number>(); private last = 0;
+  constructor(private ms = 200) {}
+  get(threshold: number, zoom: number) {
+    if (!this.alpha.has(threshold)) this.alpha.set(threshold, zoom >= threshold ? 1 : 0);
+    return this.alpha.get(threshold)!;
+  }
+  step(zoom: number, now: number): boolean {
+    const dt = this.last ? Math.min(100, now - this.last) : 0; this.last = now; let moving = false;
+    for (const [t, a] of this.alpha) {
+      const target = zoom >= t ? 1 : 0; if (a === target) continue;
+      this.alpha.set(t, target > a ? Math.min(1, a + dt / this.ms) : Math.max(0, a - dt / this.ms)); moving = true;
+    }
+    return moving;
+  }
+}
+
+interface ScreenItem { obj: Container; x: number; y: number; threshold: number; dy: number; scales: boolean; }
+
+export class PixiRenderer implements MapRenderer {
+  private app = new Application();
+  private world = new Container();
+  private screen = new Container();
+  private items: ScreenItem[] = [];
+  private model: MapModel | null = null;
+  private fitScale = 1;
+  private fader = new Fader();
+  private dpr = window.devicePixelRatio || 1;
+  private dots = new Map<string, Texture>();
+  private fonts = new Set<string>();
+  constructor(private style: Style = ATLAS) {}
+
+  async mount(host: HTMLElement, width: number, height: number) {
+    await this.app.init({ preference: "webgl", width, height, antialias: true, resolution: this.dpr, autoDensity: true, autoStart: false, background: this.style.sea });
+    this.app.ticker.stop();
+    host.appendChild(this.app.canvas);
+    this.app.stage.addChild(this.world, this.screen);
+  }
+
+  resize(width: number, height: number) { this.app.renderer.resize(width, height); }
+
+  /** Camera scale (screen px per map unit) when the whole map fits the view. Strokes and symbols are sized from it. */
+  setFitScale(s: number) { if (Math.abs(s - this.fitScale) / s > 1e-6) { this.fitScale = s; if (this.model) this.setModel(this.model); } }
+
+  setModel(m: MapModel) {
+    this.model = m;
+    for (const c of this.world.removeChildren()) c.destroy({ children: true });
+    for (const c of this.screen.removeChildren()) c.destroy({ children: true });
+    this.items = [];
+    const s = this.style, px = 1 / this.fitScale;
+    const vis = m.features.filter((f) => !f.hidden && f.kind !== "none");
+    const bg = new Graphics().rect(0, 0, m.width, m.height).fill(hex(s.sea));
+    this.world.addChild(bg);
+    for (const t of AREA_ORDER) {
+      const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
+      const fill = new Graphics(), edge = new Graphics(); let edges = false;
+      for (const f of fs) {
+        fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? 0.8 : 1 });
+        if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) { for (const r of outlineRuns(f.points, m.width, m.height)) edge.poly(r, false); edges = true; }
+      }
+      if (edges) edge.stroke({ width: 1, color: hex(s.coast), pixelLine: true });
+      this.world.addChild(fill, edge);
+    }
+    for (const t of LINE_ORDER) {
+      const fs = vis.filter((f) => f.type === t && (f.kind === "line" || f.kind === "area")); if (!fs.length) continue;
+      const g = new Graphics();
+      for (const f of fs) {
+        if (t === "mountain-range") {
+          const mk = mountainMarks(f.points, 14 * px, 10 * px);
+          for (let i = 0; i < mk.length; i += 3) { const x = mk[i], y = mk[i + 1], h = mk[i + 2]; g.moveTo(x - h * 0.6, y + h / 2).lineTo(x, y - h / 2).lineTo(x + h * 0.6, y + h / 2); }
+          g.stroke({ width: 1.2 * px, color: hex(s.mountain), cap: "round", join: "round" });
+          continue;
+        }
+        const w = (t === "river" ? s.riverPx * (f.attrs.width ? +f.attrs.width : 1) : s.roadPx) * px;
+        g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
+      }
+      this.world.addChild(g);
+    }
+    // screen space: settlement dots, markers, labels
+    for (const f of vis) {
+      if (f.kind === "point" && (f.type === "settlement" || f.type === "marker")) {
+        const d = f.type === "settlement" ? s.settlementPx[f.attrs.kind ?? "town"] ?? 5 : 7;
+        const spr = new Sprite(this.dot(d, f.type === "marker" ? "#b0306a" : s.label)); spr.anchor.set(0.5); spr.scale.set(1 / this.dpr);
+        this.addItem(spr, f, f.points[0], f.points[1], 0, false);
+      }
+      if (f.label && f.type !== "building") {
+        const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
+        const area = f.type === "landmass" || f.type === "sea";
+        const size = f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1];
+        const font = this.font(Math.round(size), area ? "italic" : f.rank === 1 ? "bold" : "normal", f.type === "sea" ? s.seaLabel : s.label);
+        const txt = new BitmapText({ text: f.label, style: { fontFamily: font, fontSize: Math.round(size) } });
+        txt.anchor.set(0.5, f.kind === "point" && f.type !== "label" ? 1 : 0.5);
+        this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
+      }
+    }
+  }
+
+  private addItem(obj: Container, f: Feature, x: number, y: number, dy: number, scales: boolean) {
+    const threshold = f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1];
+    this.screen.addChild(obj); this.items.push({ obj, x, y, threshold, dy, scales });
+  }
+  private dot(d: number, color: string): Texture {
+    const key = d + color; let t = this.dots.get(key);
+    if (!t) {
+      const c = document.createElement("canvas"); const n = Math.ceil((d + 3) * this.dpr); c.width = c.height = n;
+      const x = c.getContext("2d")!; x.scale(this.dpr, this.dpr);
+      x.fillStyle = color; x.strokeStyle = this.style.halo; x.lineWidth = 1.5;
+      x.beginPath(); x.arc((d + 3) / 2, (d + 3) / 2, d / 2, 0, Math.PI * 2); x.fill(); x.stroke();
+      t = Texture.from(c); this.dots.set(key, t);
+    }
+    return t;
+  }
+  private font(size: number, kind: "normal" | "bold" | "italic", color: string): string {
+    const name = `zyx-${size}-${kind}-${color.slice(1)}`;
+    if (!this.fonts.has(name)) {
+      BitmapFont.install({ name, chars: FONT_CHARS, resolution: this.dpr * 2, style: {
+        fontFamily: "Georgia, serif", fontSize: size, fill: hex(color), fontWeight: kind === "bold" ? "bold" : "normal",
+        fontStyle: kind === "italic" ? "italic" : "normal", stroke: { color: hex(this.style.halo), width: 3, join: "round" },
+      } });
+      this.fonts.add(name);
+    }
+    return name;
+  }
+
+  draw(cam: Camera, now: number): boolean {
+    const s = cam.scale; const zoom = s / this.fitScale;
+    this.world.scale.set(s); this.world.position.set(-cam.ox * s, -cam.oy * s);
+    const moving = this.fader.step(zoom, now);
+    const ls = labelScale(this.style, zoom);
+    const [vx0, vy0, vx1, vy1] = cam.view(); const pad = 150 / s;
+    for (const it of this.items) {
+      const a = this.fader.get(it.threshold, zoom);
+      const vis = a > 0 && it.x > vx0 - pad && it.x < vx1 + pad && it.y > vy0 - pad && it.y < vy1 + pad;
+      it.obj.visible = vis; if (!vis) continue;
+      it.obj.alpha = a; if (it.scales) it.obj.scale.set(ls);
+      it.obj.position.set((it.x - cam.ox) * s, (it.y - cam.oy) * s + it.dy);
+    }
+    this.app.renderer.render(this.app.stage);
+    return moving;
+  }
+
+  destroy() {
+    for (const f of this.fonts) BitmapFont.uninstall(f);
+    for (const t of this.dots.values()) t.destroy(true);
+    this.app.destroy({ removeView: true }, { children: true });
+  }
+}

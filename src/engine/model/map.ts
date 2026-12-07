@@ -2,6 +2,7 @@
 // Engine code: no Obsidian, DOM or Pixi imports.
 import type { Node, Stmt, ZyxmDoc } from "../format/ast.ts";
 import { TYPES } from "../format/validator.ts";
+import { labelAnchor } from "../geometry/polygon.ts";
 
 export type GeomKind = "point" | "line" | "area" | "none";
 export type Section = "layer" | "top" | "inherited" | "generated";
@@ -54,8 +55,11 @@ const rect = (raw: string): [number, number, number, number] | undefined => {
 export function defaultRank(type: string, kind?: string): number {
   if (type === "settlement") return ({ capital: 1, city: 2, port: 3, town: 3, fort: 4, village: 4, hamlet: 5 } as Record<string, number>)[kind ?? ""] ?? 3;
   if (type === "landmass" || type === "sea") return 1;
-  if (type === "mountain-range" || type === "river" || type === "forest" || type === "district") return 2;
-  if (type === "label" || type === "marker" || type === "road") return 3;
+  if (type === "district") return 2;
+  if (type === "mountain-range" || type === "river" || type === "forest") return 3; // their lines always show; names from 3x
+  if (type === "label") return 1;   // placed by hand: shown unless the author ranks it lower
+  if (type === "marker") return 2;  // story markers matter to the author
+  if (type === "road") return 3;
   return 4;
 }
 
@@ -151,13 +155,10 @@ export function buildModel(doc: ZyxmDoc): MapModel {
   return m;
 }
 
-/** Area centroid (polygon) or midpoint, for placing a feature's label. */
+/** Where a feature's label goes: a point inside an area, the middle of a line, or the point itself. */
 export function labelPoint(f: Feature): [number, number] | null {
   const p = f.points; if (!p.length) return null;
   if (f.kind === "point") return [p[0], p[1]];
   if (f.kind === "line") { const i = Math.floor(p.length / 4) * 2; return [p[i], p[i + 1]]; }
-  let a = 0, cx = 0, cy = 0; const n = p.length / 2;
-  for (let i = 0, j = n - 1; i < n; j = i++) { const c = p[j * 2] * p[i * 2 + 1] - p[i * 2] * p[j * 2 + 1]; a += c; cx += (p[j * 2] + p[i * 2]) * c; cy += (p[j * 2 + 1] + p[i * 2 + 1]) * c; }
-  if (Math.abs(a) < 1e-9) return [p[0], p[1]];
-  return [cx / (3 * a), cy / (3 * a)];
+  return labelAnchor(p); // inside the shape, even for a crescent
 }

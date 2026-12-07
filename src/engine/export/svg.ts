@@ -2,6 +2,7 @@
 // map at `pxWidth` pixels wide. Engine code: no DOM, works in Node.
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
+import { outlineRuns } from "../geometry/polygon.ts";
 import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, lineColor, mountainMarks, type Style } from "../style.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -23,8 +24,8 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
     out.push(`<g id="${t}">`);
     for (const f of fs) {
-      const stroke = t === "landmass" || (t === "sea" && f.attrs.kind === "lake") ? ` stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"` : "";
-      out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ' fill-opacity="0.8"' : ""}${stroke}/>`);
+      out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ' fill-opacity="0.8"' : ""}/>`);
+      if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) for (const r of outlineRuns(f.points, W, H)) out.push(`<polyline points="${pts(r)}" fill="none" stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"/>`);
     }
     out.push(`</g>`);
   }

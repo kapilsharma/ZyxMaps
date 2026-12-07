@@ -23,7 +23,7 @@ export const ATLAS: Style = {
   settlementPx: { capital: 9, city: 7, port: 6, town: 5, fort: 5, village: 4, hamlet: 3 },
   labelPx: [16, 14, 12, 11, 10],
   areaLabelPx: 18,
-  rankZoom: [0, 2, 4, 8, 16],
+  rankZoom: [0, 0, 3, 6, 12], // ranks 1-2 at the overview (changed in M1 from the spike's 0, 2, 4, 8, 16)
   labelGrowth: 0.12, maxLabelScale: 1.35,
 };
 

@@ -1,0 +1,39 @@
+{
+ "open": {
+  "type": "zyx-maps-map",
+  "problems": 0,
+  "features": 27
+ },
+ "frameStats": {
+  "n": 719,
+  "median": 16.7,
+  "p95": 17,
+  "p99": 17.2,
+  "max": 18.1,
+  "over16_7": 1,
+  "over33": 0
+ },
+ "afterBadEdit": {
+  "problems": [
+   "ZYXM020 158: Unknown feature type `setlement`. Did you mean `settlement`? Types: landmass, sea, river, mountain-range, forest, settlement, road, label, marker, district, wall, building, route, submap, layer.",
+   "ZYXM022 163: kind must be one of: highway, road, path, sea-route, street, alley. Got `motorway`."
+  ],
+  "features": 26
+ },
+ "afterFix": 0,
+ "export": {
+  "exists": true,
+  "bytes": 27396
+ },
+ "city": {
+  "type": "zyx-maps-map",
+  "problems": 0,
+  "features": 8
+ },
+ "project": {
+  "type": "zyx-maps-project",
+  "problems": null,
+  "features": null
+ },
+ "memoryMB": 34
+}

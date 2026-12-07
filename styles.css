@@ -1,0 +1,17 @@
+.zyx-maps-view { padding: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+.zyx-maps-map { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.zyx-maps-map:active { cursor: grabbing; }
+.zyx-maps-map > canvas { position: absolute; inset: 0; }
+.zyx-maps-source { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.zyx-maps-source .cm-editor { height: 100%; font-family: var(--font-monospace); font-size: var(--font-ui-small); }
+.zyx-maps-source .cm-gutters { background: var(--background-secondary); color: var(--text-faint); border-right: 1px solid var(--background-modifier-border); }
+.zyx-maps-problems { flex: 0 0 auto; max-height: 30%; overflow: auto; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+.zyx-maps-problems-head { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--background-secondary); position: sticky; top: 0; }
+.zyx-maps-problems-head button { margin-left: auto; }
+.zyx-maps-problem { display: flex; gap: 8px; padding: 2px 8px; cursor: pointer; }
+.zyx-maps-problem:hover { background: var(--background-modifier-hover); }
+.zyx-maps-problem.is-error .zyx-maps-problem-code { color: var(--text-error); }
+.zyx-maps-problem.is-warning .zyx-maps-problem-code { color: var(--text-warning); }
+.zyx-maps-problem-pos, .zyx-maps-problem-code { font-family: var(--font-monospace); color: var(--text-muted); flex: 0 0 auto; }
+.zyx-maps-muted { color: var(--text-muted); }
+.zyx-maps-project-maps td, .zyx-maps-project-maps th { padding: 2px 12px 2px 0; text-align: left; }

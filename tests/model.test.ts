@@ -18,6 +18,7 @@ test("thettana: header, layers, features and submaps", () => {
   assert.equal(aurelan.kind, "area"); assert.equal(aurelan.label, "Aurelan"); assert.equal(aurelan.note, "Aurelan"); assert.ok(aurelan.points.length > 400);
   const zyx = m.features.find((f) => f.id === "zyx")!;
   assert.equal(zyx.kind, "point"); assert.equal(zyx.rank, 2);
+  assert.equal(m.features.find((f) => f.id === "silverrun")!.rank, 3);
   assert.equal(m.features.find((f) => f.id === "aurel")!.rank, 1);
   assert.equal(m.features.find((f) => f.id === "vell_port")!.kind, "none"); // to be generated
   assert.ok(!m.features.some((f) => f.attrs.count)); // generate lines are not features
@@ -41,4 +42,18 @@ test("overrides: delete removes, edit changes", () => {
 
 test("label point of a square is its centre", () => {
   assert.deepEqual(labelPoint({ kind: "area", points: [0, 0, 10, 0, 10, 10, 0, 10] } as never), [5, 5]);
+});
+
+test("labels of concave areas sit inside the land", async () => {
+  const { pointInPolygon } = await import("../src/engine/geometry/polygon.ts");
+  const aurelan = load("thettana.zyxm").features.find((f) => f.id === "aurelan")!;
+  const [x, y] = labelPoint(aurelan)!;
+  assert.ok(pointInPolygon(x, y, aurelan.points), `label at ${x},${y} is outside Aurelan`);
+});
+
+test("outline runs skip edges on the map border", async () => {
+  const { outlineRuns } = await import("../src/engine/geometry/polygon.ts");
+  // a square touching the left and top border: only the right and bottom edges are coast
+  assert.deepEqual(outlineRuns([0, 0, 10, 0, 10, 10, 0, 10], 100, 100), [[10, 0, 10, 10, 0, 10]]);
+  assert.deepEqual(outlineRuns([1, 1, 2, 1, 2, 2], 100, 100), [[1, 1, 2, 1, 2, 2, 1, 1]]);
 });

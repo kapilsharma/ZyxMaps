@@ -14,7 +14,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M1 Format and render, next.** The M0 spike is done and ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
+**M1 Format and render, in progress.** Plan and status: `ZyxMapsDocs/milestones/m1-format-and-render.md`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
 
 ## Planned layout
 
@@ -35,6 +35,15 @@ tests/              Node tests; fixtures include Thettana and Zoey Nyxx's city
 tools/              bench harness, zyxm CLI
 spike/              M0 spike, throwaway
 ```
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Build (type-check, bundle, copy into the test vault) | `npm run build` |
+| Engine tests | `npm test` (`node --test`; set `UPDATE_SNAPSHOTS=1` to rewrite SVG snapshots after an intended change) |
+| Check or render a map | `node tools/zyxm.ts check <file>`, `node tools/zyxm.ts render <file> -o out.svg` |
+| Check the plugin in real Obsidian | `node tools/bench/m1-check.mjs` (sandboxed Obsidian on a throwaway vault copy; writes `ZyxMapsDocs/milestones/m1-data/`) |
 
 ## Rules
 

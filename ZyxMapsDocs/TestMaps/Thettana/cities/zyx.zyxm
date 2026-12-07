@@ -35,7 +35,6 @@ streets is layer():
 story is layer(locked=yes):
   inn is building(name="The Gilded Eel", kind=inn, x=1050, y=330, note=[[The Gilded Eel]])
   arrival is marker(icon=pin, x=560, y=180, text="Arrives by river barge", note=[[Book 1 - Chapter 2]])
-  label("Old Town", x=980, y=200, size=22)
 
 overrides:
   edit market(name="Saltmarket")

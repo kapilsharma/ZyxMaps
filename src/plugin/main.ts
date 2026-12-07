@@ -1,0 +1,71 @@
+import { App, Modal, Notice, Plugin, Setting, TFile, TFolder, normalizePath } from "obsidian";
+import { MapView, MAP_VIEW } from "./MapView.ts";
+import { ProjectView, PROJECT_VIEW } from "./ProjectView.ts";
+import { newProjectFile, projectOf } from "../engine/project.ts";
+
+export default class ZyxMapsPlugin extends Plugin {
+  async onload() {
+    this.registerView(MAP_VIEW, (leaf) => new MapView(leaf));
+    this.registerView(PROJECT_VIEW, (leaf) => new ProjectView(leaf));
+    this.registerExtensions(["zyxm"], MAP_VIEW);
+    this.registerExtensions(["zyxmaps"], PROJECT_VIEW);
+
+    this.addCommand({ id: "new-project", name: "New map project", callback: () => new NameModal(this.app, "New map project", "Project name", (n) => void this.newProject(n)).open() });
+    const withMap = (fn: (v: MapView) => void) => (checking: boolean) => {
+      const v = this.app.workspace.getActiveViewOfType(MapView); if (!v) return false; if (!checking) fn(v); return true;
+    };
+    this.addCommand({ id: "export-svg", name: "Export map as SVG", checkCallback: withMap((v) => void v.exportSvg()) });
+    this.addCommand({ id: "toggle-source", name: "Switch between map and text", checkCallback: withMap((v) => v.setMode(v.mode === "map" ? "source" : "map")) });
+    this.addCommand({ id: "copy-problems", name: "Copy problems of this map", checkCallback: withMap((v) => { void navigator.clipboard.writeText(v.problemsText() || "No problems"); new Notice(v.problems.length ? "Problems copied" : "No problems"); }) });
+    this.addCommand({ id: "fit", name: "Fit map to view", checkCallback: withMap((v) => v.fit()) });
+  }
+
+  /** ADR 0007: a project is a folder with `<name>.zyxmaps` and a root world map. */
+  async newProject(name: string) {
+    const active = this.app.workspace.getActiveFile();
+    const paths = this.app.vault.getFiles().map((f) => f.path);
+    let base = active?.parent?.path ?? "";
+    if (active && projectOf(active.path, paths) !== null) base = ""; // never nest projects
+    const dir = normalizePath((base && base !== "/" ? base + "/" : "") + name);
+    if (this.app.vault.getAbstractFileByPath(dir)) { new Notice(`${dir} already exists`); return; }
+    await this.app.vault.createFolder(dir);
+    const rootName = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "world";
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+    await this.app.vault.create(`${dir}/${name}.zyxmaps`, JSON.stringify({ _: "Managed by Zyx Maps. Edit the .zyxm maps, not this file.", ...newProjectFile(name, `${rootName}.zyxm`, id) }, null, 2) + "\n");
+    const map = await this.app.vault.create(`${dir}/${rootName}.zyxm`, WORLD_TEMPLATE(name));
+    await this.app.workspace.getLeaf(true).openFile(map);
+  }
+}
+
+const WORLD_TEMPLATE = (name: string) => `---
+zyxm: 0.1
+name: ${name}
+level: world
+seed: ${Math.floor(Math.random() * 100000)}
+size: 4096 x 2048
+scale: 1 unit = 10 km
+---
+
+intent:
+  "Describe your world here, one sentence per line."
+
+terrain is layer():
+  first_land is landmass(name="${name}", size=large):
+    1200,600 1900,450 2600,600 2900,1000 2500,1450 1700,1500 1150,1150
+
+political is layer():
+  capital is settlement(name="Capital", kind=capital, x=2000, y=1000)
+`;
+
+class NameModal extends Modal {
+  constructor(app: App, private title: string, private label: string, private done: (v: string) => void) { super(app); }
+  onOpen() {
+    this.setTitle(this.title); let value = "";
+    new Setting(this.contentEl).setName(this.label).addText((t) => { t.onChange((v) => (value = v)); t.inputEl.focus(); t.inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); }); });
+    const submit = () => { const v = value.trim(); if (!v || /[\\/:*?"<>|]/.test(v)) { new Notice("Use a name without / \\ : * ? \" < > |"); return; } this.close(); this.done(v); };
+    new Setting(this.contentEl).addButton((b) => b.setButtonText("Create").setCta().onClick(submit));
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
+export type { TFolder, TFile };
