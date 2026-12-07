@@ -1,4 +1,4 @@
-import { Application, BitmapFont, BitmapText, Text, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Application, BitmapFont, BitmapText, RenderTexture, Text, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { Camera } from "../camera.ts";
 import type { World, Ring, Polyline } from "../../world/synth.ts";
 import type { LodData } from "../../world/lod.ts";
@@ -76,6 +76,21 @@ export class PixiRenderer implements MapRenderer {
     }
     this.ov = new Graphics(); this.app.stage.addChild(this.ov);
   }
+  /** Build (triangulate) every LOD band once, off screen, one band per idle slot. Returns ms per band. */
+  async prewarm(): Promise<number[]> {
+    const rt = RenderTexture.create({ width: 1, height: 1 }); const ms: number[] = [];
+    for (const b of this.bands) {
+      await new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r as () => void));
+      const t0 = performance.now(); const v = b.visible; b.visible = true;
+      this.app.renderer.render({ container: b, target: rt }); b.visible = v; ms.push(performance.now() - t0);
+    }
+    // labels and markers: lay out every BitmapText once
+    await new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r as () => void));
+    const t0 = performance.now();
+    for (const l of this.labels) l.t.visible = true; for (const m of this.markers) m.s.visible = true;
+    this.app.renderer.render({ container: this.screen, target: rt }); ms.push(performance.now() - t0);
+    rt.destroy(true); return ms;
+  }
   resize(w: number, h: number) { this.app.renderer.resize(w, h); }
   /** Position world content; called by draw and by the linked-map code. */
   applyCamera(cam: Camera) {
@@ -94,11 +109,13 @@ export class PixiRenderer implements MapRenderer {
       m.s.visible = vis; if (!vis) continue;
       m.s.alpha = a; m.s.position.set((m.x - cam.ox) * s, (m.y - cam.oy) * s);
     }
+    // label size: grows slowly with zoom, clamped (min 1x, max 1.35x of the base size)
+    const ls = this.lod ? Math.min(1.35, Math.max(1, 1 + 0.12 * Math.log2(s / this.lod.s0))) : 1;
     for (const l of this.labels) {
       const a = st.tierAlpha[l.tier];
       const vis = a > 0 && l.x > vx0 - 200 / s && l.x < vx1 + 200 / s && l.y > vy0 - pad && l.y < vy1 + pad;
       l.t.visible = vis; if (!vis) continue;
-      l.t.alpha = a; l.t.position.set((l.x - cam.ox) * s, (l.y - cam.oy) * s - 6);
+      l.t.alpha = a; l.t.scale.set(ls); l.t.position.set((l.x - cam.ox) * s, (l.y - cam.oy) * s - 6);
     }
     this.ov.clear();
     if (st.overlay) {

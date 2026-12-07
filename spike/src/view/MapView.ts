@@ -28,7 +28,7 @@ export class MapView extends ItemView {
   /** Hooks for the linked-map experiment (Q3). */
   hooks: { beforeDraw?: (st: DrawState) => void; afterDraw?: () => void; onKey?: (down: boolean, e: KeyboardEvent) => void; onSelect?: (r: [number, number, number, number]) => void } = {};
   overlayOn = false;
-  timings: Record<string, number> = {};
+  timings: Record<string, number> = {}; prewarmDone: Promise<number[]> | null = null;
 
   constructor(leaf: WorkspaceLeaf, private plugin: ViewHost) { super(leaf); }
   getViewType() { return VIEW_TYPE; }
@@ -65,6 +65,8 @@ export class MapView extends ItemView {
     this.timings = { lodBuildMs: t1 - t0, initMs: t2 - t1, firstRenderMs: t3 - t1, viewW: w, viewH: h, dpr: window.devicePixelRatio };
     this.bindInput();
     this.loop();
+    const pw = (r as { prewarm?: () => Promise<number[]> }).prewarm;
+    if (lodOn && pw) this.prewarmDone = pw.call(r).then((ms) => { this.timings.prewarmMs = ms.reduce((a, b) => a + b, 0); this.timings.prewarmBandsMs = ms as unknown as number; return ms; });
     return this.timings;
   }
 

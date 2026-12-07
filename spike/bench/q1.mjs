@@ -25,6 +25,7 @@ try {
     const heap0 = await cdp.eval("return performance.memory.usedJSHeapSize / 1048576");
     const proc0 = processMemory();
     const timings = await cdp.eval(`const v = await zyxSpike.open('${name}', ${lodFlag === "lod"}); window.__v = v; return v.timings;`);
+    const lodInfo = await cdp.eval("const v = window.__v; if (v.prewarmDone && !location.hash.includes('nowarm')) await v.prewarmDone; return v.lod ? { prewarmMs: v.timings.prewarmMs, prewarmBandsMs: v.timings.prewarmBandsMs, buildMs: v.lod.buildMs, bandVertices: v.lod.bands.map(b => b.vertices), bandMinZoom: v.lod.bands.map(b => b.minZoom), tierZoom: v.lod.tierZoom } : null");
     await new Promise((r) => setTimeout(r, 500));
     const frames = name.startsWith("svg") ? 60 : 300;
     const b = await cdp.eval(`return await window.__v.bench({ zoomTo: 64, frames: ${frames} })`);
@@ -34,7 +35,7 @@ try {
     const byPhase = {};
     for (const p of new Set(b.phase)) byPhase[p] = { frame: stats(b.dt.filter((_, i) => b.phase[i] === p)), draw: stats(b.draw.slice(1).filter((_, i) => b.phase[i] === p)) };
     const run = {
-      cfg, rep, world, timings, idle: stats(b.idle), frame: stats(b.dt), draw: stats(b.draw), byPhase,
+      cfg, rep, world, timings, lodInfo, idle: stats(b.idle), frame: stats(b.dt), draw: stats(b.draw), byPhase,
       heapMB: { before: Math.round(heap0), after: Math.round(heap1), delta: Math.round(heap1 - heap0) },
       process: { before: proc0, after: proc1 },
       raw: { dt: b.dt, draw: b.draw, phase: b.phase, band: b.band, zoom: b.zoom },
