@@ -1,0 +1,810 @@
+{
+ "machine": {
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "gpu": "Intel(R) Iris(R) Xe Graphics @60Hz 1920x1080",
+  "ramGB": 16,
+  "os": "Microsoft Windows 11 Home Single Language"
+ },
+ "obsidian": {
+  "version": "n/a",
+  "electron": "43.8.3",
+  "chrome": "150.0.7871.250",
+  "gl": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+ },
+ "runs": [
+  {
+   "cfg": "pixi",
+   "rep": 0,
+   "world": {
+    "vertices": 200544,
+    "riverVertices": 26938,
+    "genMs": 607.1000000238419,
+    "rings": 2273,
+    "rivers": 500,
+    "markers": 5000,
+    "labels": 1000
+   },
+   "timings": {
+    "lodBuildMs": 0,
+    "initMs": 186,
+    "firstRenderMs": 529.1000000238419,
+    "viewW": 1600,
+    "viewH": 922,
+    "dpr": 1.25
+   },
+   "lodInfo": null,
+   "idle": {
+    "n": 89,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 18.2,
+    "max": 18.2,
+    "over16_7": 1,
+    "over33": 0
+   },
+   "frame": {
+    "n": 899,
+    "median": 16.7,
+    "p95": 18.2,
+    "p99": 19,
+    "max": 20,
+    "over16_7": 105,
+    "over33": 0
+   },
+   "draw": {
+    "n": 900,
+    "median": 2.8,
+    "p95": 9.6,
+    "p99": 11.3,
+    "max": 20.4,
+    "over16_7": 2,
+    "over33": 0
+   },
+   "byPhase": {
+    "zoom-in": {
+     "frame": {
+      "n": 299,
+      "median": 16.7,
+      "p95": 18,
+      "p99": 18.3,
+      "max": 18.4,
+      "over16_7": 24,
+      "over33": 0
+     },
+     "draw": {
+      "n": 299,
+      "median": 2.9,
+      "p95": 9.8,
+      "p99": 12,
+      "max": 17.8,
+      "over16_7": 1,
+      "over33": 0
+     }
+    },
+    "pan-zoomed": {
+     "frame": {
+      "n": 180,
+      "median": 16.7,
+      "p95": 18.9,
+      "p99": 19.1,
+      "max": 19.3,
+      "over16_7": 41,
+      "over33": 0
+     },
+     "draw": {
+      "n": 180,
+      "median": 1.9,
+      "p95": 2.4,
+      "p99": 2.8,
+      "max": 2.9,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "zoom-out": {
+     "frame": {
+      "n": 300,
+      "median": 16.7,
+      "p95": 17.9,
+      "p99": 18.3,
+      "max": 20,
+      "over16_7": 26,
+      "over33": 0
+     },
+     "draw": {
+      "n": 300,
+      "median": 3.6,
+      "p95": 8.9,
+      "p99": 10.6,
+      "max": 14.1,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "pan-overview": {
+     "frame": {
+      "n": 120,
+      "median": 16.7,
+      "p95": 17.8,
+      "p99": 18.3,
+      "max": 18.3,
+      "over16_7": 14,
+      "over33": 0
+     },
+     "draw": {
+      "n": 120,
+      "median": 7.1,
+      "p95": 10.6,
+      "p99": 11.3,
+      "max": 12.1,
+      "over16_7": 0,
+      "over33": 0
+     }
+    }
+   },
+   "heapMB": {
+    "before": 29,
+    "after": 99,
+    "delta": 69
+   },
+   "process": {
+    "before": {
+     "browser": {
+      "workingSetMB": 145,
+      "privateMB": 84,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 198,
+      "privateMB": 135,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 87,
+      "privateMB": 12,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 186,
+      "privateMB": 144,
+      "n": 1
+     }
+    },
+    "after": {
+     "browser": {
+      "workingSetMB": 145,
+      "privateMB": 84,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 386,
+      "privateMB": 327,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 88,
+      "privateMB": 13,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 287,
+      "privateMB": 244,
+      "n": 1
+     }
+    }
+   },
+   "frames": 300
+  },
+  {
+   "cfg": "pixi+lod",
+   "rep": 0,
+   "world": {
+    "vertices": 200544,
+    "riverVertices": 26938,
+    "genMs": 605.6000000238419,
+    "rings": 2273,
+    "rivers": 500,
+    "markers": 5000,
+    "labels": 1000
+   },
+   "timings": {
+    "lodBuildMs": 88.69999992847443,
+    "initMs": 190.10000002384186,
+    "firstRenderMs": 285,
+    "viewW": 1600,
+    "viewH": 922,
+    "dpr": 1.25
+   },
+   "lodInfo": {
+    "prewarmMs": 272.7999999523163,
+    "prewarmBandsMs": [
+     1.6999999284744263,
+     24.899999976158142,
+     28.200000047683716,
+     45.199999928474426,
+     116.30000007152557,
+     56.5
+    ],
+    "buildMs": 88.60000002384186,
+    "bandVertices": [
+     14422,
+     23537,
+     36147,
+     61939,
+     200544
+    ],
+    "bandMinZoom": [
+     0,
+     2,
+     4,
+     8,
+     16
+    ],
+    "tierZoom": [
+     0,
+     2,
+     4,
+     8
+    ]
+   },
+   "idle": {
+    "n": 89,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 17.2,
+    "max": 17.2,
+    "over16_7": 0,
+    "over33": 0
+   },
+   "frame": {
+    "n": 899,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 17,
+    "max": 49.9,
+    "over16_7": 1,
+    "over33": 1
+   },
+   "draw": {
+    "n": 900,
+    "median": 2.4,
+    "p95": 4.5,
+    "p99": 5.9,
+    "max": 58.3,
+    "over16_7": 1,
+    "over33": 1
+   },
+   "byPhase": {
+    "zoom-in": {
+     "frame": {
+      "n": 299,
+      "median": 16.7,
+      "p95": 16.9,
+      "p99": 17,
+      "max": 49.9,
+      "over16_7": 1,
+      "over33": 1
+     },
+     "draw": {
+      "n": 299,
+      "median": 2.7,
+      "p95": 4.7,
+      "p99": 6.1,
+      "max": 58.3,
+      "over16_7": 1,
+      "over33": 1
+     }
+    },
+    "pan-zoomed": {
+     "frame": {
+      "n": 180,
+      "median": 16.7,
+      "p95": 16.9,
+      "p99": 16.9,
+      "max": 16.9,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 180,
+      "median": 1.9,
+      "p95": 3.2,
+      "p99": 4.4,
+      "max": 4.5,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "zoom-out": {
+     "frame": {
+      "n": 300,
+      "median": 16.7,
+      "p95": 16.9,
+      "p99": 17,
+      "max": 17.1,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 300,
+      "median": 2.8,
+      "p95": 5,
+      "p99": 5.9,
+      "max": 7.1,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "pan-overview": {
+     "frame": {
+      "n": 120,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "max": 16.9,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 120,
+      "median": 2.4,
+      "p95": 3.8,
+      "p99": 4.4,
+      "max": 4.7,
+      "over16_7": 0,
+      "over33": 0
+     }
+    }
+   },
+   "heapMB": {
+    "before": 29,
+    "after": 147,
+    "delta": 118
+   },
+   "process": {
+    "before": {
+     "browser": {
+      "workingSetMB": 140,
+      "privateMB": 78,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 369,
+      "privateMB": 312,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 88,
+      "privateMB": 13,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 205,
+      "privateMB": 160,
+      "n": 1
+     }
+    },
+    "after": {
+     "browser": {
+      "workingSetMB": 136,
+      "privateMB": 73,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 446,
+      "privateMB": 377,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 88,
+      "privateMB": 12,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 356,
+      "privateMB": 305,
+      "n": 1
+     }
+    }
+   },
+   "frames": 300
+  },
+  {
+   "cfg": "pixi",
+   "rep": 1,
+   "world": {
+    "vertices": 200544,
+    "riverVertices": 26938,
+    "genMs": 629.1000000238419,
+    "rings": 2273,
+    "rivers": 500,
+    "markers": 5000,
+    "labels": 1000
+   },
+   "timings": {
+    "lodBuildMs": 0,
+    "initMs": 158.29999995231628,
+    "firstRenderMs": 437,
+    "viewW": 1600,
+    "viewH": 922,
+    "dpr": 1.25
+   },
+   "lodInfo": null,
+   "idle": {
+    "n": 89,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 17.9,
+    "max": 17.9,
+    "over16_7": 1,
+    "over33": 0
+   },
+   "frame": {
+    "n": 899,
+    "median": 16.7,
+    "p95": 16.8,
+    "p99": 16.9,
+    "max": 18.2,
+    "over16_7": 1,
+    "over33": 0
+   },
+   "draw": {
+    "n": 900,
+    "median": 2.9,
+    "p95": 9.8,
+    "p99": 11.9,
+    "max": 13.9,
+    "over16_7": 0,
+    "over33": 0
+   },
+   "byPhase": {
+    "zoom-in": {
+     "frame": {
+      "n": 299,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "max": 17,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 299,
+      "median": 2.9,
+      "p95": 9.4,
+      "p99": 11.1,
+      "max": 12.6,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "pan-zoomed": {
+     "frame": {
+      "n": 180,
+      "median": 16.7,
+      "p95": 16.9,
+      "p99": 16.9,
+      "max": 17,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 180,
+      "median": 1.6,
+      "p95": 2.6,
+      "p99": 3.2,
+      "max": 4,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "zoom-out": {
+     "frame": {
+      "n": 300,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "max": 18.2,
+      "over16_7": 1,
+      "over33": 0
+     },
+     "draw": {
+      "n": 300,
+      "median": 3.3,
+      "p95": 9.8,
+      "p99": 11.9,
+      "max": 13.3,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "pan-overview": {
+     "frame": {
+      "n": 120,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "max": 16.9,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 120,
+      "median": 7.8,
+      "p95": 11.4,
+      "p99": 12.5,
+      "max": 13.9,
+      "over16_7": 0,
+      "over33": 0
+     }
+    }
+   },
+   "heapMB": {
+    "before": 29,
+    "after": 99,
+    "delta": 69
+   },
+   "process": {
+    "before": {
+     "browser": {
+      "workingSetMB": 141,
+      "privateMB": 82,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 409,
+      "privateMB": 354,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 88,
+      "privateMB": 13,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 213,
+      "privateMB": 168,
+      "n": 1
+     }
+    },
+    "after": {
+     "browser": {
+      "workingSetMB": 139,
+      "privateMB": 81,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 405,
+      "privateMB": 347,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 87,
+      "privateMB": 12,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 285,
+      "privateMB": 239,
+      "n": 1
+     }
+    }
+   },
+   "frames": 300
+  },
+  {
+   "cfg": "pixi+lod",
+   "rep": 1,
+   "world": {
+    "vertices": 200544,
+    "riverVertices": 26938,
+    "genMs": 601.3000000715256,
+    "rings": 2273,
+    "rivers": 500,
+    "markers": 5000,
+    "labels": 1000
+   },
+   "timings": {
+    "lodBuildMs": 88.79999995231628,
+    "initMs": 197.89999997615814,
+    "firstRenderMs": 268.60000002384186,
+    "viewW": 1600,
+    "viewH": 922,
+    "dpr": 1.25
+   },
+   "lodInfo": {
+    "prewarmMs": 272.299999833107,
+    "prewarmBandsMs": [
+     0.8999999761581421,
+     32.799999952316284,
+     31,
+     34.699999928474426,
+     121,
+     51.89999997615814
+    ],
+    "buildMs": 88.70000004768372,
+    "bandVertices": [
+     14422,
+     23537,
+     36147,
+     61939,
+     200544
+    ],
+    "bandMinZoom": [
+     0,
+     2,
+     4,
+     8,
+     16
+    ],
+    "tierZoom": [
+     0,
+     2,
+     4,
+     8
+    ]
+   },
+   "idle": {
+    "n": 89,
+    "median": 16.7,
+    "p95": 17.4,
+    "p99": 18.5,
+    "max": 18.5,
+    "over16_7": 4,
+    "over33": 0
+   },
+   "frame": {
+    "n": 899,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 17,
+    "max": 33.4,
+    "over16_7": 1,
+    "over33": 0
+   },
+   "draw": {
+    "n": 900,
+    "median": 3,
+    "p95": 5,
+    "p99": 6,
+    "max": 45.1,
+    "over16_7": 1,
+    "over33": 1
+   },
+   "byPhase": {
+    "zoom-in": {
+     "frame": {
+      "n": 299,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "max": 33.4,
+      "over16_7": 1,
+      "over33": 0
+     },
+     "draw": {
+      "n": 299,
+      "median": 3,
+      "p95": 5,
+      "p99": 6.1,
+      "max": 45.1,
+      "over16_7": 1,
+      "over33": 1
+     }
+    },
+    "pan-zoomed": {
+     "frame": {
+      "n": 180,
+      "median": 16.7,
+      "p95": 17,
+      "p99": 17.1,
+      "max": 17.2,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 180,
+      "median": 2.4,
+      "p95": 3.4,
+      "p99": 3.8,
+      "max": 3.9,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "zoom-out": {
+     "frame": {
+      "n": 300,
+      "median": 16.7,
+      "p95": 16.9,
+      "p99": 17,
+      "max": 17,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 300,
+      "median": 3.5,
+      "p95": 5.4,
+      "p99": 6.2,
+      "max": 6.7,
+      "over16_7": 0,
+      "over33": 0
+     }
+    },
+    "pan-overview": {
+     "frame": {
+      "n": 120,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "max": 16.9,
+      "over16_7": 0,
+      "over33": 0
+     },
+     "draw": {
+      "n": 120,
+      "median": 3.3,
+      "p95": 4.3,
+      "p99": 4.7,
+      "max": 5.9,
+      "over16_7": 0,
+      "over33": 0
+     }
+    }
+   },
+   "heapMB": {
+    "before": 29,
+    "after": 147,
+    "delta": 118
+   },
+   "process": {
+    "before": {
+     "browser": {
+      "workingSetMB": 139,
+      "privateMB": 83,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 388,
+      "privateMB": 331,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 87,
+      "privateMB": 12,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 198,
+      "privateMB": 153,
+      "n": 1
+     }
+    },
+    "after": {
+     "browser": {
+      "workingSetMB": 135,
+      "privateMB": 72,
+      "n": 1
+     },
+     "gpu-process": {
+      "workingSetMB": 447,
+      "privateMB": 377,
+      "n": 1
+     },
+     "utility": {
+      "workingSetMB": 87,
+      "privateMB": 12,
+      "n": 1
+     },
+     "renderer": {
+      "workingSetMB": 345,
+      "privateMB": 293,
+      "n": 1
+     }
+    }
+   },
+   "frames": 300
+  }
+ ]
+}

@@ -1,0 +1,140 @@
+{
+ "create": {
+  "file": "spike-maps/child-1.zyxm",
+  "bytes": 4741,
+  "clipMs": 14.5,
+  "writeMs": 20.799999952316284,
+  "lands": 3,
+  "rivers": 10,
+  "rect": [
+   2287.822265625,
+   1570.7744140625,
+   2351.822265625,
+   1610.7744140625
+  ]
+ },
+ "parentFile": "---\nzyxm: 0.1\nname: Synthetic world\nlevel: world\nseed: 4821\nsize: 4096 x 2048\n---\nintent:\n  \"Spike world: value-noise continents, 200k coast vertices.\"\n\nsubmap(map=[[child-1]], area=\"2287.822 1570.774 64 40\", level=city)\n",
+ "childHead": "---\nzyxm: 0.1\nname: child-1\nlevel: city\nseed: 1000\nsize: 2560 x 1600\nparent: [[world-synth]]\narea: \"2287.822 1570.774 64 40\"\n---\ninherited(from=[[world-synth]], area=\"2287.822 1570.774 64 40\", scale=40):\n  land1 is landmass():\n    0,1600 0,0 1784.93,0 1796.31,13.95 1802.72,33.16 1817.73,46.39 1830.1,62.12 1821.74,77.22\n    1809.75,89.62 1796.16,100.05 1783.51,111.59 1768.54,118.58 1757.84,131.15 1756.54,147.84 1746.84,161.48 1752.37,185.98\n    1751.19,211.07 1757.54,235.83 1752.25,260.83 1745.19,287.91 1748.75,315.66 1726.21,333.27 1716.58,360.2 1711,385.21",
+ "offset": {
+  "points": 256,
+  "switchZoom": 64,
+  "bandAtSwitch": 4,
+  "childLoadMs": 26.899999976158142,
+  "vsFullParentUnits": {
+   "mean": 0.0003210249998391336,
+   "p95": 0.0005553051394455332,
+   "max": 0.0006223400734853404
+  },
+  "vsFullPxAtSwitch": {
+   "mean": 0.008,
+   "p95": 0.0139,
+   "max": 0.0156
+  },
+  "vsVisibleBandPxAtSwitch": {
+   "mean": 0.008,
+   "p95": 0.0139,
+   "max": 0.0156
+  },
+  "ifSwitchedInBand3Px": {
+   "mean": 0.7119,
+   "p95": 3.06,
+   "max": 3.725
+  }
+ },
+ "pixels": {
+  "w": 2000,
+  "h": 1153,
+  "differing": 942,
+  "fraction": 0.0004084995663486557
+ },
+ "ctrl": {
+  "overlayOn": true,
+  "rects": 1,
+  "afterRelease": 0
+ },
+ "zoom": {
+  "switch": {
+   "all": {
+    "n": 719,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 17.8,
+    "max": 83.3,
+    "over16_7": 9,
+    "over33": 2
+   },
+   "switchFrames": [
+    315,
+    412
+   ],
+   "aroundSwitch": {
+    "n": 10,
+    "median": 16.6,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 16.8,
+    "over16_7": 0,
+    "over33": 0
+   },
+   "duringFade": null,
+   "slow": [
+    "#0 83ms z=1.1 active=0 a=0",
+    "#47 83ms z=2.0 active=0 a=0",
+    "#225 33ms z=21.1 active=0 a=0",
+    "#558 33ms z=8.9 active=0 a=0",
+    "#716 33ms z=1.1 active=0 a=0"
+   ],
+   "log": [
+    "loaded spike-maps/child-1.zyxm in 52 ms",
+    "into spike-maps/child-1.zyxm",
+    "back to parent"
+   ],
+   "loadMs": 51.89999997615814
+  },
+  "crossfade": {
+   "all": {
+    "n": 719,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 18,
+    "max": 83.3,
+    "over16_7": 10,
+    "over33": 2
+   },
+   "switchFrames": [
+    315,
+    404
+   ],
+   "aroundSwitch": {
+    "n": 10,
+    "median": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 16.8,
+    "over16_7": 0,
+    "over33": 0
+   },
+   "duringFade": {
+    "n": 78,
+    "median": 16.7,
+    "p95": 16.9,
+    "p99": 17.5,
+    "max": 17.5,
+    "over16_7": 0,
+    "over33": 0
+   },
+   "slow": [
+    "#0 83ms z=1.0 active=0 a=0",
+    "#1 34ms z=1.0 active=0 a=0",
+    "#52 50ms z=2.0 active=0 a=0",
+    "#225 33ms z=19.7 active=0 a=0"
+   ],
+   "log": [
+    "loaded spike-maps/child-1.zyxm in 51 ms",
+    "into spike-maps/child-1.zyxm",
+    "back to parent"
+   ],
+   "loadMs": 51.39999997615814
+  }
+ }
+}

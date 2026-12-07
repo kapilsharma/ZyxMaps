@@ -27,7 +27,7 @@ export class MapView extends ItemView {
   private zoom!: ZoomInput; private dirty = true; private raf = 0; private benchRunning = false;
   /** Hooks for the linked-map experiment (Q3). */
   hooks: { beforeDraw?: (st: DrawState) => void; afterDraw?: () => void; onKey?: (down: boolean, e: KeyboardEvent) => void; onSelect?: (r: [number, number, number, number]) => void } = {};
-  overlayOn = false;
+  overlayOn = false; overlayRects: [number, number, number, number][] | null = null;
   timings: Record<string, number> = {}; prewarmDone: Promise<number[]> | null = null;
 
   constructor(leaf: WorkspaceLeaf, private plugin: ViewHost) { super(leaf); }
@@ -121,6 +121,7 @@ export class MapView extends ItemView {
   drawNow(now: number): DrawState {
     const st = this.state(now);
     this.hooks.beforeDraw?.(st);
+    if (this.overlayRects) st.overlay = { rects: this.overlayRects };
     this.r!.draw(this.cam, st);
     this.hooks.afterDraw?.();
     return st;

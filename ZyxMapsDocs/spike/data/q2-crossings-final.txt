@@ -1,0 +1,6 @@
+pixi+lod 0 lod build 89 ms; band vertices 14422/23537/36147/61939/200544
+  near crossings {"n":112,"median":16.699999999999818,"p95":16.900000000000546,"max":49.899999999999636}  elsewhere {"n":787,"median":16.69999999999891,"p95":16.80000000000291,"max":17.100000000000364}
+  slow frames: #50 50ms zoom-in z=2.06 band 0->1,tier@2x in
+pixi+lod 1 lod build 89 ms; band vertices 14422/23537/36147/61939/200544
+  near crossings {"n":112,"median":16.699999999999818,"p95":16.80000000000109,"max":33.399999999999636}  elsewhere {"n":787,"median":16.69999999999891,"p95":16.899999999999636,"max":17.200000000000728}
+  slow frames: #50 33ms zoom-in z=2.06 band 0->1,tier@2x in

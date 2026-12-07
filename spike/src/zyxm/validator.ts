@@ -218,7 +218,7 @@ export function validate(doc: ZyxmDoc): Validated {
   };
   const checkAttrs = (n: Stmt, type: string) => {
     const spec = TYPES[type]; if (!spec) return;
-    const allowed = { ...COMMON, ...spec.attrs, ...(n.form === "generate" ? { count: { t: "points" } as VT } : {}) }; // generate's count is checked as ZYXM031
+    const allowed: Record<string, VT> = { ...COMMON, ...spec.attrs, ...(n.form === "generate" ? { count: { t: "points" } as VT } : {}) }; // generate's count is checked as ZYXM031
     const seen = new Set<string>();
     n.attrs.forEach((a, idx) => {
       if (a.key === "") { if (type !== "label" || idx !== 0) err(a.pos, "ZYXM022", `\`${a.raw}\` has no name. Write it as name=value.${type === "label" ? " Only a label's text comes first without a name." : ""}`); else if (!/^".*"$/.test(a.raw)) err(a.pos, "ZYXM022", `A label's text goes in double quotes: label("${a.raw}", ...).`); return; }

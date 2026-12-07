@@ -203,13 +203,13 @@ export function makeName(rnd: () => number) {
 }
 
 /** Midpoint subdivision with a small jitter, to reach a realistic vertex density. */
-export function densify(r: Ring, levels: number, rnd: () => number): Ring {
+export function densify(r: Ring, levels: number, rnd: () => number, jitter = 0.3): Ring {
   let cur = r;
   for (let l = 0; l < levels; l++) {
     const n = cur.length / 2; const out = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n; const x0 = cur[i * 2], y0 = cur[i * 2 + 1], x1 = cur[j * 2], y1 = cur[j * 2 + 1];
-      const dx = x1 - x0, dy = y1 - y0; const k = (rnd() - 0.5) * 0.3;
+      const dx = x1 - x0, dy = y1 - y0; const k = (rnd() - 0.5) * jitter;
       out[i * 4] = x0; out[i * 4 + 1] = y0; out[i * 4 + 2] = (x0 + x1) / 2 - dy * k; out[i * 4 + 3] = (y0 + y1) / 2 + dx * k;
     }
     cur = out;
@@ -217,7 +217,7 @@ export function densify(r: Ring, levels: number, rnd: () => number): Ring {
   return cur;
 }
 
-export interface SynthOptions { densify?: number; seed?: number; gridW?: number; gridH?: number; rivers?: number; markers?: number; labels?: number; }
+export interface SynthOptions { jitter?: number; densify?: number; seed?: number; gridW?: number; gridH?: number; rivers?: number; markers?: number; labels?: number; }
 
 export function generateWorld(o: SynthOptions = {}): World {
   const t0 = performance.now();
@@ -241,7 +241,7 @@ export function generateWorld(o: SynthOptions = {}): World {
   }
   const level = 0.52;
   const rndD = mulberry32(seed ^ 0x5eed);
-  const rings = contourRings(v, W, H, level, cell).map((r) => densify(r, o.densify ?? 2, rndD));
+  const rings = contourRings(v, W, H, level, cell).map((r) => densify(r, o.densify ?? 2, rndD, o.jitter ?? 0.3));
   const lands = assembleLands(rings);
   let vertices = 0; for (const r of rings) vertices += r.length / 2;
 

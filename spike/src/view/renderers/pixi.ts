@@ -8,7 +8,7 @@ import { markerSprites } from "./canvas.ts";
 export interface GeomSet { lands: { outer: Ring; holes: Ring[] }[]; rivers: Polyline[]; }
 
 /** Builds a fill Graphics (land with lake holes), a coast stroke and a river stroke for one geometry set. */
-export const PIXI_DEBUG: { noFill?: boolean; noCoast?: boolean; noRivers?: boolean; noMarkers?: boolean; noLabels?: boolean; noCut?: boolean; noPixelLine?: boolean; labelMode?: "dynamic" | "installed" | "text" } = {};
+export const PIXI_DEBUG: { noFill?: boolean; noCoast?: boolean; noRivers?: boolean; noMarkers?: boolean; noLabels?: boolean; noCut?: boolean; useCut?: boolean; noPixelLine?: boolean; labelMode?: "dynamic" | "installed" | "text" } = {};
 (window as unknown as Record<string, unknown>).zyxPixiDebug = PIXI_DEBUG;
 export function buildGeometry(g: GeomSet, alpha = 1): Container {
   const D = PIXI_DEBUG;
@@ -16,14 +16,18 @@ export function buildGeometry(g: GeomSet, alpha = 1): Container {
   const fill = new Graphics(); const coast = new Graphics(); const riv = new Graphics();
   for (const l of g.lands) {
     if (!D.noFill) { fill.poly(Array.from(l.outer), true).fill({ color: hex(COLORS.land), alpha });
-    if (!D.noCut) for (const h of l.holes) fill.poly(Array.from(h), true).cut(); }
+    if (D.useCut) for (const h of l.holes) fill.poly(Array.from(h), true).cut(); }
     coast.poly(Array.from(l.outer), true);
     for (const h of l.holes) coast.poly(Array.from(h), true);
   }
+  // Lakes are painted over the land (painter's order), not cut as holes: Pixi's cut() made
+  // slivers across the sea on these rings. Islands inside lakes would need a third pass.
+  const lakes = new Graphics();
+  if (!D.useCut && !D.noFill) for (const l of g.lands) for (const h of l.holes) lakes.poly(Array.from(h), true).fill({ color: hex(COLORS.sea), alpha });
   if (D.noCoast) coast.clear(); else coast.stroke({ width: 1, color: hex(COLORS.coast), pixelLine: !D.noPixelLine });
   for (const r of g.rivers) riv.poly(Array.from(r), false);
   if (D.noRivers) riv.clear(); else riv.stroke({ width: 1, color: hex(COLORS.river), pixelLine: !D.noPixelLine });
-  c.addChild(fill, coast, riv);
+  c.addChild(fill, lakes, coast, riv);
   return c;
 }
 
