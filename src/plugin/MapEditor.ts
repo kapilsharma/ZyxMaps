@@ -34,6 +34,7 @@ export interface EditorHost {
 
 export type Tool = "select" | "river" | "road" | "border" | "label" | "brush" | "stamp";
 const ROAD_KINDS = ["highway", "road", "path", "sea-route"];
+const STREET_KINDS = ["street", "alley", "road", "path"];
 const BORDER_KINDS = ["national", "regional", "disputed"];
 const TYPE_NAMES: Record<string, string> = { landmass: "Landmass", sea: "Water", river: "River", "mountain-range": "Mountain range", forest: "Forest", settlement: "Settlement", road: "Road", label: "Label", marker: "Marker", district: "District", wall: "Wall", building: "Building", route: "Route" };
 const HINTS: Record<Tool, string> = {
@@ -104,7 +105,11 @@ export class MapEditor {
   select(f: Feature | null) { this.selected = f?.id ?? null; this.showSelection(); this.renderPanel(); this.host.redraw(); }
 
   /** After the model changes: keep the selection if the feature still exists. */
-  refresh() { const f = this.feature(); if (!f) this.selected = null; this.showSelection(); this.renderPanel(); }
+  refresh() {
+    const f = this.feature(); if (!f) this.selected = null; this.showSelection(); this.renderPanel();
+    if (this.isCity() !== this.cityTools) { this.cityTools = this.isCity(); this.renderToolbar(); } // streets and walls on city maps
+  }
+  private cityTools = false;
 
   /** Point handles show on a selected line or area when its points are far enough apart on screen. */
   private handlesFor(f: Feature | null): boolean {
@@ -129,7 +134,8 @@ export class MapEditor {
 
   private renderToolbar() {
     const tb = this.toolbar; tb.empty();
-    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", "Draw a road (O)"], ["border", "spline", "Draw a border (D)"], ["label", "type", "Place a label (L)"], ["brush", "brush", "Paint land, water, forest or districts (B)"], ["stamp", "mountain", "Place mountains, hills, trees and other symbols (S)"]];
+    const city = this.isCity();
+    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", city ? "Draw a street (O)" : "Draw a road (O)"], ["border", city ? "brick-wall" : "spline", city ? "Draw a wall (D)" : "Draw a border (D)"], ["label", "type", "Place a label (L)"], ["brush", "brush", "Paint land, water, forest or districts (B)"], ["stamp", "mountain", "Place mountains, hills, trees and other symbols (S)"]];
     for (const [t, icon, title] of tools) {
       const b = tb.createEl("button", { cls: "clickable-icon" + (this.tool === t ? " is-active" : ""), attr: { "aria-label": title, title } });
       setIcon(b, icon); b.onclick = () => this.setTool(t);
@@ -141,14 +147,15 @@ export class MapEditor {
       cb.onchange = () => { this.flowDownhill = cb.checked; this.hint.setText(this.hintText()); };
     }
     if (this.tool === "road") {
-      const s = o.createEl("select"); for (const k of ROAD_KINDS) s.createEl("option", { text: k.replace("-", " "), value: k }).selected = k === this.roadKind;
+      const kinds = city ? STREET_KINDS : ROAD_KINDS; if (!kinds.includes(this.roadKind)) this.roadKind = kinds[0];
+      const s = o.createEl("select"); for (const k of kinds) s.createEl("option", { text: k.replace("-", " "), value: k }).selected = k === this.roadKind;
       s.onchange = () => { this.roadKind = s.value; this.host.mapEl.focus(); };
     }
-    if (this.tool === "border") {
+    if (this.tool === "border" && !city) {
       const s = o.createEl("select"); for (const k of BORDER_KINDS) s.createEl("option", { text: k, value: k }).selected = k === this.borderKind;
       s.onchange = () => { this.borderKind = s.value; this.host.mapEl.focus(); };
     }
-    o.toggle(this.tool !== "select" && this.tool !== "label");
+    o.toggle(this.tool !== "select" && this.tool !== "label" && !(this.tool === "border" && city));
     if (this.tool === "brush") {
       const s = o.createEl("select"); const city = this.host.model()?.level === "city" || this.host.model()?.level === "district";
       const targets: BrushTarget[] = city ? ["land", "water", "district", "clear-district", "forest", "clear-forest"] : ["land", "water", "forest", "clear-forest", "region", "clear-region"];
@@ -173,7 +180,14 @@ export class MapEditor {
     }
     this.hint.setText(this.hintText()); this.hint.toggle(this.tool !== "select");
   }
-  private hintText() { return this.tool === "river" && this.flowDownhill ? "River: click where it starts; it runs downhill to the sea." : HINTS[this.tool]; }
+  private hintText() {
+    if (this.tool === "river" && this.flowDownhill) return "River: click where it starts; it runs downhill to the sea.";
+    if (this.isCity() && this.tool === "border") return HINTS.border.replace("Border", "Wall");
+    if (this.isCity() && this.tool === "road") return HINTS.road.replace("Road", "Street");
+    return HINTS[this.tool];
+  }
+
+  private isCity() { const l = this.host.model()?.level; return l === "city" || l === "district"; }
 
   private lineColor() { return this.tool === "road" ? 0x8a6d4b : this.tool === "border" ? 0x8a3b3b : this.tool === "label" ? 0x2b2b2b : 0x4f7fa3; }
 
@@ -261,8 +275,9 @@ export class MapEditor {
   private commitLine(points: number[]) {
     const p = simplifyOpen(points, 1.5 / this.host.cam.scale);
     if (p.length < 4) return;
-    const attrs: [string, string][] = this.tool === "road" ? [["kind", this.roadKind]] : this.tool === "border" ? [["kind", this.borderKind]] : [];
-    const r = addLine(this.host.text(), this.tool === "road" || this.tool === "border" ? this.tool : "river", p, attrs);
+    const wall = this.tool === "border" && this.isCity(); // on city and district maps the border tool draws walls
+    const attrs: [string, string][] = this.tool === "road" ? [["kind", this.roadKind]] : this.tool === "border" && !wall ? [["kind", this.borderKind]] : [];
+    const r = addLine(this.host.text(), wall ? "wall" : this.tool === "road" || this.tool === "border" ? this.tool : "river", p, attrs);
     this.apply({ text: r.text }); this.selected = r.id;
   }
 

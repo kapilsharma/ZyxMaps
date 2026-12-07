@@ -166,6 +166,10 @@ Open points:
 - After a big change (new seed, generator change), about a third of the overrides attach to a stand-in, a neighbour of the same type. They are visible on the map but not flagged. The editor could mark overrides that matched far from their `at=`.
 - The check failed twice in about a dozen runs with "Cannot read properties of undefined (reading 'points')": a feature looked up in the page before the map was ready. It did not recur in the last five runs; the check should wait for the model explicitly.
 
+## Results: Zoey Nyxx's city
+
+The M3 tools on the city test map, in the same check and in [tests/city-tools.test.ts](../../tests/city-tools.test.ts). On city and district maps, the road tool draws streets (street, alley, road or path), which go into the `streets` layer. The border tool draws walls (`wall_N is wall():`). The brush offers District and Clear district. Painting next to Old Town grows its outline. A stroke on the south bank makes `district_1`; a street and a wall are drawn with real mouse events; no problems ([screenshot](m3-data/city.png)). The coast inherited from Thettana stays read-only: painting water on it is refused.
+
 ## M3 summary
 
 D1–D8 are in: the land, water, forest, district and region brush; rivers that taper and flow downhill; stamps and scatter, with custom SVG sets; roads, paths, sea routes and borders; labels at a point or along a curve; select, move, edit and delete with undo; and hand edits that survive regeneration, checked by the experiment ADR 0006 asked for. New feature types: `stamp`, `region`, `border`. New dependency: polygon-clipping (MIT).

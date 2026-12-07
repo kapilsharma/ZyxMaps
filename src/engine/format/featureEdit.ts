@@ -70,7 +70,9 @@ export function addLine(text: string, type: string, points: number[], attrs: [st
   const id = freeId(text, type.replace(/-/g, "_"));
   const head = `${id} is ${type}(${attrs.map(([k, v]) => `${k}=${v}`).join(", ")}):`;
   const lines = [head, ...coordLinesFor(points)];
-  return { text: addToLayer(text, LINE_LAYER[type] ?? "drawn", lines), id };
+  const kind = attrs.find(([k]) => k === "kind")?.[1];
+  const layer = type === "road" && (kind === "street" || kind === "alley") ? "streets" : LINE_LAYER[type] ?? "drawn"; // a city's streets go with its walls
+  return { text: addToLayer(text, layer, lines), id };
 }
 
 function coordLinesFor(points: number[]): string[] {

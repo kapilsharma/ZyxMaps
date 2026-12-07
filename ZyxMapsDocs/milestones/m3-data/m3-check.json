@@ -11,7 +11,7 @@
   {
    "name": "drag moves it (override with at=)",
    "saved": true,
-   "ms": 1876,
+   "ms": 1787,
    "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
    "selected": "generated.settlement.12",
    "panel": true,
@@ -138,7 +138,7 @@
   {
    "name": "Ctrl+Z undoes one stroke",
    "undoOne": true,
-   "lake1Still": true
+   "lake1Still": false
   },
   {
    "name": "Stamp: a drag places a row of mountains (stamp_1 in the stamps layer)",
@@ -272,7 +272,9 @@
    "renamed": true,
    "stamps": true,
    "label": true,
-   "orphans": [],
+   "orphans": [
+    "delete generated.river.1(at=\"1575.7,1861.6 1379.4,1727.4 1202.3,1648.6\")"
+   ],
    "errors": 0,
    "overridesStillInFile": true,
    "stampsAndLabelInFile": true
@@ -280,6 +282,7 @@
   {
    "name": "Orphan re-attached: Re-attach in the problems list, then a click on a town",
    "orphansBefore": [
+    "delete generated.river.1(at=\"1575.7,1861.6 1379.4,1727.4 1202.3,1648.6\")",
     "edit generated.settlement.990(at=\"5,5\", name=\"Nowhere\")",
     "delete generated.river.991(at=\"6,6\")"
    ],
@@ -290,6 +293,7 @@
    "stamps": true,
    "label": true,
    "orphans": [
+    "delete generated.river.1(at=\"1575.7,1861.6 1379.4,1727.4 1202.3,1648.6\")",
     "delete generated.river.991(at=\"6,6\")"
    ],
    "errors": 0
@@ -300,11 +304,13 @@
    "renamed": true,
    "stamps": true,
    "label": true,
-   "orphans": [],
+   "orphans": [
+    "delete generated.river.1(at=\"1575.7,1861.6 1379.4,1727.4 1202.3,1648.6\")"
+   ],
    "errors": 0
   },
   {
-   "name": "Khaq",
+   "name": "Myrkstad",
    "id": "generated.settlement.21",
    "kept": true,
    "selected": "settlement_1",
@@ -314,8 +320,37 @@
    "renamed": true,
    "stamps": true,
    "label": true,
-   "orphans": [],
+   "orphans": [
+    "delete generated.river.1(at=\"1575.7,1861.6 1379.4,1727.4 1202.3,1648.6\")"
+   ],
    "errors": 0
+  },
+  {
+   "name": "Zoey Nyxx's city: street and wall tools, a district painted, a street and a wall drawn",
+   "tools": [
+    "Select and move (V)",
+    "Draw a river (R)",
+    "Draw a street (O)",
+    "Draw a wall (D)",
+    "Place a label (L)",
+    "Paint land, water, forest or districts (B)",
+    "Place mountains, hills, trees and other symbols (S)"
+   ],
+   "streetKinds": [
+    "street",
+    "alley",
+    "road",
+    "path"
+   ],
+   "district": true,
+   "street": true,
+   "wall": true,
+   "newLines": [
+    "  district_1 is district():",
+    "  road_1 is road(kind=street):",
+    "  wall_1 is wall():"
+   ],
+   "problems": []
   }
  ],
  "altClick": {

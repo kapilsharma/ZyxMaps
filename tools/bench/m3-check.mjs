@@ -307,6 +307,33 @@ try {
   const kept = await waitFile((t) => new RegExp(`\\n  settlement_\\d+ is settlement\\(name="${kv.name}"`).test(t));
   await waitGen();
   step("Keep as hand-drawn: a generated village becomes the author's own", { ...kv, kept, selected: (await state()).selected, sameNameOnMap: await c.eval(`return window.__v.model.features.filter(f => f.label === ${JSON.stringify(kv.name)}).map(f => f.section)`), ...(await onMap()) });
+
+  // ---- Zoey Nyxx's city (both test maps every milestone): a district, a street and a wall
+  const CITY = "TestMaps/Thettana/cities/zyx.zyxm";
+  const cityText = () => fs.readFileSync(path.join(VAULT, CITY), "utf8");
+  const waitCity = async (pred) => { for (let i = 0; i < 80; i++) { if (pred(cityText())) return true; await sleep(100); } return false; };
+  await c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(CITY)}); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit(); window.__v.mapEditor.setTool('select'); window.__v.mapEditor.roadKind = 'street'; window.__v.mapEl.focus();`);
+  await sleep(600);
+  const at = (x, y) => c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(${x}, ${y}); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
+  const tools = await c.eval(`return [...window.__v.contentEl.querySelectorAll('.zyx-maps-toolbar button')].map(b => b.getAttribute('aria-label'))`);
+  await key("b", "KeyB", 66); await c.eval(`const e = window.__v.mapEditor; e.brushTarget = 'district'; e.brushSize = 30;`);
+  let [p0, q0] = await at(600, 1200); let [p1, q1] = await at(800, 1250);
+  await mouse("mousePressed", p0, q0, 1); for (let k = 1; k <= 8; k++) await mouse("mouseMoved", p0 + ((p1 - p0) * k) / 8, q0 + ((q1 - q0) * k) / 8, 1); await mouse("mouseReleased", p1, q1);
+  const district = await waitCity((t) => t.includes("district_1 is district():") || t.includes("edit generated.district."));
+  await key("o", "KeyO", 79);
+  const kinds = await c.eval(`return [...window.__v.contentEl.querySelectorAll('.zyx-maps-tool-options option')].map(o => o.value)`);
+  [p0, q0] = await at(700, 300); [p1, q1] = await at(1100, 340);
+  await mouse("mousePressed", p0, q0, 1); for (let k = 1; k <= 8; k++) await mouse("mouseMoved", p0 + ((p1 - p0) * k) / 8, q0 + ((q1 - q0) * k) / 8 + 6 * Math.sin(k), 1); await mouse("mouseReleased", p1, q1);
+  const street = await waitCity((t) => t.includes("is road(kind=street):"));
+  await key("d", "KeyD", 68);
+  [p0, q0] = await at(650, 60); [p1, q1] = await at(1260, 560);
+  await mouse("mousePressed", p0, q0, 1); for (let k = 1; k <= 8; k++) await mouse("mouseMoved", p0 + ((p1 - p0) * k) / 8, q0 + ((q1 - q0) * k) / 8, 1); await mouse("mouseReleased", p1, q1);
+  const wall = await waitCity((t) => /\n {2}wall_\d+ is wall\(\):/.test(t));
+  await sleep(500);
+  const linesOf = (t) => t.replace(/\r\n/g, "\n").split("\n");
+  const cityOrig = linesOf(fs.readFileSync(path.resolve(import.meta.dirname, "../../ZyxMapsDocs", CITY), "utf8"));
+  step("Zoey Nyxx's city: street and wall tools, a district painted, a street and a wall drawn", { tools, streetKinds: kinds, district, street, wall, newLines: linesOf(cityText()).filter((l) => !cityOrig.includes(l) && !/^\s+[\d.,\s-]+$/.test(l)), problems: await c.eval(`return window.__v.problems.filter(p => p.severity === 'error').map(p => p.code)`) });
+  await shot("city.png");
 } finally {
   fs.writeFileSync(path.join(OUT, "m3-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();
