@@ -18,7 +18,7 @@ const key = (k, code, vk, modifiers = 0) => c.send("Input.dispatchKeyEvent", { t
 const read = (p) => { try { return fs.readFileSync(path.join(VAULT, p), "utf8"); } catch { return null; } };
 const waitFor = async (pred, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await pred()) return true; await sleep(100); } return false; };
 const step = (name, data) => { report.steps.push({ name, ...data }); console.log(name, JSON.stringify(data)); };
-const open = (p) => c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(p)}); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit(); window.__v.mapEl.focus(); return leaf.view.file.path;`);
+const open = (p) => c.eval(`let f = null; for (let i = 0; i < 60 && !f; i++) { f = app.vault.getAbstractFileByPath(${JSON.stringify(p)}); if (!f) await new Promise(r => setTimeout(r, 50)); } const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit(); window.__v.mapEl.focus(); return leaf.view.file.path;`);
 const screen = (x, y) => c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(${x}, ${y}); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
 const viewState = () => c.eval(`const v = window.__v; return { file: v.file?.path, problems: v.problems.map(p => p.code), inherited: v.model.features.filter(f => f.section === 'inherited').map(f => f.id) };`);
 try {
@@ -104,6 +104,38 @@ try {
   await open("TestMaps/Thettana/cities/zyx.zyxm"); await sleep(800);
   await c.eval(`app.commands.executeCommandById('zyx-maps:go-up')`);
   step("Command 'Go up to the parent map' from a city opened directly", { up: await waitFor(() => c.eval(`return window.__v.file?.path === ${JSON.stringify(TH)}`), 5000) });
+
+  // ---- 4.4: keeping in step
+  const ZYX = "TestMaps/Thettana/cities/zyx.zyxm";
+  const before = read(ZYX);
+  await open(ZYX);
+  const stale = await waitFor(() => c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), 5000);
+  step("Zyx (made by hand in M1, no parent-hash): its inherited outlines are reported out of date", { stale, problems: await c.eval(`return window.__v.problems.map(p => p.code + ' ' + p.message)`) });
+  const [rx, ry] = await c.eval(`const b = [...window.__v.contentEl.querySelectorAll('.zyx-maps-problem button')].find(b => b.textContent === 'Refresh'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  await mouse("mousePressed", rx, ry, 1); await mouse("mouseReleased", rx, ry);
+  const refreshed = await waitFor(() => /inherited\(from=\[\[thettana\]\], area="1179 602 64 40", scale=40, parent-hash="[0-9a-f]{16}"\):/.test(read(ZYX) ?? ""), 6000);
+  const after = read(ZYX) ?? "";
+  const own = (t) => t.split("\n").filter((l) => /^(districts|streets|story) is layer|^ {2}(old_town|docks|market|wall|inn|arrival) is |^overrides:|^ {2}edit market/.test(l)).join("\n");
+  step("Refresh: the inherited section gets the parent's outlines and a parent-hash; the city's own features are untouched", { refreshed, ownUnchanged: own(after) === own(before ?? ""), staleNow: await c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), problems: await c.eval(`return window.__v.problems.map(p => p.code)`) });
+  // the parent changes inside the area while the city is open: reported again
+  fs.writeFileSync(path.join(VAULT, TH), (read(TH) ?? "").replace("1211.9,611.9", "1214.9,613.9"));
+  step("Thettana's coast moved inside Zyx's area, on disk: the open city reports it at once", { staleAgain: await waitFor(() => c.eval(`return window.__v.problems.some(p => p.code === 'ZYXM036')`), 6000) });
+  await c.eval(`app.commands.executeCommandById('zyx-maps:refresh-inherited')`);
+  step("Command 'Refresh outlines inherited from the parent map'", { inStep: await waitFor(() => c.eval(`return !window.__v.problems.some(p => p.code === 'ZYXM036')`), 6000) });
+  // a region map generates inside the land Thettana gives it
+  await open(TH); await sleep(500);
+  await key("m", "KeyM", 77);
+  const [gx0, gy0] = await screen(900, 60), [gx1, gy1] = await screen(1800, 580);
+  await mouse("mousePressed", gx0, gy0, 1); for (let k = 1; k <= 10; k++) await mouse("mouseMoved", gx0 + ((gx1 - gx0) * k) / 10, gy0 + ((gy1 - gy0) * k) / 10, 1); await mouse("mouseReleased", gx1, gy1);
+  await waitFor(() => c.eval(`return !!document.querySelector('.modal input[type=text]')`), 3000);
+  const level = await c.eval(`return document.querySelector('.modal select').value`);
+  await c.eval(`const i = document.querySelector('.modal input[type=text]'); i.focus(); i.select();`);
+  await c.send("Input.insertText", { text: "North Aurelan" }); await key("Enter", "Enter", 13);
+  const REG = "TestMaps/Thettana/regions/north-aurelan.zyxm";
+  await waitFor(() => read(REG) !== null);
+  await open(REG); await sleep(1500);
+  step("A region of Thettana: generated inside its inherited coast, with no land of its own", { level, ...(await c.eval(`const v = window.__v, fs = v.model.features; return { source: v.genInfo.source, inheritedLand: fs.filter(f => f.type === 'landmass' && f.section === 'inherited').length, generatedLand: fs.filter(f => f.type === 'landmass' && f.section === 'generated').length, rivers: fs.filter(f => f.type === 'river').length, settlements: fs.filter(f => f.type === 'settlement').length, problems: v.problems.map(p => p.code) };`)) });
+  await shot("region.png");
 } finally {
   fs.writeFileSync(path.join(OUT, "m4-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

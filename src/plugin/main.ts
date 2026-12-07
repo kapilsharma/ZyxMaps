@@ -28,6 +28,7 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "fit", name: "Fit map to view", checkCallback: withMap((v) => v.fit()) });
     this.addCommand({ id: "regenerate", name: "Regenerate map", checkCallback: withMap((v) => void v.regenerate()) });
     this.addCommand({ id: "go-up", name: "Go up to the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) v.nav.up(); return true; } });
+    this.addCommand({ id: "refresh-inherited", name: "Refresh outlines inherited from the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) void v.refreshInherited(); return true; } });
     this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
   }
 

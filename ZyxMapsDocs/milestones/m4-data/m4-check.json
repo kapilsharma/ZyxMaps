@@ -6,7 +6,7 @@
    "modal": true,
    "created": true,
    "parentLine": true,
-   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 654153\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
+   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 787840\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
   },
   {
    "name": "Ctrl+Z removes the submap line from the parent, Ctrl+Y puts it back",
@@ -30,7 +30,7 @@
    "aType": "zyx-maps-map",
    "switches": [
     {
-     "at": 14395.5,
+     "at": 17467.399999976158,
      "from": "TestMaps/Thettana/thettana.zyxm",
      "to": "TestMaps/Thettana/cities/zyx.zyxm"
     }
@@ -45,13 +45,15 @@
    "neighbour": "parent:TestMaps/Thettana/thettana.zyxm",
    "load": {
     "path": "TestMaps/Thettana/cities/zyx.zyxm",
-    "ms": 81.60000002384186,
-    "buildMs": 17.899999976158142
+    "ms": 193.39999997615814,
+    "buildMs": 97.20000004768372
    },
    "switches": [
     "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
    ],
-   "problems": []
+   "problems": [
+    "ZYXM036"
+   ]
   },
   {
    "name": "Wheel back out: Thettana is the active map again",
@@ -71,29 +73,29 @@
   },
   {
    "name": "Frames during the drill-down and back",
-   "frames": 582,
-   "p50": 17.7,
-   "p95": 18.3,
-   "p99": 18.8,
-   "max": 53.2,
-   "over33": 2,
+   "frames": 660,
+   "p50": 16.7,
+   "p95": 17,
+   "p99": 18.4,
+   "max": 183.3,
+   "over33": 4,
    "aroundSwitches": [
-    17.9,
-    17.5,
-    17.8,
-    17.5,
-    17.7,
-    18,
-    18.1,
-    17.6,
-    17.3,
-    18,
-    18.3,
-    17.3,
-    17.5,
-    17.6
+    33.3,
+    16.7,
+    16.7,
+    16.6,
+    16.7,
+    16.6,
+    100,
+    16.7,
+    16.5,
+    16.8,
+    16.8,
+    16.5,
+    16.7,
+    16.6
    ],
-   "fadeSteps": 22
+   "fadeSteps": 25
   },
   {
    "name": "Ctrl held on Thettana: every sub-map is outlined with its name",
@@ -126,6 +128,38 @@
   {
    "name": "Command 'Go up to the parent map' from a city opened directly",
    "up": true
+  },
+  {
+   "name": "Zyx (made by hand in M1, no parent-hash): its inherited outlines are reported out of date",
+   "stale": true,
+   "problems": [
+    "ZYXM036 The outlines inherited from Thettana are out of date: Thettana has changed in this area (or they were never stamped with parent-hash). Refresh them; your own features are not touched."
+   ]
+  },
+  {
+   "name": "Refresh: the inherited section gets the parent's outlines and a parent-hash; the city's own features are untouched",
+   "refreshed": true,
+   "ownUnchanged": true,
+   "staleNow": false,
+   "problems": []
+  },
+  {
+   "name": "Thettana's coast moved inside Zyx's area, on disk: the open city reports it at once",
+   "staleAgain": true
+  },
+  {
+   "name": "Command 'Refresh outlines inherited from the parent map'",
+   "inStep": true
+  },
+  {
+   "name": "A region of Thettana: generated inside its inherited coast, with no land of its own",
+   "level": "region",
+   "source": "worker",
+   "inheritedLand": 1,
+   "generatedLand": 0,
+   "rivers": 62,
+   "settlements": 42,
+   "problems": []
   }
  ]
 }

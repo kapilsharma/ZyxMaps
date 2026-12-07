@@ -15,7 +15,7 @@ import { MapEditor } from "./MapEditor.ts";
 import { generationText } from "../engine/generate/result.ts";
 import { renderSvg } from "../engine/export/svg.ts";
 import { linkFor, resolveMapLink } from "../engine/project.ts";
-import { LEVEL_FOLDER, addSubmapLine, childLevel, newSubmapText, slug, type Area, type SubLevel } from "../engine/submap.ts";
+import { LEVEL_FOLDER, addSubmapLine, childLevel, inheritedInfo, inheritedUpToDate, newSubmapText, refreshInherited, slug, type Area, type InheritedInfo, type SubLevel } from "../engine/submap.ts";
 import { SubmapModal } from "./SubmapModal.ts";
 import { LevelLink, type Neighbour } from "./LevelLink.ts";
 import { LevelNav } from "./LevelNav.ts";
@@ -95,6 +95,7 @@ export class MapView extends TextFileView {
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
     this.registerEvent(this.app.vault.on("modify", async (f) => {
       if (f.path.startsWith(this.stampsDir()) && f.path.endsWith(".svg")) { this.renderer?.clearStamps(); this.dirty = true; return; } // a custom stamp was redrawn
+      if (this.parentPath && f.path === this.parentPath) { void this.checkInherited(); return; } // the parent changed: still in step?
       if (f !== this.file) return;
       const text = await this.app.vault.read(f as TFile);
       if (text !== this.data) this.setViewData(text, false);
@@ -120,7 +121,7 @@ export class MapView extends TextFileView {
     }
     if (this.editor && this.editor.state.doc.toString() !== data) this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: data } });
     this.rebuild();
-    if (clear) { this.nav?.show(false); void this.nav?.updateCrumbs(); }
+    if (clear) { this.nav?.show(false); void this.nav?.updateCrumbs(); this.stale = null; void this.checkInherited(); }
   }
   clear() { this.data = ""; this.model = null; }
 
@@ -129,7 +130,7 @@ export class MapView extends TextFileView {
     const paths = this.app.vault.getFiles().map((f) => f.path);
     const here = this.file?.path ?? "";
     const r = check(this.data, { resolveMap: (t) => resolveMapLink(t, here, paths).result });
-    this.problems = r.problems;
+    this.problems = this.withStale(r.problems);
     this.model = buildModel(r.doc);
     // Generated content arrives later (worker or cache). Meanwhile the last result is shown with the new text's
     // own features and overrides, so an edit does not make the generated part disappear.
@@ -176,8 +177,8 @@ export class MapView extends TextFileView {
     const merged = withGenerated(authored, res);
     const mergeMs = performance.now() - tm;
     this.model = merged;
-    this.problems = [...baseProblems, ...(merged.orphanOverrides ?? []).map((o) => ({ line: o.pos.line, col: o.pos.col, severity: "warning" as const, code: "ZYXM033",
-      message: `\`${o.form} ${o.name}\` no longer matches a generated feature (none of that type near its at=). The override is kept; point it at another feature or delete it.` }))];
+    this.problems = this.withStale([...baseProblems, ...(merged.orphanOverrides ?? []).map((o) => ({ line: o.pos.line, col: o.pos.col, severity: "warning" as const, code: "ZYXM033",
+      message: `\`${o.form} ${o.name}\` no longer matches a generated feature (none of that type near its at=). The override is kept; point it at another feature or delete it.` }))]);
     this.renderProblems();
     this.emptyEl.toggle(!merged.features.some((f) => f.kind !== "none"));
     const ts = performance.now();
@@ -212,7 +213,10 @@ export class MapView extends TextFileView {
     for (let n = 2; paths.includes(path); n++) path = `${folder}/${base}-${n}.zyxm`;
     const all = [...paths, path];
     const childLink = linkFor(parentPath, path, all), parentLink = linkFor(path, parentPath, all);
-    const text = newSubmapText(m, area, { name, level, parentLink, childLink, seed: Math.floor(Math.random() * 1_000_000) });
+    // the parent as saved and generated, the same way a child later checks it is in step (not a model that may still
+    // show the previous generation while a new one runs)
+    await this.save(); const shown = (await this.loadModel(parentPath)) ?? m;
+    const text = newSubmapText(shown, area, { name, level, parentLink, childLink, seed: Math.floor(Math.random() * 1_000_000) });
     try {
       if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
       await this.app.vault.create(path, text);
@@ -246,6 +250,35 @@ export class MapView extends TextFileView {
     if (!res) { try { res = await this.generator.generate(authored, () => {}); } catch { return authored; } void this.writeCache(key, res, path); }
     this.memCache.set(key, res); if (this.memCache.size > 8) this.memCache.delete(this.memCache.keys().next().value!);
     return withGenerated(authored, res);
+  }
+
+  // ---- keeping a child in step with its parent (M4, ADR 0001)
+
+  /** ZYXM036 when this map's inherited outlines no longer match its parent; kept across rebuilds. */
+  private stale: Problem | null = null;
+  private parentPath: string | null = null;
+  private withStale(ps: Problem[]): Problem[] { const rest = ps.filter((p) => p.code !== "ZYXM036"); return this.stale ? [...rest, this.stale] : rest; }
+  private parentOf(): { path: string; info: InheritedInfo } | null {
+    const info = inheritedInfo(this.data); const here = this.file?.path; if (!info || !here) return null;
+    const p = resolveMapLink(info.from, here, this.app.vault.getFiles().map((f) => f.path)).path; return p ? { path: p, info } : null;
+  }
+  /** Compare the inherited outlines with the parent as it is now. */
+  async checkInherited() {
+    const text = this.data; const po = this.parentOf(); this.parentPath = po?.path ?? null;
+    if (!po || !this.model) { if (this.stale) { this.stale = null; this.problems = this.withStale(this.problems); this.renderProblems(); } return; }
+    const parent = await this.loadModel(po.path); if (!parent || text !== this.data || !this.model) return;
+    const ok = inheritedUpToDate(text, parent, this.model.width);
+    this.stale = ok === false ? { line: po.info.line, col: 1, severity: "warning", code: "ZYXM036",
+      message: `The outlines inherited from ${parent.name} are out of date: ${parent.name} has changed in this area${po.info.hash ? "" : " (or they were never stamped with parent-hash)"}. Refresh them; your own features are not touched.` } : null;
+    this.problems = this.withStale(this.problems); this.renderProblems();
+  }
+  /** Replace the inherited outlines with the parent's as they are now (one undoable edit). */
+  async refreshInherited() {
+    const po = this.parentOf(); if (!po || !this.model) { new Notice("This map has no parent to refresh from."); return; }
+    const parent = await this.loadModel(po.path); if (!parent) { new Notice(`Could not read ${po.path}.`); return; }
+    const r = refreshInherited(this.data, parent, this.model.width); if (!r) return;
+    if (!r.changed) { new Notice("The inherited outlines are already up to date."); this.stale = null; this.problems = this.withStale(this.problems); this.renderProblems(); return; }
+    this.stale = null; this.mapEditor.apply({ text: r.text }); new Notice(`Outlines refreshed from ${parent.name}.`);
   }
 
   /** Open another level in this view, keeping what is on screen (LevelLink calls this). */
@@ -391,6 +424,7 @@ export class MapView extends TextFileView {
       row.createSpan({ text: p.message });
       row.onclick = () => this.goToLine(p.line);
       const type = p.code === "ZYXM033" ? /generated\.([\w-]+)\./.exec(this.data.split("\n")[p.line - 1] ?? "")?.[1] : undefined;
+      if (p.code === "ZYXM036") { const b = row.createEl("button", { text: "Refresh" }); b.onclick = (e) => { e.stopPropagation(); void this.refreshInherited(); }; }
       if (type) { // an orphaned override: re-attach it to a feature, or remove it (ADR 0006)
         const re = row.createEl("button", { text: "Re-attach" }); re.onclick = (e) => { e.stopPropagation(); if (this.mode !== "map") this.setMode("map"); this.mapEditor.startReattach(p.line, type); };
         const rm = row.createEl("button", { text: "Remove" }); rm.onclick = (e) => { e.stopPropagation(); this.mapEditor.removeOverride(p.line); };

@@ -20,7 +20,7 @@ import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.2.1";
+export const GENERATOR_VERSION = "zyx-gen 0.2.2";
 
 
 export interface Generated {
@@ -71,7 +71,8 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
   // slice 3.3), or a requested landmass that got points, keep the template around them.
   const drawnArea = drawnLand.reduce((a, f) => a + outlineArea(f.points), 0);
   const asksForLand = requests.length > 0 || m.generate.some((x) => x.type === "landmass");
-  const handDrawn = !asksForLand && drawnArea >= 0.08 * g.width * g.height;
+  // a child map (ADR 0001) has the land its parent gives it: never a template of its own
+  const handDrawn = !!m.parent || (!asksForLand && drawnArea >= 0.08 * g.width * g.height);
   const fixedLand = drawnLand.length > 0;
   // 1. base: a template, or plain sea around hand-drawn land
   if (!handDrawn) applySteps(g, h, parseTemplate(TEMPLATES[templateFor(m, requests.length > 0)]), rnd, seed);

@@ -17,7 +17,7 @@ Rules from the ADRs:
 | 4.1 | Create a sub-map | A sub-map tool: drag a rectangle on a map, name the new map and pick its level; the engine clips the parent's land, lakes, rivers and mountain ranges to it and scales them, writes the child file in the project, and adds a `submap(...)` line to the parent (Z2) | Done |
 | 4.2 | Drill-down zoom | Zooming into a child's area loads it in the background, cross-fades it in over the parent and makes it the active map; zooming out of a child goes back to the parent the same way (Z1, Z3) | Done |
 | 4.3 | Finding sub-maps | Breadcrumb of the path from the world down (Z4); Ctrl outlines every child area, a click opens it (Z5, Z3); go up one level | Done |
-| 4.4 | Keeping in step | The parent hash shows when a child's inherited outlines are out of date; a command refreshes them without touching the child's own content. Generation on a region map keeps its inherited coast and rivers | |
+| 4.4 | Keeping in step | The parent hash shows when a child's inherited outlines are out of date; a command refreshes them without touching the child's own content. Generation on a region map keeps its inherited coast and rivers | Done |
 | 4.5 | Acceptance | Zoey Nyxx's city made from Thettana with the tools, a district map under it, drill-down from the world to the district measured: outline offset at the switch and frame times | |
 
 ## Decisions made during M4
@@ -37,6 +37,11 @@ Rules from the ADRs:
 - **The breadcrumb** (top centre, only on maps with a parent) follows `parent:` links up to the world, at most 8 steps, stopping at a loop or a missing map. The parent's entry zooms out; one further up opens that map directly.
 - **Command "Go up to the parent map"**, available when the active map has a parent.
 - **Fonts are named per renderer.** Pixi's bitmap fonts are global: when the neighbour's renderer was destroyed it uninstalled the fonts the active map was still using, and every label turned white. Each renderer now installs its own.
+- **Out of date** (slice 4.4, ADR 0001): when a child opens, and whenever its parent's file changes, the view works out what the child would inherit now and compares its hash with the child's `parent-hash`. A mismatch is warning **ZYXM036** in the problems list, with a Refresh button (a child with no `parent-hash`, like the M1 Zyx file, counts as out of date). The parent is read as saved and generated, from the caches.
+- **Refresh** ("Refresh outlines inherited from the parent map", or the button) rewrites only the `inherited(...)` section and its `parent-hash`, as one undoable edit. The child's own layers, overrides and comments are untouched; refreshing again changes nothing. An outline the parent no longer has disappears from the child, and anything of the child's that referred to it shows as a broken reference.
+- **A child map has the land its parent gives it:** generation never adds a template of its own on a map with a parent (generator 0.2.2). Its inherited land, lakes, rivers and ranges are fixed inputs, as hand-drawn ones are; rivers, biomes, settlements, roads and names are generated inside them.
+- **A new sub-map is made from the parent as saved and generated.** The view's model can still show the previous generation while a new one runs; taking the outlines from it made a new region out of date at once.
+- **Repeated points are dropped** from inherited outlines (clipping can leave a point twice), so the hash depends on the outline alone.
 
 ## Results (slice 4.1)
 
@@ -78,3 +83,16 @@ Same check, continued.
 | Ctrl-click on Zyx's outline | The camera flies in and the city opens; the breadcrumb reads "Thettana › Zyx" ([screenshot](m4-data/breadcrumb.png)) |
 | Click "Thettana" in the breadcrumb | Zooms out to Thettana; the breadcrumb hides (the world has no parent) |
 | "Go up to the parent map" on the city opened directly | Thettana opens the same way |
+
+## Results (slice 4.4)
+
+Same check, continued.
+
+| Step | Result |
+| --- | --- |
+| Open Zyx (made by hand in M1, no `parent-hash`) | ZYXM036: the outlines inherited from Thettana are out of date |
+| Refresh in the problems list | The inherited section gets Thettana's outlines and a `parent-hash`; Old Town, the Docks, the wall, the inn, the story layer and the override are unchanged; no problems |
+| Move a point of Thettana's coast inside Zyx's area, on disk | The open city reports ZYXM036 at once |
+| Command "Refresh outlines inherited from the parent map" | In step again |
+| Sub-map tool on north Aurelan (the dialog proposes Region) | `regions/north-aurelan.zyxm`, generated inside its inherited coast: no land of its own, 62 rivers, 42 settlements, Mirror Lake and the Spine from Thettana; no problems ([screenshot](m4-data/region.png)) |
+| Engine tests | 104 pass, incl. refreshing Zyx (only the section changes; then in step; a second refresh changes nothing; a parent change inside the area puts it out of step) and a region with no generated land |

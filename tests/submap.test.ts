@@ -65,3 +65,32 @@ test("the parent gets one submap line, next to the others", () => {
   assert.match(t, /\nsubmap\(map=\[\[cities\/zyx\]\], area="1179 602 64 40", level=city\)\nsubmap\(map=\[\[cities\/harrow\]\], area="1640 650 40 25", level=city\)\n/);
   assert.equal(t.split("\n").length, THETTANA.split("\n").length + 1);
 });
+
+test("refreshing Zoey Nyxx's city: only the inherited section changes, and then it is up to date", async () => {
+  const { refreshInherited, inheritedUpToDate, inheritedInfo } = await import("../src/engine/submap.ts");
+  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
+  const parent = model(THETTANA);
+  assert.deepEqual(inheritedInfo(ZYXT)?.area, [1179, 602, 64, 40]);
+  assert.equal(inheritedUpToDate(ZYXT, parent, 2560), false, "the M1 file has no parent-hash");
+  const r = refreshInherited(ZYXT, parent, 2560)!;
+  assert.ok(r.changed);
+  assert.deepEqual(errors(r.text), []);
+  assert.equal(inheritedUpToDate(r.text, parent, 2560), true);
+  // everything outside the section is as it was
+  const outside = (t: string) => { const ls = t.split("\n"); const a = ls.findIndex((l) => l.startsWith("inherited(")); let b = a + 1; while (b < ls.length && ls[b].startsWith("  ")) b++; return [...ls.slice(0, a), ...ls.slice(b)].join("\n"); };
+  assert.equal(outside(r.text), outside(ZYXT));
+  assert.equal(refreshInherited(r.text, parent, 2560)!.changed, false, "a second refresh changes nothing");
+  // the parent changes inside the area: out of date again
+  assert.equal(inheritedUpToDate(r.text, model(THETTANA.replace("1211.9,611.9", "1213.9,611.9")), 2560), false);
+});
+
+test("a region map keeps the land its parent gives it: no template land of its own", async () => {
+  const { generate } = await import("../src/engine/generate/pipeline.ts");
+  const area: Area = [900, 60, 900, 520]; // most of Aurelan and some of the Inner Sea
+  const t = newSubmapText(model(THETTANA), area, { name: "North Aurelan", level: "region", parentLink: "thettana", childLink: "regions/north-aurelan", seed: 99 });
+  const m = model(t); const g = generate(m);
+  const inherited = m.features.filter((f) => f.type === "landmass" && f.section === "inherited");
+  assert.ok(inherited.length >= 1);
+  assert.equal(g.features.filter((f) => f.type === "landmass").length, 0, "no generated land: it all comes from Thettana");
+  assert.ok(g.features.some((f) => f.type === "river"), "rivers are generated on the inherited land");
+});

@@ -6,7 +6,10 @@ import pc from "polygon-clipping";
 import type { Feature, MapModel } from "./model/map.ts";
 import { clipPolyline, toChild, type Rect } from "./geometry/clip.ts";
 import { cacheKey } from "./generate/result.ts";
-import { quoted } from "./format/edit.ts";
+import { quoted, stmtLines } from "./format/edit.ts";
+import { parse } from "./format/parser.ts";
+import type { Stmt } from "./format/ast.ts";
+import { linkTarget } from "./model/map.ts";
 
 export type Area = [number, number, number, number]; // x, y, width, height in parent units
 export type SubLevel = "region" | "city" | "district";
@@ -45,6 +48,14 @@ function coordLines(p: number[], indent: string): string[] {
 }
 const ring = (p: number[]): [number, number][] => { const r: [number, number][] = []; for (let i = 0; i + 1 < p.length; i += 2) r.push([p[i], p[i + 1]]); r.push(r[0]); return r; };
 const flat = (r: [number, number][]) => { const out: number[] = []; for (let i = 0; i < r.length - 1; i++) out.push(r[i][0], r[i][1]); return out; };
+/** Points rounded as the file writes them, without repeats (clipping can leave a point twice): the hash then depends on the outline only. */
+function distinct(p: number[], closed: boolean): number[] {
+  const out: number[] = [];
+  for (let i = 0; i + 1 < p.length; i += 2) { const x = r1(p[i]), y = r1(p[i + 1]); if (out.length && out[out.length - 2] === x && out[out.length - 1] === y) continue; out.push(x, y); }
+  if (closed && out.length > 2 && out[0] === out[out.length - 2] && out[1] === out[out.length - 1]) out.splice(-2, 2);
+  return out;
+}
+
 /** The child's id for a parent feature: `aurelan` stays, `generated.river.3` becomes `river_3`. */
 const childId = (f: Feature) => f.id.replace(/^generated\./, "").replace(/^inherited\./, "").replace(/[.@-]/g, "_");
 
@@ -73,7 +84,7 @@ export function inheritedStatements(parent: Pick<MapModel, "features">, area: Ar
         if (f.label) attrs.push(`name=${quoted(f.label)}`);
         if (f.attrs.kind && type !== "landmass") attrs.push(`kind=${f.attrs.kind}`);
         if (f.attrs.width && type === "river") attrs.push(`width=${f.attrs.width}`);
-        out.push(`  ${i ? `${id}_${i + 1}` : id} is ${type}(${attrs.join(", ")}):`, ...coordLines(toChild(p, R, k), "    "));
+        out.push(`  ${i ? `${id}_${i + 1}` : id} is ${type}(${attrs.join(", ")}):`, ...coordLines(distinct(toChild(p, R, k), f.kind === "area"), "    "));
       });
     }
   }
@@ -130,3 +141,42 @@ export function slug(name: string): string {
 
 /** The folder of the project a child of this level goes into. */
 export const LEVEL_FOLDER: Record<SubLevel, string> = { region: "regions", city: "cities", district: "districts" };
+
+/** What a child's `inherited(...)` section says: where it comes from, and the hash of what it holds. */
+export interface InheritedInfo { from: string; area: Area; scale: number; hash: string | null; line: number }
+
+export function inheritedInfo(text: string): InheritedInfo | null {
+  const s = parse(text).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited");
+  if (!s) return null;
+  const a = (k: string) => s.attrs.find((x) => x.key === k)?.raw.replace(/^"|"$/g, "");
+  const from = linkTarget(s.attrs.find((x) => x.key === "from")?.raw ?? ""); const area = (a("area") ?? "").split(/\s+/).map(Number);
+  if (!from || area.length !== 4 || area.some((v) => !Number.isFinite(v))) return null;
+  const scale = Number(a("scale"));
+  return { from, area: area as Area, scale: Number.isFinite(scale) && scale > 0 ? scale : NaN, hash: a("parent-hash") ?? null, line: s.pos.line };
+}
+
+/** Whether a child's inherited outlines match its parent now: true, false, or null when it cannot tell. */
+export function inheritedUpToDate(childText: string, parent: Pick<MapModel, "features">, childWidth: number): boolean | null {
+  const info = inheritedInfo(childText); if (!info) return null;
+  const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
+  return info.hash === inheritedHash(inheritedStatements(parent, info.area, k));
+}
+
+/**
+ * Replace a child's inherited section with the parent's outlines as they are now (ADR 0001): only that
+ * section changes, with its new `parent-hash`; the child's own layers, overrides and comments stay.
+ */
+export function refreshInherited(childText: string, parent: Pick<MapModel, "features">, childWidth: number): { text: string; changed: boolean } | null {
+  const info = inheritedInfo(childText); if (!info) return null;
+  const s = parse(childText).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited")!;
+  const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
+  const statements = inheritedStatements(parent, info.area, k); const hash = inheritedHash(statements);
+  const [a, b] = stmtLines(childText, s);
+  const head = `inherited(from=[[${s.attrs.find((x) => x.key === "from")!.raw.replace(/^\[\[|\]\]$/g, "")}]], area="${fmtArea(info.area)}", scale=${k}, parent-hash="${hash}"):`;
+  const ls = childText.split("\n");
+  // keep the section's own trailing blank lines and comments outside it as they are
+  const block = [head, ...(statements.length ? statements : ["  # nothing from the parent in this area: open sea, or land with no outline here"])];
+  const old = ls.slice(a - 1, b);
+  const next = [...ls.slice(0, a - 1), ...block, ...ls.slice(b)].join("\n");
+  return { text: next, changed: old.join("\n") !== block.join("\n") };
+}
