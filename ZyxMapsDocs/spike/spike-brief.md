@@ -80,7 +80,7 @@ If the zyxd repository (`zoeynyxx/zyxd`) is available locally or on GitHub, foll
 Write two example files with the draft syntax:
 
 - `thettana.zyxm`: a world-level map
-- `Zyx-city.zyxm`: a city-level child of Thettana (placeholder name; the real city name will be filled in later)
+- `zoey-city.zyxm`: a city-level child of Thettana (placeholder name; the real city name will be filled in later)
 
 Check that:
 
@@ -96,7 +96,7 @@ Look at Azgaar's Fantasy Map Generator (MIT-licensed). In no more than a page, l
 
 - Create a minimal Obsidian plugin from Obsidian's official sample plugin template: TypeScript and esbuild. Set `isDesktopOnly: true` in the manifest.
 - Put all spike code in `spike/` at the repo root. Don't create `src/` yet; that belongs to M1.
-- Create a test vault at `dev-vault/` and link or copy the built plugin into `dev-vault/.obsidian/plugins/zyx-maps-spike/`.
+- Use `ZyxMapsDocs/` as the test vault and link or copy the built plugin into `ZyxMapsDocs/.obsidian/plugins/zyx-maps-spike/`.
 - Generate synthetic terrain with simple noise. Real terrain generation is M2, not this spike.
 
 ## Constraints
@@ -110,15 +110,15 @@ Look at Azgaar's Fantasy Map Generator (MIT-licensed). In no more than a page, l
 
 ## Deliverables
 
-1. `docs/spike/findings.md` containing:
+1. `ZyxMapsDocs/spike/findings.md` containing:
    - One paragraph per question with the answer and the evidence for it
    - A table of the Q1 and Q2 measurements, with the machine they were taken on
-   - A recommendation for each of the six ADRs listed at the end of `docs/prd.md`
+   - A recommendation for each of the six ADRs listed at the end of `ZyxMapsDocs/prd.md`
    - Risks found, and anything in the PRD that the spike suggests changing
    - Spike code worth keeping for M1, if any
    - Every dependency tried, with its license
-2. `docs/spike/zyxm-draft.md`: the draft syntax, explained with examples
-3. `docs/spike/examples/thettana.zyxm` and `docs/spike/examples/zoey-city.zyxm`
+2. `ZyxMapsDocs/spike/zyxm-draft.md`: the draft syntax, explained with examples
+3. `ZyxMapsDocs/spike/examples/thettana.zyxm` and `ZyxMapsDocs/spike/examples/zoey-city.zyxm`
 4. The spike code in `spike/`
 
 ## When you finish

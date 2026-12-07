@@ -171,7 +171,7 @@ No code was ported in the spike. Coupling for the rows marked "not read" is unve
 - **Core concepts, sub-map:** add that a child inherits the parent's *full-detail* outlines, and that the switch zoom lies in the parent's full-detail band.
 - **Core concepts, seed and overrides:** say that generated geometry is cached, not stored in the `.zyxm` file.
 - **Functional:** add a rank (zoom priority) to features and a label-size limit (from owner feedback), and label collision as a Should.
-- **Platform and constraints:** the spike used `ZyxMapsDocs/` as both docs folder and test vault, as `CLAUDE.md` says. The brief's `docs/` and `dev-vault/` paths should be updated to match.
+- **Paths:** `ZyxMapsDocs/` is both the docs folder and the test vault (done: the brief and `CLAUDE.md` now say so).
 
 ## Spike code worth keeping for M1
 
