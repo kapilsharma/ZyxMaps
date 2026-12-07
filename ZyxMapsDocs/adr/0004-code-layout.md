@@ -1,6 +1,6 @@
 # ADR 0004: Code layout: one plugin repo, engine in its own folder
 
-Status: Proposed · Dec 7, 2026
+Status: Accepted · Dec 7, 2026
 
 ## Context
 
@@ -45,6 +45,7 @@ The spike showed that the parser, serializer, validator, clipping and simplifica
    - the performance harness;
    - a few end-to-end tests in a sandboxed Obsidian.
 6. **The spike folder is removed** once its keepers are ported: `zyxm/`, `lod.ts`, `clip.ts`, `camera.ts`, the bench harness and the synthetic world for load tests. The `ZyxMapsDocs/spike/` documents stay as the record.
+7. **`ZyxMapsDocs/` stays the one test vault.** Opening it in Obsidian shows the docs and the test maps together, and the dev build of the plugin lands in its `.obsidian/plugins/zyx-maps/` (git-ignored). Only that folder is the vault, so the plugin source, `node_modules` and build output at the repo root are never indexed by Obsidian. Test map projects (Thettana, Zoey Nyxx's city) live in `ZyxMapsDocs/TestMaps/`, apart from the docs. Their caches and other generated files are git-ignored. Automated end-to-end and benchmark runs open a throwaway copy of the vault in a sandboxed Obsidian, as the spike harness did, so tests never change the docs.
 
 ## Consequences
 

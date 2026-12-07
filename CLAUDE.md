@@ -14,11 +14,11 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M0 Spike done; ADRs written.** ADRs 0001–0003, 0005 and 0006 are accepted; 0004 (code layout) and 0007 (projects in the vault) are proposed. M1 starts once they are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
+**M1 Format and render, next.** The M0 spike is done and ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
 
 ## Planned layout
 
-From ADR 0004 (proposed). The repo root is the plugin root, because Obsidian's community directory reads `manifest.json` from the root.
+From ADR 0004. The repo root is the plugin root, because Obsidian's community directory reads `manifest.json` from the root.
 
 ```
 CLAUDE.md  manifest.json  package.json  README.md  LICENSE
