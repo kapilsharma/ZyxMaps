@@ -27,7 +27,8 @@ export class Camera {
 export class ZoomInput {
   private target = 0; // pending log-zoom
   private ax = 0; private ay = 0;
-  constructor(private cam: Camera, private onChange: () => void) {}
+  private cam: Camera; private onChange: () => void;
+  constructor(cam: Camera, onChange: () => void) { this.cam = cam; this.onChange = onChange; } // erasable TypeScript: tested in Node
   wheel(e: WheelEvent, rect: DOMRect) {
     e.preventDefault();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;

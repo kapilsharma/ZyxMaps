@@ -49,6 +49,36 @@ try {
   await open(child); await sleep(500);
   step("The new city opens: inherited Aurelan coast, no problems", await viewState());
   await shot("submap-child.png");
+
+  // ---- 4.2: drill-down from Thettana into Zyx with the mouse wheel, then back out
+  await open(TH); await sleep(800);
+  // frame times and what is on screen, sampled in the page on every animation frame
+  await c.eval(`window.__frames = []; let last = performance.now(); const tick = (t) => { const v = window.__v; const n = v.levels.neighbour; window.__frames.push({ dt: t - last, file: v.file?.path, n: n ? n.role + ':' + n.path : null, main: v.renderer?.canvas.style.opacity, nb: n?.renderer.canvas.style.opacity }); last = t; if (window.__frames.length < 20000) requestAnimationFrame(tick); }; requestAnimationFrame(tick);`);
+  const [zx, zy] = await screen(1211, 622); // the mouth of the Silverrun, in Zyx's area
+  const wheel = async (dy, n, gap = 30) => { for (let k = 0; k < n; k++) { await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: zx, y: zy, deltaX: 0, deltaY: dy }); await sleep(gap); } };
+  const t0 = await c.eval(`return performance.now()`);
+  await wheel(-100, 40); await sleep(1500);
+  step("After the switch: the same view in the same leaf now shows the city", await c.eval(`const v = window.__v, a = app.workspace.getMostRecentLeaf().view; return { err: v.lastSwitchError, same: v === a, vFile: v.file?.path ?? null, aFile: a.file?.path ?? null, aType: a.getViewType(), switches: v.switches, aSwitches: a.switches?.length, neighbour: a.levels?.neighbour?.path ?? null, rendererCanvases: a.contentEl?.querySelectorAll('canvas').length };`));
+  await c.eval(`window.__v = app.workspace.getMostRecentLeaf().view`);
+  const inState = await c.eval(`const v = window.__v; return { file: v.file.path, neighbour: v.levels.neighbour ? v.levels.neighbour.role + ':' + v.levels.neighbour.path : null, load: v.levels.lastLoad, switches: v.switches.map(s => s.from + ' -> ' + s.to), problems: v.problems.map(p => p.code) };`);
+  step("Wheel into Zyx: the city loads, fades in and becomes the active map", inState);
+  await shot("drill-in.png");
+  await wheel(100, 40); await sleep(1500);
+  const outState = await c.eval(`const v = window.__v; return { file: v.file.path, neighbour: v.levels.neighbour ? v.levels.neighbour.role + ':' + v.levels.neighbour.path : null, switches: v.switches.map(s => s.from + ' -> ' + s.to) };`);
+  step("Wheel back out: Thettana is the active map again", outState);
+  // half-way through the cross-fade: the city fills 80 % of what it can (opacity 0.5)
+  await c.eval(`const v = window.__v; v.cam.fit(1179, 602, 1243, 642); v.cam.zoomAt(Math.sqrt(0.8), v.cam.w / 2, v.cam.h / 2); v.dirty = true;`);
+  await sleep(1200);
+  step("Half-way: the city at opacity 0.5 over a muted Thettana", await c.eval(`const v = window.__v, n = v.levels.neighbour; return { file: v.file.path, neighbour: n ? n.role + ':' + n.path : null, child: n?.renderer.canvas.style.opacity, parent: v.renderer.canvas.style.opacity };`));
+  await shot("drill-fade.png");
+  const frames = await c.eval(`return window.__frames`);
+  const dts = frames.slice(2).map((f) => f.dt).sort((a, b) => a - b); const pct = (p) => Math.round(dts[Math.min(dts.length - 1, Math.floor(p * dts.length))] * 10) / 10;
+  const switchFrames = frames.map((f, i) => (i && f.file !== frames[i - 1].file ? i : -1)).filter((i) => i > 0);
+  const around = switchFrames.flatMap((i) => frames.slice(Math.max(1, i - 3), i + 4).map((f) => Math.round(f.dt * 10) / 10));
+  const fadeSteps = [...new Set(frames.map((f) => f.nb).filter((x) => x && x !== "0" && x !== "1"))].length;
+  step("Frames during the drill-down and back", { frames: frames.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), max: Math.round(dts[dts.length - 1] * 10) / 10, over33: dts.filter((d) => d > 33.4).length, aroundSwitches: around, fadeSteps });
+  fs.writeFileSync(path.join(OUT, "drill-frames.json"), JSON.stringify(frames.map((f) => ({ ...f, dt: Math.round(f.dt * 10) / 10 }))));
+  void t0;
 } finally {
   fs.writeFileSync(path.join(OUT, "m4-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

@@ -6,7 +6,7 @@
    "modal": true,
    "created": true,
    "parentLine": true,
-   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 808902\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
+   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 47022\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
   },
   {
    "name": "Ctrl+Z removes the submap line from the parent, Ctrl+Y puts it back",
@@ -20,6 +20,80 @@
    "inherited": [
     "inherited.aurelan"
    ]
+  },
+  {
+   "name": "debug after wheel-in",
+   "err": null,
+   "same": true,
+   "vFile": "TestMaps/Thettana/cities/zyx.zyxm",
+   "aFile": "TestMaps/Thettana/cities/zyx.zyxm",
+   "aType": "zyx-maps-map",
+   "switches": [
+    {
+     "at": 13820.400000095367,
+     "from": "TestMaps/Thettana/thettana.zyxm",
+     "to": "TestMaps/Thettana/cities/zyx.zyxm"
+    }
+   ],
+   "aSwitches": 1,
+   "neighbour": "TestMaps/Thettana/thettana.zyxm",
+   "rendererCanvases": 2
+  },
+  {
+   "name": "Wheel into Zyx: the city loads, fades in and becomes the active map",
+   "file": "TestMaps/Thettana/cities/zyx.zyxm",
+   "neighbour": "parent:TestMaps/Thettana/thettana.zyxm",
+   "load": {
+    "path": "TestMaps/Thettana/cities/zyx.zyxm",
+    "ms": 116.20000004768372,
+    "buildMs": 37.89999997615814
+   },
+   "switches": [
+    "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
+   ],
+   "problems": []
+  },
+  {
+   "name": "Wheel back out: Thettana is the active map again",
+   "file": "TestMaps/Thettana/thettana.zyxm",
+   "neighbour": null,
+   "switches": [
+    "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm",
+    "TestMaps/Thettana/cities/zyx.zyxm -> TestMaps/Thettana/thettana.zyxm"
+   ]
+  },
+  {
+   "name": "Half-way: the city at opacity 0.5 over a muted Thettana",
+   "file": "TestMaps/Thettana/thettana.zyxm",
+   "neighbour": "child:TestMaps/Thettana/cities/zyx.zyxm",
+   "child": "0.5",
+   "parent": "0.825"
+  },
+  {
+   "name": "Frames during the drill-down and back",
+   "frames": 590,
+   "p50": 17.7,
+   "p95": 18.3,
+   "p99": 19,
+   "max": 89.6,
+   "over33": 3,
+   "aroundSwitches": [
+    18,
+    18.3,
+    17.3,
+    17.6,
+    17.7,
+    17.7,
+    17.8,
+    17.7,
+    17.5,
+    17.9,
+    18,
+    4.6,
+    18.4,
+    17.2
+   ],
+   "fadeSteps": 23
   }
  ]
 }

@@ -15,7 +15,7 @@ Rules from the ADRs:
 | # | Slice | Contents | Status |
 | --- | --- | --- | --- |
 | 4.1 | Create a sub-map | A sub-map tool: drag a rectangle on a map, name the new map and pick its level; the engine clips the parent's land, lakes, rivers and mountain ranges to it and scales them, writes the child file in the project, and adds a `submap(...)` line to the parent (Z2) | Done |
-| 4.2 | Drill-down zoom | Zooming into a child's area loads it in the background, cross-fades it in over the parent and makes it the active map; zooming out of a child goes back to the parent the same way (Z1, Z3) | |
+| 4.2 | Drill-down zoom | Zooming into a child's area loads it in the background, cross-fades it in over the parent and makes it the active map; zooming out of a child goes back to the parent the same way (Z1, Z3) | Done |
 | 4.3 | Finding sub-maps | Breadcrumb of the path from the world down (Z4); Ctrl outlines every child area, a click opens it (Z5, Z3); go up one level | |
 | 4.4 | Keeping in step | The parent hash shows when a child's inherited outlines are out of date; a command refreshes them without touching the child's own content. Generation on a region map keeps its inherited coast and rivers | |
 | 4.5 | Acceptance | Zoey Nyxx's city made from Thettana with the tools, a district map under it, drill-down from the world to the district measured: outline offset at the switch and frame times | |
@@ -28,6 +28,10 @@ Rules from the ADRs:
 - **Where the file goes:** `regions/`, `cities/` or `districts/` in the project folder, named from the map's name (`Zoey's Harbour` → `zoeys-harbour.zyxm`, with `-2` and so on if taken). Links both ways are written as ADR 0007 asks: the bare name when it is unique in the project, else the path from the project folder.
 - **The parent's `submap(...)` line** is one undoable edit, kept next to the other submap lines. Undo removes the line but not the new file: deleting files is left to the author.
 - **`parent-hash`** is a hash of the inherited statements, so it changes only when the parent changes inside the area (tested: moving a label elsewhere leaves it, moving a coast point inside changes it). Slice 4.4 uses it.
+- **Drill-down** (slice 4.2): the view keeps one neighbour map drawn with the active one, on a second canvas in the same view: the child being zoomed into, or the parent behind an open child. Canvases are transparent outside their own map (the sea colour behind them is the view's background), and the deeper level's canvas is always on top, so the parent shows around a child. The neighbour's camera is derived from the active one (child scale = parent scale ÷ k, origin = (parent origin − area) × k), so outlines line up by construction.
+- **How full the child is** is measured against its own fit, not the whole view: a child whose shape differs from the view's never covers all of it at fit. The thresholds of ADR 0001 apply to that measure: the child loads at 30 %, fades in from 60 % to 100 % (smoothstep), the parent is muted to 65 % as it does, and the view switches to the child at 100 %, which is exactly where the child just fits. Zooming out of a child switches back below 90 %. A child opened directly is therefore opaque at fit, with the muted parent around it.
+- **A switch keeps what is on screen:** the view opens the other file in the same leaf (so Obsidian's Back goes up a level), and hands over both renderers and the camera: the child's renderer becomes the main one, the parent's the neighbour. Nothing is built again, and a world's generated content is not even merged again (same text, same cached result). Zoom limits travel with the camera.
+- **One neighbour at a time:** zooming into a district while a city is open replaces the city's parent with the district. Wheel zoom keeps going through a switch: its anchor is a screen point, which both cameras share.
 
 ## Results (slice 4.1)
 
@@ -39,3 +43,22 @@ From `node tools/bench/m4-check.mjs` (real mouse and keyboard events in a sandbo
 | Ctrl+Z, Ctrl+Y | The submap line goes and comes back |
 | Open the new city | Aurelan's coast, inherited and read-only; no problems ([screenshot](m4-data/submap-child.png)) |
 | Engine tests | 99 pass, incl. 5 for sub-maps: scale, level and units; a child at Zyx with the coast and the Silverrun in the right place (points inside Aurelan on the parent are inside on the child); the hash; open sea; generated rivers with their names; the submap line |
+
+## Results (slice 4.2)
+
+Same check, continued: real mouse-wheel events at the mouth of the Silverrun on Thettana, 40 notches in and 40 out, with every animation frame recorded in the page ([m4-data/drill-frames.json](m4-data/drill-frames.json)).
+
+| Step | Result |
+| --- | --- |
+| Wheel in | `cities/zyx.zyxm` loads in the background (57–116 ms, of which 26–38 ms building it on the GPU), fades in over 22–23 frames and becomes the active map in the same view and leaf; Thettana is now its neighbour |
+| Wheel out | Back to Thettana below 90 %; the city stays drawn until it fades out |
+| Half-way (the city filling 80 % of what it can) | The city at opacity 0.5, Thettana at 0.825 around and under it; the coast and the Silverrun line up ([screenshot](m4-data/drill-fade.png)) |
+| Frames, whole path (509–590 frames) | median 17.7–17.8 ms, p95 18.3–18.4 ms, p99 19 ms; the 7 frames around each switch 17–18 ms |
+| Frames over 33 ms | 2–3 per run: the first draw of the child just after it loads (35 ms), the first draw of the parent when it shows again on the way out (45 ms), and once 90 ms when the check jumped the camera straight from the world's fit to deep zoom |
+| Problems | None |
+| Engine tests | 102 pass, incl. 3 for cameras, coverage and fade (a point is at the same place on screen on both maps) |
+
+Open points:
+- The first draw of a map at a new zoom costs one dropped frame (labels are built on first draw). Drawing the neighbour once while it is still hidden would move that cost earlier.
+- Roads, rivers and forest edges scale with the map (Z1: "as when zooming an SVG"). At the switch, about 60 times the world's fit, Thettana's roads are much wider than the city's streets. A width that grows more slowly with zoom would make the cross-fade calmer; to look at in 4.5.
+- The neighbour is loaded and built on the main thread (26–38 ms for a city); a world as neighbour takes longer (its geometry, about 0.3 s), but only when a child is opened directly, not after a drill-down.

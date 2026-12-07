@@ -17,6 +17,8 @@ import { renderSvg } from "../engine/export/svg.ts";
 import { linkFor, resolveMapLink } from "../engine/project.ts";
 import { LEVEL_FOLDER, addSubmapLine, childLevel, newSubmapText, slug, type Area, type SubLevel } from "../engine/submap.ts";
 import { SubmapModal } from "./SubmapModal.ts";
+import { LevelLink, type Neighbour } from "./LevelLink.ts";
+import { parse } from "../engine/format/parser.ts";
 import { Camera, ZoomInput } from "../renderer/camera.ts";
 import { PixiRenderer } from "../renderer/pixi.ts";
 
@@ -74,6 +76,12 @@ export class MapView extends TextFileView {
       setText: (next) => { view.setViewData(next, false); view.requestSave(); },
       redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
+    this.levels = new LevelLink({
+      get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; }, get model() { return view.model; }, get path() { return view.file?.path ?? null; },
+      resolve: (link) => { const here = view.file?.path; if (!here) return null; return resolveMapLink(link, here, view.app.vault.getFiles().map((f) => f.path)).path ?? null; },
+      load: (p) => view.loadModel(p), size: () => view.size(), redraw: () => { view.dirty = true; },
+      switchTo: (p, r, m, c, n) => view.switchLevel(p, r, m, c, n),
+    });
     // double-click: finishes a line in a drawing tool, else fits the map
     this.registerDomEvent(this.mapEl, "dblclick", () => { if (this.mapEditor.tool !== "select") { this.mapEditor.finishDraft(); return; } this.userMoved = false; this.fit(); });
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
@@ -87,12 +95,21 @@ export class MapView extends TextFileView {
     this.loop();
   }
 
-  async onClose() { cancelAnimationFrame(this.raf); window.clearTimeout(this.rebuildTimer); this.editor?.destroy(); this.renderer?.destroy(); this.renderer = null; }
+  async onClose() { this.levels?.dispose(); cancelAnimationFrame(this.raf); window.clearTimeout(this.rebuildTimer); this.editor?.destroy(); this.renderer?.destroy(); this.renderer = null; }
 
   getViewData() { return this.data; }
   setViewData(data: string, clear: boolean) {
     this.data = data;
-    if (clear) { this.fitted = false; this.userMoved = false; this.lastResult = null; this.mapEditor?.reset(); } // another file
+    if (clear) { // another file
+      const sw = this.pendingSwitch && this.pendingSwitch.path === this.file?.path ? this.pendingSwitch : null; this.pendingSwitch = null;
+      this.fitted = false; this.userMoved = false; this.lastResult = null; this.mapEditor?.reset();
+      if (sw) { // drill-down: the neighbour's renderer and camera take over, the old map becomes the neighbour
+        this.renderer = sw.renderer; this.cam.scale = sw.cam.scale; this.cam.ox = sw.cam.ox; this.cam.oy = sw.cam.oy;
+        this.cam.minScale = sw.cam.minScale; this.cam.maxScale = sw.cam.maxScale;
+        this.fitted = true; this.userMoved = true; this.adopted = { text: data, model: sw.model };
+        this.levels.adopt(sw.neighbour); this.dirty = true;
+      } else { this.levels?.dispose(); this.adopted = null; this.cam.minScale = 0.05; this.cam.maxScale = 4096; }
+    }
     if (this.editor && this.editor.state.doc.toString() !== data) this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: data } });
     this.rebuild();
   }
@@ -108,13 +125,16 @@ export class MapView extends TextFileView {
     // Generated content arrives later (worker or cache). Meanwhile the last result is shown with the new text's
     // own features and overrides, so an edit does not make the generated part disappear.
     const authored = this.model;
+    const adopted = this.adopted?.text === this.data ? this.adopted : null;
+    if (adopted) this.model = adopted.model; // after a switch: what is on screen already
     if (authored.level === "world" || authored.level === "region") {
-      if (this.lastResult) this.model = withGenerated(authored, this.lastResult);
+      if (this.lastResult && !adopted) this.model = withGenerated(authored, this.lastResult);
       void this.generateFor(authored, this.problems.slice());
-    } else this.genSeq++;
+    } else { this.genSeq++; this.adopted = null; }
     this.mapEditor?.refresh();
     this.renderProblems();
     this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
+    if (adopted) return; // the renderer already shows this map
     void this.ensureRenderer().then(() => { if (this.model && this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(this.model); this.dirty = true; } });
   }
 
@@ -152,7 +172,8 @@ export class MapView extends TextFileView {
     this.renderProblems();
     this.emptyEl.toggle(!merged.features.some((f) => f.kind !== "none"));
     const ts = performance.now();
-    if (this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(merged); this.dirty = true; }
+    const same = this.adopted?.text === this.data && source === "memory"; this.adopted = null; // after a switch, the same result: already drawn
+    if (this.renderer && !same) { if (!this.fitted) this.fit(); this.renderer.setModel(merged); this.dirty = true; }
     this.mapEditor?.refresh();
     this.genInfo.steps = { mergeMs, setModelMs: performance.now() - ts, cacheWriteSyncMs: this.lastWriteMs, ...this.renderer?.lastTimings };
   }
@@ -161,9 +182,9 @@ export class MapView extends TextFileView {
   private showProgress(text: string | null) { this.progressEl.toggle(!!text); if (text) this.progressEl.setText(text); }
 
   /** The project folder of this map ("" for the vault root). */
-  private projectDir(): string {
-    if (!this.file) return "";
-    const dir = projectOf(this.file.path, this.app.vault.getFiles().map((f) => f.path)) ?? this.file.parent?.path ?? "";
+  private projectDir(path = this.file?.path): string {
+    if (!path) return "";
+    const dir = projectOf(path, this.app.vault.getFiles().map((f) => f.path)) ?? (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
     return dir === "/" ? "" : dir;
   }
   /**
@@ -194,6 +215,37 @@ export class MapView extends TextFileView {
   /** The path of the last sub-map made in this view (for the bench check). */
   lastCreatedSubmap: string | null = null;
 
+  /** Drill-down between levels (M4): the neighbour map drawn with this one. */
+  levels!: LevelLink;
+  /** A switch to another level in progress: the file being opened, and what it takes over. */
+  private pendingSwitch: { path: string; renderer: PixiRenderer; model: MapModel; cam: Camera; neighbour: Neighbour } | null = null;
+  /** After a switch, the text and model the renderer already shows: they are not built again. */
+  private adopted: { text: string; model: MapModel } | null = null;
+  /** Switches between levels, for the bench harness: when, from where to where. */
+  switches: { at: number; from: string; to: string }[] = [];
+
+  /** The map at a path as it is shown: its features with its generated content (from the caches or the worker). */
+  private async loadModel(path: string): Promise<MapModel | null> {
+    const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return null;
+    const text = await this.app.vault.cachedRead(f);
+    const authored = buildModel(parse(text).doc);
+    if (authored.level !== "world" && authored.level !== "region") return authored;
+    const key = cacheKey(generationText(text), GENERATOR_VERSION);
+    let res = this.memCache.get(key) ?? (await this.readCache(key, path));
+    if (!res) { try { res = await this.generator.generate(authored, () => {}); } catch { return authored; } void this.writeCache(key, res, path); }
+    this.memCache.set(key, res); if (this.memCache.size > 8) this.memCache.delete(this.memCache.keys().next().value!);
+    return withGenerated(authored, res);
+  }
+
+  /** Open another level in this view, keeping what is on screen (LevelLink calls this). */
+  private switchLevel(path: string, renderer: PixiRenderer, model: MapModel, cam: Camera, neighbour: Neighbour) {
+    const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return;
+    this.pendingSwitch = { path, renderer, model, cam, neighbour };
+    this.switches.push({ at: performance.now(), from: this.file?.path ?? "", to: path });
+    this.leaf.openFile(f).catch((e) => { console.error("Zyx Maps: could not open the other level", e); this.lastSwitchError = String((e as Error)?.stack ?? e); });
+  }
+  lastSwitchError: string | null = null;
+
   /** `<project>/stamps/`: custom stamp sets, one folder of SVG files per set (D8). */
   private stampsDir() { const d = this.projectDir(); return (d ? d + "/" : "") + "stamps/"; }
   /** Custom stamps in this map's project: `stamps/<set>/<symbol>.svg`. */
@@ -211,19 +263,19 @@ export class MapView extends TextFileView {
   }
 
   /** `<project>/.zyxmaps-cache/<map>.<key>.json` (ADR 0007): disposable, never needed for correctness. */
-  private cachePath(key: string) {
-    if (!this.file) return null;
-    const dir = this.projectDir();
+  private cachePath(key: string, path = this.file?.path) {
+    if (!path) return null;
+    const dir = this.projectDir(path); const name = path.slice(path.lastIndexOf("/") + 1).replace(/[.]zyxm$/, "");
     const base = (dir ? dir + "/" : "") + CACHE_DIR;
-    return { dir: base, file: `${base}/${this.file.basename}.${key}.json`, prefix: `${base}/${this.file.basename}.` };
+    return { dir: base, file: `${base}/${name}.${key}.json`, prefix: `${base}/${name}.` };
   }
-  private async readCache(key: string): Promise<GenResult | null> {
-    const p = this.cachePath(key); if (!p) return null;
+  private async readCache(key: string, path?: string): Promise<GenResult | null> {
+    const p = this.cachePath(key, path); if (!p) return null;
     try { if (!(await this.app.vault.adapter.exists(p.file))) return null; return deserializeResult(await this.app.vault.adapter.read(p.file), GENERATOR_VERSION); }
     catch { return null; }
   }
-  private async writeCache(key: string, res: GenResult) {
-    const p = this.cachePath(key); if (!p) return;
+  private async writeCache(key: string, res: GenResult, path?: string) {
+    const p = this.cachePath(key, path); if (!p) return;
     try {
       const a = this.app.vault.adapter;
       if (!(await a.exists(p.dir))) await a.mkdir(p.dir);
@@ -273,6 +325,7 @@ export class MapView extends TextFileView {
   onResize() {
     if (!this.renderer || !this.hasSize()) return; const { w, h } = this.size();
     if (w === this.cam.w && h === this.cam.h) return;
+    this.levels.resize(w, h);
     if (!this.userMoved) { this.renderer.resize(w, h); this.fit(); return; }
     const [cx, cy] = this.cam.toWorld(this.cam.w / 2, this.cam.h / 2);
     this.cam.w = w; this.cam.h = h; this.renderer.resize(w, h);
@@ -281,7 +334,7 @@ export class MapView extends TextFileView {
   private loop = () => {
     this.raf = requestAnimationFrame((now) => {
       if (this.zoom.step()) { this.dirty = true; this.mapEditor?.zoomed(); }
-      if (this.dirty && this.renderer && this.mode === "map") { this.dirty = false; if (this.renderer.draw(this.cam, now)) this.dirty = true; }
+      if (this.dirty && this.renderer && this.mode === "map") { this.dirty = false; if (this.renderer.draw(this.cam, now)) this.dirty = true; this.levels.frame(now); }
       this.loop();
     });
   };

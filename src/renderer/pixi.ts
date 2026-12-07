@@ -56,11 +56,17 @@ export class PixiRenderer implements MapRenderer {
   constructor(private style: Style = ATLAS) {}
 
   async mount(host: HTMLElement, width: number, height: number) {
-    await this.app.init({ preference: "webgl", width, height, antialias: true, resolution: this.dpr, autoDensity: true, autoStart: false, background: this.style.sea });
+    // transparent outside the map: a parent drawn on another canvas shows around a child (M4); the sea colour
+    // behind the canvases comes from the host element
+    await this.app.init({ preference: "webgl", width, height, antialias: true, resolution: this.dpr, autoDensity: true, autoStart: false, backgroundAlpha: 0 });
     this.app.ticker.stop();
+    host.style.background = this.style.sea;
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world, this.screen, this.overlay);
   }
+
+  /** The canvas this renderer draws on. */
+  get canvas(): HTMLCanvasElement { return this.app.canvas; }
 
   resize(width: number, height: number) { this.app.renderer.resize(width, height); }
 
