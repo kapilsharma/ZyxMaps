@@ -20,6 +20,8 @@ terrain is layer():
   generate landmass(count=2, size=small)
   spine is mountain-range(name="The Spine", on=aurelan, height=high)
   inner_sea is sea(name="Inner Sea", kind=sea, hint="inside the crescent")
+  deepwood is forest(name="Deepwood", on=aurelan, kind=conifer)
+  generate forest(count=8)
 
 water is layer():
   silverrun is river(name="Silverrun", from=spine, to=inner_sea)

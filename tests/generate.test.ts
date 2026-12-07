@@ -39,7 +39,7 @@ test("one step's randomness does not depend on another's", () => {
 test("intent world: every requested landmass gets its own land; extra islands are generated", () => {
   const m = load("Intent/intent-world.zyxm");
   const g = generate(m);
-  assert.deepEqual([...g.filled].filter(([, v]) => v.kind === "area").map(([k]) => k).sort(), ["aurelan", "embers", "varn"]);
+  for (const id of ["aurelan", "embers", "varn"]) assert.equal(g.filled.get(id)?.kind, "area", `${id} has land`);
   assert.ok(g.features.filter((f) => f.type === "landmass").length >= 2, "generate landmass(count=2)");
   const mm = withGenerated(m, g);
   assert.equal(mm.features.find((f) => f.id === "aurelan")!.kind, "area");
@@ -121,4 +121,37 @@ test("thettana: hand-drawn rivers are kept; generated ones join them instead of 
   const m = load("Thettana/thettana.zyxm"); const g = generate(m);
   assert.ok(!g.filled.has("silverrun"), "a drawn river keeps its own points");
   assert.ok(g.water.rivers.every((r) => r.mouth !== "lake" || g.water.lake[r.cells.at(-1)!]));
+});
+
+test("biomes follow climate: cold is tundra or ice, hot and wet is rainforest, hot and dry is desert", async () => {
+  const { biomeFor, BIOME } = await import("../src/engine/generate/biomes.ts");
+  assert.equal(biomeFor(-15, 1, 30), BIOME.glacier);
+  assert.equal(biomeFor(-5, 1, 30), BIOME.tundra);
+  assert.equal(biomeFor(4, 0.6, 30), BIOME.taiga);
+  assert.equal(biomeFor(12, 0.6, 30), BIOME["temperate-forest"]);
+  assert.equal(biomeFor(25, 1.5, 25), BIOME.rainforest);
+  assert.equal(biomeFor(25, 0.05, 25), BIOME["hot-desert"]);
+  assert.equal(biomeFor(3, 0.6, 80), BIOME.alpine);
+});
+
+test("thettana: the far south is cold, hand-drawn Greywood keeps its kind, forests do not overlap it", async () => {
+  const { BIOME, BIOMES } = await import("../src/engine/generate/biomes.ts");
+  const m = load("Thettana/thettana.zyxm"); const g = generate(m);
+  const varn = m.features.find((f) => f.id === "varn")!; let cold = 0, n = 0;
+  for (let i = 0; i < g.graph.n; i++) if (g.h[i] >= SEA_LEVEL && pointInPolygon(g.graph.x[i], g.graph.y[i], varn.points)) { n++; if ([BIOME.tundra, BIOME.glacier, BIOME.taiga, BIOME["cold-steppe"]].includes(g.biomes.biome[i])) cold++; }
+  assert.ok(cold / n > 0.8, `${cold}/${n} of Varn is cold`);
+  const grey = m.features.find((f) => f.id === "greywood")!;
+  for (let i = 0; i < g.graph.n; i++) if (g.h[i] >= SEA_LEVEL && pointInPolygon(g.graph.x[i], g.graph.y[i], grey.points)) assert.equal(BIOMES[g.biomes.biome[i]].key, "taiga");
+  const forests = g.features.filter((f) => f.type === "forest");
+  assert.ok(forests.length >= 3 && forests.length <= 12, `${forests.length} forests (generate forest(count=12))`);
+});
+
+test("intent world: the forest asked for by name is a conifer forest on Aurelan", () => {
+  const m = load("Intent/intent-world.zyxm"); const g = generate(m);
+  const deep = g.filled.get("deepwood")!, aurelan = g.filled.get("aurelan")!;
+  assert.equal(deep.kind, "area");
+  let inside = 0; for (let i = 0; i < deep.points.length; i += 2) if (pointInPolygon(deep.points[i], deep.points[i + 1], aurelan.points)) inside++;
+  assert.ok(inside / (deep.points.length / 2) > 0.8);
+  const nf = g.features.filter((f) => f.type === "forest").length;
+  assert.ok(nf >= 4 && nf <= 8, `${nf} forests; generate forest(count=8) is a maximum`);
 });

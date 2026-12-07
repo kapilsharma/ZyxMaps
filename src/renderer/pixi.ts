@@ -6,7 +6,7 @@ import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, R
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, type Style } from "../engine/style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
 import { taperPolygon } from "../engine/geometry/line.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
@@ -75,7 +75,7 @@ export class PixiRenderer implements MapRenderer {
       const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
       for (const f of fs) {
-        fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? 0.8 : 1 });
+        fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? 0.4 : 1 });
         if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) { for (const r of outlineRuns(f.points, m.width, m.height)) edge.poly(r, false); edges = true; }
       }
       if (edges) edge.stroke({ width: 1, color: hex(s.coast), pixelLine: true });
@@ -143,7 +143,7 @@ export class PixiRenderer implements MapRenderer {
     // Drawn once into a blurred texture (about 2048 px wide), so heights blend instead of showing each cell.
     const t = m.terrain!; const g = new Graphics(); const mask = new Graphics();
     g.rect(0, 0, m.width, m.height).fill(reliefColor(20));
-    for (let i = 0; i + 1 < t.starts.length; i++) g.poly(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])), true).fill(reliefColor(t.height[i]));
+    for (let i = 0; i + 1 < t.starts.length; i++) g.poly(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])), true).fill(t.biome ? terrainColor(t.biome[i], t.height[i]) : reliefColor(t.height[i]));
     const res = Math.min(4, 2048 / m.width);
     g.filters = [new BlurFilter({ strength: t.spacing * res * 0.45, quality: 4 })];
     const tex = this.app.renderer.generateTexture({ target: g, resolution: res, frame: new Rectangle(0, 0, m.width, m.height) });

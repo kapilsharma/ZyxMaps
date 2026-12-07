@@ -1,39 +1,38 @@
 {
  "intent": {
   "problems": [],
-  "features": 55,
-  "generated": 49,
+  "features": 63,
+  "generated": 56,
   "landCells": 1819,
-  "genMs": 133,
+  "genMs": 177,
   "frames": {
    "n": 569,
    "median": 16.7,
-   "p95": 16.9,
-   "p99": 17.1,
-   "max": 18.3,
-   "over16_7": 2,
+   "p95": 18.1,
+   "p99": 18.6,
+   "max": 18.9,
+   "over16_7": 55,
    "over33": 0
   },
   "slowFrames": []
  },
  "thettana": {
   "problems": [],
-  "features": 39,
-  "generated": 12,
+  "features": 44,
+  "generated": 17,
   "landCells": 1655,
-  "genMs": 77,
+  "genMs": 78,
   "frames": {
    "n": 569,
    "median": 16.7,
    "p95": 16.9,
-   "p99": 17.7,
-   "max": 233.4,
-   "over16_7": 7,
-   "over33": 2
+   "p99": 17.4,
+   "max": 133.3,
+   "over16_7": 4,
+   "over33": 1
   },
   "slowFrames": [
-   "#475 233 ms (zoom out)",
-   "#487 67 ms (zoom out)"
+   "#405 133 ms (zoom out)"
   ]
  }
 }

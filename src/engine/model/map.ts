@@ -33,7 +33,7 @@ export interface Layer { name: string; hidden: boolean; locked: boolean; }
 export interface SubmapLink { map: string; area: [number, number, number, number]; level?: string; line: number; }
 
 /** Per-cell data from generation, for relief shading: land cell i is polys.slice(starts[i], starts[i + 1]) (flat x,y). */
-export interface Terrain { starts: Int32Array; polys: Float32Array; height: Float32Array; /** Typical cell size, in map units. */ spacing: number; }
+export interface Terrain { starts: Int32Array; polys: Float32Array; height: Float32Array; /** Biome id per land cell (see engine/generate/biomes.ts). */ biome?: Uint8Array; /** Typical cell size, in map units. */ spacing: number; }
 
 export interface MapModel {
   name: string; level: string; seed: number;

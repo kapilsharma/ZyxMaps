@@ -8,6 +8,7 @@ import { SEA_LEVEL, TEMPLATES, applySteps, parseTemplate, ridgeThrough } from ".
 import { components, maskRings } from "./coast.ts";
 import { climate, type Climate } from "./climate.ts";
 import { water as computeWater, type Water } from "./rivers.ts";
+import { biomes as computeBiomes, BIOMES, BIOME, FOREST_KIND, forestKindOf, type Biomes } from "./biomes.ts";
 import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
@@ -26,6 +27,7 @@ export interface Generated {
   h: Float32Array;
   climate: Climate;
   water: Water;
+  biomes: Biomes;
 }
 
 /** Geometry made for an authored feature that had none (a landmass, range or river asked for by name). */
@@ -145,7 +147,7 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
 
 export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const timings: Record<string, number> = {};
-  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "relief"];
+  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "relief"];
   let t = performance.now();
   const lap = (name: string, i: number) => { const now = performance.now(); timings[name] = now - t; t = now; opts.onProgress?.(name, i + 1, steps.length); };
   const seed = m.seed;
@@ -242,16 +244,53 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   }
   lap("rivers", 5);
 
+  // biomes; hand-drawn forests are kept and set the biome under them (kind=conifer is taiga, and so on)
+  const bio = computeBiomes(g, h, cl, w);
+  const drawnForest = new Uint8Array(g.n);
+  for (const f of m.features.filter((x) => x.type === "forest" && x.kind === "area")) {
+    const b = FOREST_KIND[f.attrs.kind ?? ""] ?? BIOME["temperate-forest"];
+    for (let i = 0; i < g.n; i++) if (h[i] >= SEA_LEVEL && pointInPolygon(g.x[i], g.y[i], f.points)) { bio.biome[i] = b; drawnForest[i] = 1; }
+  }
+  // forests: connected forest-biome cells outside the drawn forests
+  const forestMask = new Uint8Array(g.n);
+  // coastal cells stick out past the coastline, so forests keep off cells that touch water (a shore strip)
+  const shore = (i: number) => { for (const q of neighbours(g, i)) if (h[q] < SEA_LEVEL || w.lake[q]) return true; return false; };
+  for (let i = 0; i < g.n; i++) if (BIOMES[bio.biome[i]].forest && !drawnForest[i] && !w.lake[i] && h[i] >= SEA_LEVEL && !shore(i)) forestMask[i] = 1;
+  const fc = components(g, forestMask);
+  const regions: { cells: number[]; kind: string }[] = Array.from({ length: fc.count }, () => ({ cells: [], kind: "" }));
+  for (let i = 0; i < g.n; i++) if (fc.id[i] >= 0) regions[fc.id[i]].cells.push(i);
+  for (const r of regions) { const c = new Map<string, number>(); for (const i of r.cells) { const k = forestKindOf(bio.biome[i]); c.set(k, (c.get(k) ?? 0) + 1); } r.kind = [...c].sort((a, b) => b[1] - a[1])[0][0]; }
+  regions.sort((a, b) => b.cells.length - a.cells.length || a.cells[0] - b.cells[0]);
+  const ringOf = (cells: number[]) => { const mk = new Uint8Array(g.n); for (const c of cells) mk[c] = 1; return maskRings(g, mk, 2).sort((a, b) => b.length - a.length)[0]; };
+  const used = new Set<number>();
+  // forests asked for by name without points: the largest matching forest on their landmass (G7)
+  for (const f of m.features.filter((x) => x.type === "forest" && x.kind === "none")) {
+    const on = landCells.get(f.attrs.on ?? ""); const onSet = on ? new Set(on) : null;
+    let best = -1;
+    regions.forEach((r, k) => { if (used.has(k) || best >= 0) return; if (onSet && !r.cells.some((c) => onSet.has(c))) return; if (f.attrs.kind && r.kind !== f.attrs.kind && f.attrs.kind !== "mixed") return; best = k; });
+    if (best < 0) continue;
+    used.add(best); const ring = ringOf(regions[best].cells); if (ring) filled.set(f.id, { kind: "area", points: ring });
+  }
+  const genForests = m.generate.find((x) => x.type === "forest");
+  const maxForests = genForests?.attrs.count ? Number(genForests.attrs.count) : Infinity;
+  let nForest = 0;
+  regions.forEach((r, k) => {
+    if (used.has(k) || nForest >= maxForests || r.cells.length < 12) return;
+    const ring = ringOf(r.cells); if (!ring) return;
+    features.push({ ...genFeature("forest", ++nForest, ring, { kind: r.kind }), rank: 3 });
+  });
+  lap("biomes", 6);
+
   // relief: every land cell (drawn or generated), for shading
-  const starts: number[] = [0]; const polys: number[] = []; const height: number[] = [];
+  const starts: number[] = [0]; const polys: number[] = []; const height: number[] = []; const biome: number[] = [];
   for (let i = 0; i < g.n; i++) {
     if (h[i] < SEA_LEVEL) continue;
     for (let k = g.cellStart[i]; k < g.cellStart[i + 1]; k++) polys.push(g.vx[g.cellVerts[k]], g.vy[g.cellVerts[k]]);
-    starts.push(polys.length); height.push(h[i]);
+    starts.push(polys.length); height.push(h[i]); biome.push(bio.biome[i]);
   }
-  lap("relief", 6);
+  lap("relief", 7);
   void handDrawn;
-  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w };
+  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w, biomes: bio };
 }
 
 function largestLand(g: CellGraph, h: Float32Array): number[] {

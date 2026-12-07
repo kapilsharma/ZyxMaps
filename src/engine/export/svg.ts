@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, type Style } from "../style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -14,7 +14,7 @@ const pts = (p: number[]) => { let s = ""; for (let i = 0; i < p.length; i += 2)
 function reliefSvg(m: MapModel, vis: Feature[]): string {
   const t = m.terrain!; const land = vis.filter((f) => f.type === "landmass" && f.kind === "area");
   const cells: string[] = [];
-  for (let i = 0; i + 1 < t.starts.length; i++) cells.push(`<polygon points="${pts(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])))}" fill="${hexColor(reliefColor(t.height[i]))}"/>`);
+  for (let i = 0; i + 1 < t.starts.length; i++) cells.push(`<polygon points="${pts(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])))}" fill="${hexColor(t.biome ? terrainColor(t.biome[i], t.height[i]) : reliefColor(t.height[i]))}"/>`);
   const clip = land.map((f) => `<polygon points="${pts(f.points)}"/>`).join("");
   // blurred so heights blend instead of showing each cell
   const blur = `<filter id="relief-blur" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="${n(t.spacing * 0.45)}"/></filter>`;
@@ -37,7 +37,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
     out.push(`<g id="${t}">`);
     for (const f of fs) {
-      out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ' fill-opacity="0.8"' : ""}/>`);
+      out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ' fill-opacity="0.4"' : ""}/>`);
       if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) for (const r of outlineRuns(f.points, W, H)) out.push(`<polyline points="${pts(r)}" fill="none" stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"/>`);
     }
     out.push(`</g>`);

@@ -17,7 +17,7 @@ export interface Style {
 
 export const ATLAS: Style = {
   name: "atlas",
-  sea: "#a9c7d9", land: "#ebe2c6", coast: "#5b6b73", water: "#a9c7d9", river: "#4f7fa3", forest: "#9bb78a", district: "#e0d3ae",
+  sea: "#a9c7d9", land: "#ebe2c6", coast: "#5b6b73", water: "#a9c7d9", river: "#4f7fa3", forest: "#6f8f5e", district: "#e0d3ae",
   road: "#8a6d4b", wall: "#6b5b4b", mountain: "#7a6a58", building: "#c9b48e", label: "#2b2b2b", halo: "#f7f3e6", seaLabel: "#3e6680",
   coastPx: 1, riverPx: 1.4, roadPx: 1.2,
   settlementPx: { capital: 9, city: 7, port: 6, town: 5, fort: 5, village: 4, hamlet: 3 },
@@ -36,6 +36,17 @@ export function reliefColor(h: number): number {
   return (c[0] << 16) | (c[1] << 8) | c[2];
 }
 export const hexColor = (n: number) => "#" + n.toString(16).padStart(6, "0");
+
+/** Biome colours, darker with height, snow on the highest peaks. Same table as engine/generate/biomes.ts. */
+const BIOME_RGB = ["#a9c7d9", "#eef1f2", "#cfd2bf", "#d8d4b0", "#a9bb95", "#ecdcaa", "#d9dba4", "#b5c796", "#9fbb8c", "#f0d9a0", "#e2d89c", "#b3c88a", "#94b580", "#b9c9a8", "#d2c7b4"]
+  .map((c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
+export function terrainColor(biome: number, h: number): number {
+  const base = BIOME_RGB[biome] ?? BIOME_RGB[6];
+  const k = 1 - 0.32 * Math.max(0, Math.min(1, (h - 20) / 60)); // darker uphill
+  let c = base.map((v) => v * k);
+  if (h > 82) { const t = Math.min(1, (h - 82) / 10); c = c.map((v) => v + (240 - v) * t); } // snow
+  return (Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2]);
+}
 
 /** Width factors along a river, sources to mouth: generated rivers carry their own; hand-drawn ones taper from 0.4 to width= (default 1.2). */
 export function riverWidths(f: { points: number[]; widths?: number[]; attrs: Record<string, string> }): number[] {

@@ -18,7 +18,7 @@ Rules from the ADRs:
 | 2.1 | Foundation | Seeded random with sub-seeds per step; value noise; cell graph (jittered points, Delaunator, Voronoi cells, neighbours); pipeline runner with progress and timings; determinism and speed tests | Done |
 | 2.2 | Terrain | Heightmap steps in a small template language (hill, pit, range, trough, smooth, mask, add), after Azgaar's idea, written fresh; intent constraints for landmasses without geometry (`region`, `size`, `shape`, including crescents); hand-drawn land and lakes as fixed masks; hand-drawn ranges raise ridges; coastlines and lakes extracted as generated features; relief shading in the view and in SVG | Done |
 | 2.3 | Climate and water | Temperature (latitude, height); precipitation (prevailing winds, rain shadow); rivers by flow accumulation with depression filling; lakes; named rivers (`from`/`to`) honoured; ranges asked for by name; tapered rivers | Done |
-| 2.4 | Biomes | Biome matrix by temperature and moisture; forests from biomes; hand-drawn forests kept | |
+| 2.4 | Biomes | Biome matrix by temperature and moisture; forests from biomes; hand-drawn forests kept; forests asked for by name | Done |
 | 2.5 | Cultures and names | A few cultures with their own sound (G6); our own name corpora; Markov name generator; names for every unnamed feature | |
 | 2.6 | Settlements and roads | Placement by score (water, coast, fertility, spacing); named settlements first, at their hints (`place`, `on`, `near`, `region`); roads by least-cost paths (G2) | |
 | 2.7 | Integration | Web Worker; cache in `.zyxmaps-cache/` keyed by content hash and generator version; `generated(...)` IDs; overrides with `at=` matching; level-of-detail bands for generated geometry; regenerate command; progress in the view | |
@@ -45,9 +45,14 @@ Rules from the ADRs:
 - **Hand-drawn rivers are carved in:** the cells under them are lowered, so generated rivers flow into them and stop there instead of running alongside.
 - **A range asked for by name** (`spine is mountain-range(on=aurelan)`) runs between the two most distant inland cells of its landmass, by the cheapest path that keeps away from the coast. It is raised once and never creates new land.
 - **A river asked for by name** (`river(from=spine, to=inner_sea)`) takes the generated river whose source is nearest `from` and whose mouth is nearest `to`, preferring larger rivers.
+- **Biomes** (14 kinds): glacier below −10 °C; alpine above height 72 where it is cold; tundra below 0 °C. Otherwise a temperature band (cold under 8 °C, temperate under 19 °C, hot above) and a moisture band (dry, semi-dry, moist, wet) pick steppe or desert, grassland or savanna, forest, or rainforest. Moisture is rain plus a bonus near rivers and lakes. Low wet ground beside lakes is wetland. Single-cell specks take their neighbours' biome. The table is our own; the temperature × moisture idea follows Azgaar's generator.
+- **Map colour** is the biome colour, darker with height, with snow above 82. It replaces the plain relief tint, in the same blurred texture.
+- **Forests:** connected forest-biome cells of at least 12 cells become `forest` features (`generated.forest.N`, with `kind` conifer, broadleaf or jungle). `generate forest(count=N)` keeps at most the N largest. They keep off cells that touch water, leaving a shore strip: coastal cells reach past a drawn coastline, and forests spilled into the sea. Forests are drawn as a darker green wash (40 %) over the biome colour.
+- **Hand-drawn forests** are kept, and the cells under them take their `kind` (conifer is taiga, broadleaf and mixed are temperate forest, jungle is rainforest). Generated forests never overlap them.
+- **A forest asked for by name** (`deepwood is forest(on=aurelan, kind=conifer)`) takes the largest forest of that kind on that landmass.
 - **Land outside the drawn coasts.** On a map whose land is drawn by hand, the generator adds no land outside it, unless the file asks for more: a landmass without points, or `generate landmass(...)`. Generated land keeps at least two cells away from drawn land, so the two never merge.
 
-## Results so far (slices 2.1 to 2.3)
+## Results so far (slices 2.1 to 2.4)
 
 From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and `npm test`. Report: [m2-data/m2-check.json](m2-data/m2-check.json).
 
@@ -55,11 +60,13 @@ From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and 
 | --- | --- |
 | Intent world: generation in the view | 93–181 ms for 10,000 cells (terrain, climate, 40 rivers, lakes); 3 requested landmasses, the Spine and Silverrun filled; 2 extra islands ([overview](m2-data/intent-overview.png), [zoomed in](m2-data/intent-zoomed.png)) |
 | Thettana: generation in the view | 70–127 ms; drawn coasts and rivers unchanged; relief follows the Spine; 11 generated rivers, some joining the drawn Silverrun ([overview](m2-data/thettana-overview.png)) |
+| Biomes | Thettana: taiga 27 %, tundra 21 %, cold steppe 10 %, temperate forest 9 %, grassland 8 %, and smaller shares of the rest. Varn (far south) is over 80 % cold biomes, matching the intent "cold, empty tundra in the far south". Biomes add 15–20 ms. ([intent world](m2-data/intent-overview.png), [Thettana](m2-data/thettana-overview.png)) |
+| Forests | Thettana: generated forests within `generate forest(count=12)`, none overlapping hand-drawn Greywood, which became taiga as `kind=conifer` says. Intent world: Deepwood found a conifer forest on Aurelan |
 | Climate on Thettana's land | Temperature 5th–95th percentile −6 to 21 °C (median 6); precipitation median 0.26, up to 2.7 on windward slopes |
 | Pan and zoom with relief and rivers (569 frames) | p95 16.9–17.0 ms. Intent world: max 18.7 ms. Thettana: max 17.3 ms when opened alone; after switching from another map in the same tab, one or two frames of 100–233 ms in about half the runs (see open points) |
 | Determinism | Same file twice: identical heights and outlines; seed + 1: different |
 | Crescent "open side facing east" | Test passes: land on the west side, water on the east |
-| Engine tests | 39 pass, incl. rivers run downhill and end in water, tapered widths, requested range and river, climate gradients |
+| Engine tests | 42 pass, incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
 
 Open points, to tune in later slices:
 - **An occasional frame drop on Thettana** after switching maps in the same tab: one frame of 100–233 ms while zooming out, in about half the runs. Measured: the draw call takes 0.2 ms, no long task runs on the main thread, and nothing is rebuilt or regenerated. So the stall is in the GPU or compositor process, probably freeing the previous map's GPU resources. It does not happen when the map is opened alone. To investigate with GPU tracing in slice 2.7, when the renderer's resource lifecycle is reworked. Labels are now drawn once off screen after loading, as in the spike; that did not change this drop.
