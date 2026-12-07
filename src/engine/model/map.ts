@@ -46,6 +46,8 @@ export interface MapModel {
   submaps: SubmapLink[];
   /** `generate type(...)` lines: what the generator should add ("generate the rest"). */
   generate: { type: string; attrs: Record<string, string>; line: number }[];
+  /** Overrides of features that are not in the file (generated ones): applied after generation. */
+  pendingOverrides: Stmt[];
   /** Set when the map has been generated. */
   terrain?: Terrain;
 }
@@ -98,7 +100,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
     width: size ? +size[1] : 1000, height: size ? +size[2] : 1000, scale: fm.get("scale"),
     parent: fm.has("parent") ? linkTarget(fm.get("parent")!) : undefined,
     area: fm.has("area") ? rect(fm.get("area")!) : undefined,
-    intent: [], layers: [], features: [], submaps: [], generate: [],
+    intent: [], layers: [], features: [], submaps: [], generate: [], pendingOverrides: [],
   };
   const byId = new Map<string, Feature>();
   const add = (s: Stmt, section: Section, layer: Layer | null, prefix: string) => {
@@ -141,27 +143,32 @@ export function buildModel(doc: ZyxmDoc): MapModel {
     }
   };
   walk(doc.body, "top", null, "");
-  // overrides: edits and deletes of features in this file (generated ones need the generator, M2)
+  // overrides: edits and deletes of features in this file now; of generated features after generation
   for (const n of doc.body) {
     if (n.kind !== "stmt" || n.type !== "overrides") continue;
     for (const o of n.children) {
-      if (o.kind !== "stmt" || !o.name) continue;
-      const f = byId.get(o.name); if (!f) continue;
+      if (o.kind !== "stmt" || !o.name || (o.form !== "edit" && o.form !== "delete")) continue;
+      const f = byId.get(o.name);
+      if (!f) { m.pendingOverrides.push(o); continue; }
       if (o.form === "delete") { m.features.splice(m.features.indexOf(f), 1); byId.delete(o.name); continue; }
-      if (o.form !== "edit") continue;
-      for (const a of o.attrs) {
-        if (!a.key || a.key === "at") continue;
-        const v = unquote(a.raw); f.attrs[a.key] = v;
-        if (a.key === "name" && f.type !== "label") f.label = v;
-        if (a.key === "rank") f.rank = +v;
-        if (a.key === "display") f.hidden = v === "none";
-        if (a.key === "note") f.note = linkTarget(a.raw);
-        if (a.key === "x" || a.key === "y") { if (f.kind === "point") f.points[a.key === "x" ? 0 : 1] = +v; }
-      }
-      const g = geomOf(f.type, o); if (g.kind !== "none" && g.kind !== "point") { f.points = g.points; f.kind = g.kind; }
+      applyEdit(f, o);
     }
   }
   return m;
+}
+
+/** Apply an `edit name(...)` override to a feature: attributes, name, rank, visibility, note, points. */
+export function applyEdit(f: Feature, o: Stmt) {
+  for (const a of o.attrs) {
+    if (!a.key || a.key === "at") continue;
+    const v = unquote(a.raw); f.attrs[a.key] = v;
+    if (a.key === "name" && f.type !== "label") f.label = v;
+    if (a.key === "rank") f.rank = +v;
+    if (a.key === "display") f.hidden = v === "none";
+    if (a.key === "note") f.note = linkTarget(a.raw);
+    if (a.key === "x" || a.key === "y") { if (f.kind === "point") f.points[a.key === "x" ? 0 : 1] = +v; }
+  }
+  const g = geomOf(f.type, o); if (g.kind !== "none" && g.kind !== "point") { f.points = g.points; f.kind = g.kind; }
 }
 
 /** Where a feature's label goes: a point inside an area, the middle of a line, or the point itself. */

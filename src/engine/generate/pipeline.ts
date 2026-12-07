@@ -8,6 +8,9 @@ import { SEA_LEVEL, TEMPLATES, applySteps, parseTemplate, ridgeThrough } from ".
 import { components, maskRings } from "./coast.ts";
 import { climate, type Climate } from "./climate.ts";
 import { water as computeWater, type Water } from "./rivers.ts";
+import { cultures as computeCultures, type Cultures } from "./cultures.ts";
+import { NameChain, SOUNDS, featureName } from "./names.ts";
+import { applyEdit, labelPoint } from "../model/map.ts";
 import { biomes as computeBiomes, BIOMES, BIOME, FOREST_KIND, forestKindOf, type Biomes } from "./biomes.ts";
 import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
@@ -28,6 +31,9 @@ export interface Generated {
   climate: Climate;
   water: Water;
   biomes: Biomes;
+  cultures: Cultures;
+  /** Names given to features the file does not name, by feature id (authored and generated). */
+  names: Map<string, { name: string; culture: string }>;
 }
 
 /** Geometry made for an authored feature that had none (a landmass, range or river asked for by name). */
@@ -147,7 +153,7 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
 
 export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const timings: Record<string, number> = {};
-  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "relief"];
+  const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "names", "relief"];
   let t = performance.now();
   const lap = (name: string, i: number) => { const now = performance.now(); timings[name] = now - t; t = now; opts.onProgress?.(name, i + 1, steps.length); };
   const seed = m.seed;
@@ -281,6 +287,30 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   });
   lap("biomes", 6);
 
+  // cultures and names (G6): every feature the file does not name gets a name in its culture's sound
+  const cul = computeCultures(g, h, cl, bio.biome, randomFor(seed, "cultures"));
+  const chains = new Map(SOUNDS.map((s) => [s.key, new NameChain(s.corpus)]));
+  const nameRnd = randomFor(seed, "names");
+  const usedNames = new Set<string>(m.features.map((f) => f.label).filter(Boolean));
+  const names = new Map<string, { name: string; culture: string }>();
+  const cultureAt = (x: number, y: number) => {
+    let c = findCell(g, x, y);
+    if (cul.of[c] < 0) { let best = -1, bd = Infinity; for (const q of neighbours(g, c)) for (const r of [q, ...neighbours(g, q)]) if (cul.of[r] >= 0) { const d = (g.x[r] - x) ** 2 + (g.y[r] - y) ** 2; if (d < bd) { bd = d; best = r; } } if (best >= 0) c = best; }
+    return cul.of[c] >= 0 ? cul.list[cul.of[c]] : cul.list[0];
+  };
+  const nameOf = (f: Feature) => {
+    if (!cul.list.length || f.label || f.type === "label" || f.type === "settlement" || f.type === "marker") return; // settlements: slice 2.6
+    const pts = filled.get(f.id)?.points ?? f.points; if (!pts.length) return;
+    const at = f.type === "river" ? [pts[pts.length - 2], pts[pts.length - 1]] : labelPoint({ ...f, points: pts, kind: filled.get(f.id)?.kind ?? f.kind });
+    if (!at) return;
+    const culture = cultureAt(at[0], at[1]);
+    const word = chains.get(culture.sound)!.name(nameRnd, usedNames);
+    names.set(f.id, { name: featureName(f.type, word, nameRnd, f.attrs), culture: culture.sound });
+  };
+  for (const f of m.features) nameOf(f);
+  for (const f of features) nameOf(f);
+  lap("names", 7);
+
   // relief: every land cell (drawn or generated), for shading
   const starts: number[] = [0]; const polys: number[] = []; const height: number[] = []; const biome: number[] = [];
   for (let i = 0; i < g.n; i++) {
@@ -288,9 +318,9 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     for (let k = g.cellStart[i]; k < g.cellStart[i + 1]; k++) polys.push(g.vx[g.cellVerts[k]], g.vy[g.cellVerts[k]]);
     starts.push(polys.length); height.push(h[i]); biome.push(bio.biome[i]);
   }
-  lap("relief", 7);
+  lap("relief", 8);
   void handDrawn;
-  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w, biomes: bio };
+  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
 }
 
 function largestLand(g: CellGraph, h: Float32Array): number[] {
@@ -337,6 +367,13 @@ function genFeature(type: string, n: number, points: number[], attrs: Record<str
 
 /** The model with generated content merged in: requested features get their geometry, new ones are added. */
 export function withGenerated(m: MapModel, gen: Generated): MapModel {
-  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return x ? { ...f, kind: x.kind, points: x.points, ...(x.widths ? { widths: x.widths } : {}) } : f; });
-  return { ...m, features: [...features, ...gen.features], terrain: gen.terrain };
+  const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
+  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, ...(x.widths ? { widths: x.widths } : {}) } : f); });
+  let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs } }));
+  // overrides of generated features (G6: generated names stay editable). Matching by at= after the map changes: slice 2.7.
+  for (const o of m.pendingOverrides) {
+    const f = generated.find((x) => x.id === o.name); if (!f) continue;
+    if (o.form === "delete") generated = generated.filter((x) => x !== f); else applyEdit(f, o);
+  }
+  return { ...m, features: [...features, ...generated], terrain: gen.terrain };
 }

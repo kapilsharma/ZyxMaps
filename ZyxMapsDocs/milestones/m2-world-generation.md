@@ -19,7 +19,7 @@ Rules from the ADRs:
 | 2.2 | Terrain | Heightmap steps in a small template language (hill, pit, range, trough, smooth, mask, add), after Azgaar's idea, written fresh; intent constraints for landmasses without geometry (`region`, `size`, `shape`, including crescents); hand-drawn land and lakes as fixed masks; hand-drawn ranges raise ridges; coastlines and lakes extracted as generated features; relief shading in the view and in SVG | Done |
 | 2.3 | Climate and water | Temperature (latitude, height); precipitation (prevailing winds, rain shadow); rivers by flow accumulation with depression filling; lakes; named rivers (`from`/`to`) honoured; ranges asked for by name; tapered rivers | Done |
 | 2.4 | Biomes | Biome matrix by temperature and moisture; forests from biomes; hand-drawn forests kept; forests asked for by name | Done |
-| 2.5 | Cultures and names | A few cultures with their own sound (G6); our own name corpora; Markov name generator; names for every unnamed feature | |
+| 2.5 | Cultures and names | A few cultures with their own sound (G6); our own name corpora; Markov name generator; names for every unnamed feature; overrides of generated features | Done |
 | 2.6 | Settlements and roads | Placement by score (water, coast, fertility, spacing); named settlements first, at their hints (`place`, `on`, `near`, `region`); roads by least-cost paths (G2) | |
 | 2.7 | Integration | Web Worker; cache in `.zyxmaps-cache/` keyed by content hash and generator version; `generated(...)` IDs; overrides with `at=` matching; level-of-detail bands for generated geometry; regenerate command; progress in the view | |
 
@@ -50,9 +50,14 @@ Rules from the ADRs:
 - **Forests:** connected forest-biome cells of at least 12 cells become `forest` features (`generated.forest.N`, with `kind` conifer, broadleaf or jungle). `generate forest(count=N)` keeps at most the N largest. They keep off cells that touch water, leaving a shore strip: coastal cells reach past a drawn coastline, and forests spilled into the sea. Forests are drawn as a darker green wash (40 %) over the biome colour.
 - **Hand-drawn forests** are kept, and the cells under them take their `kind` (conifer is taiga, broadleaf and mixed are temperate forest, jungle is rainforest). Generated forests never overlap them.
 - **A forest asked for by name** (`deepwood is forest(on=aurelan, kind=conifer)`) takes the largest forest of that kind on that landmass.
+- **Six culture sounds** (Aurelic, Northern, Steppe, Isles, Desert, Sylvan), each learned by an order-2 Markov chain from a corpus of about 30 invented names. Nothing is copied from Azgaar's name bases or from lists of real places. Generated names are 4–11 letters, with no triple letters, never a corpus name and never repeating another name on the map.
+- **Cultures** spread over the land from seed cells, about one per 400 land cells (2 to 8). Landmasses without a culture yet are favoured as seeds. Crossing water, steep ground and biome changes cost more. A culture's sound fits its homeland's climate: cold is Northern, hot and dry is Desert, small hot islands are Isles, dry is Steppe, temperate forest is Sylvan, and the rest Aurelic. Two homelands that would sound the same get different sounds.
+- **Names by feature type,** in English patterns around the generated word: lakes "Lake X" or "X Mere", forests "X Wood" or "the X Woods", ranges "X Mountains", rivers "the X" or "X River", small islands "X Isle" or "Isle of X". Every feature the file leaves unnamed is named, authored or generated, except settlements (slice 2.6) and city-level types.
+- **Generated names stay editable** (G6): `edit generated.forest.1(name="Old Wood")` and `delete generated.river.2` now apply after generation. Re-matching by `at=` when the map changes is slice 2.7.
+- **Real words by chance.** A Markov chain can produce a real word or place name ("Altai", "Khan", "Bella" appeared in samples). Authors can rename any of them with an override. A blocklist of real words is left for later, if it bothers people.
 - **Land outside the drawn coasts.** On a map whose land is drawn by hand, the generator adds no land outside it, unless the file asks for more: a landmass without points, or `generate landmass(...)`. Generated land keeps at least two cells away from drawn land, so the two never merge.
 
-## Results so far (slices 2.1 to 2.4)
+## Results so far (slices 2.1 to 2.5)
 
 From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and `npm test`. Report: [m2-data/m2-check.json](m2-data/m2-check.json).
 
@@ -62,11 +67,12 @@ From `node tools/bench/m2-check.mjs` (sandboxed Obsidian, reference laptop) and 
 | Thettana: generation in the view | 70–127 ms; drawn coasts and rivers unchanged; relief follows the Spine; 11 generated rivers, some joining the drawn Silverrun ([overview](m2-data/thettana-overview.png)) |
 | Biomes | Thettana: taiga 27 %, tundra 21 %, cold steppe 10 %, temperate forest 9 %, grassland 8 %, and smaller shares of the rest. Varn (far south) is over 80 % cold biomes, matching the intent "cold, empty tundra in the far south". Biomes add 15–20 ms. ([intent world](m2-data/intent-overview.png), [Thettana](m2-data/thettana-overview.png)) |
 | Forests | Thettana: generated forests within `generate forest(count=12)`, none overlapping hand-drawn Greywood, which became taiga as `kind=conifer` says. Intent world: Deepwood found a conifer forest on Aurelan |
+| Cultures and names | Intent world: 5 cultures (northern, sylvan, steppe, aurelic, desert); Thettana: 4. Every unnamed landmass, lake, river, forest and range is named; no generated name repeats. Names add 60–95 ms. ([named overview](m2-data/intent-overview.png), [zoomed in](m2-data/intent-zoomed.png)) |
 | Climate on Thettana's land | Temperature 5th–95th percentile −6 to 21 °C (median 6); precipitation median 0.26, up to 2.7 on windward slopes |
 | Pan and zoom with relief and rivers (569 frames) | p95 16.9–17.0 ms. Intent world: max 18.7 ms. Thettana: max 17.3 ms when opened alone; after switching from another map in the same tab, one or two frames of 100–233 ms in about half the runs (see open points) |
 | Determinism | Same file twice: identical heights and outlines; seed + 1: different |
 | Crescent "open side facing east" | Test passes: land on the west side, water on the east |
-| Engine tests | 42 pass, incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
+| Engine tests | 45 pass, incl. every unnamed feature named in its culture's letters, cultures cover all land, overrides of generated features; incl. rivers run downhill and end in water, tapered widths, requested range, river and forest, climate gradients, biome rules |
 
 Open points, to tune in later slices:
 - **An occasional frame drop on Thettana** after switching maps in the same tab: one frame of 100–233 ms while zooming out, in about half the runs. Measured: the draw call takes 0.2 ms, no long task runs on the main thread, and nothing is rebuilt or regenerated. So the stall is in the GPU or compositor process, probably freeing the previous map's GPU resources. It does not happen when the map is opened alone. To investigate with GPU tracing in slice 2.7, when the renderer's resource lifecycle is reworked. Labels are now drawn once off screen after loading, as in the spike; that did not change this drop.

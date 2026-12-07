@@ -155,3 +155,35 @@ test("intent world: the forest asked for by name is a conifer forest on Aurelan"
   const nf = g.features.filter((f) => f.type === "forest").length;
   assert.ok(nf >= 4 && nf <= 8, `${nf} forests; generate forest(count=8) is a maximum`);
 });
+
+test("names: every feature the file does not name gets a unique name in its culture's sound", async () => {
+  const { SOUNDS } = await import("../src/engine/generate/names.ts");
+  for (const f of ["Intent/intent-world.zyxm", "Thettana/thettana.zyxm"]) {
+    const m = load(f); const mm = withGenerated(m, generate(m));
+    const unnamed = mm.features.filter((x) => !x.label && x.kind !== "none" && !["settlement", "marker", "label", "road", "building", "district", "wall", "route"].includes(x.type));
+    assert.deepEqual(unnamed.map((x) => x.id), [], `${f}: features left without a name`);
+    const given = [...generate(m).names.values()].map((v) => v.name);
+    assert.equal(new Set(given).size, given.length, `${f}: a generated name is used twice`);
+    const inFile = new Set(m.features.map((x) => x.label).filter(Boolean));
+    assert.ok(given.every((x) => !inFile.has(x)), `${f}: a generated name repeats a name in the file`);
+    for (const x of mm.features.filter((y) => y.attrs.culture)) {
+      const letters = new Set(SOUNDS.find((s) => s.key === x.attrs.culture)!.corpus.join(""));
+      const word = x.label.replace(/^(the |Lake |Sea of |Isle of )/, "").replace(/ (Wood|Forest|Woods|Mountains|Range|Peaks|River|Lake|Mere|Sea|Bay|Isle)$/, "").toLowerCase();
+      for (const ch of word) assert.ok(letters.has(ch), `${f}: "${x.label}" uses "${ch}", not in the ${x.attrs.culture} sound`);
+    }
+  }
+});
+
+test("cultures cover all land, and names are deterministic", () => {
+  const m = load("Thettana/thettana.zyxm"); const a = generate(m), b = generate(m);
+  for (let i = 0; i < a.graph.n; i++) if (a.h[i] >= SEA_LEVEL) assert.ok(a.cultures.of[i] >= 0, `land cell ${i} has no culture`);
+  assert.deepEqual([...a.names], [...b.names]);
+});
+
+test("generated names stay editable: overrides apply to generated features (G6)", () => {
+  const text = fs.readFileSync(path.join(TM, "Intent/intent-world.zyxm"), "utf8") + "\noverrides:\n  edit generated.forest.1(at=\"0,0\", name=\"Old Wood\")\n  delete generated.river.2(at=\"0,0\")\n";
+  const m = buildModel(parse(text).doc); const mm = withGenerated(m, generate(m));
+  assert.equal(mm.features.find((f) => f.id === "generated.forest.1")!.label, "Old Wood");
+  assert.equal(mm.features.find((f) => f.id === "generated.river.2"), undefined);
+  assert.ok(mm.features.find((f) => f.id === "generated.river.1"));
+});
