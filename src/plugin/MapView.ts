@@ -7,6 +7,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { check, formatProblems } from "../engine/format/validator.ts";
 import type { Problem } from "../engine/format/ast.ts";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
+import { generate, withGenerated } from "../engine/generate/pipeline.ts";
 import { renderSvg } from "../engine/export/svg.ts";
 import { resolveMapLink } from "../engine/project.ts";
 import { Camera, ZoomInput } from "../renderer/camera.ts";
@@ -27,6 +28,7 @@ export class MapView extends TextFileView {
   private rebuildTimer = 0;
   /** Set once the user pans or zooms; until then the map re-fits when the pane changes size. */
   private userMoved = false;
+  genMs = 0;
   private emptyEl!: HTMLElement;
 
   constructor(leaf: WorkspaceLeaf) { super(leaf); }
@@ -82,6 +84,11 @@ export class MapView extends TextFileView {
     const r = check(this.data, { resolveMap: (t) => resolveMapLink(t, here, paths).result });
     this.problems = r.problems;
     this.model = buildModel(r.doc);
+    // M2: generate on the main thread for now; a worker and a cache come in slice 2.7
+    if (this.model.level === "world" || this.model.level === "region") {
+      try { const t0 = performance.now(); const gen = generate(this.model); this.model = withGenerated(this.model, gen); this.genMs = performance.now() - t0; }
+      catch (e) { console.error("Zyx Maps: generation failed", e); this.problems.push({ line: 1, col: 1, severity: "warning", code: "ZYXM900", message: `Generation failed: ${(e as Error).message}` }); }
+    }
     this.renderProblems();
     this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
     void this.ensureRenderer().then(() => { if (this.model && this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(this.model); this.dirty = true; } });

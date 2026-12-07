@@ -2,11 +2,11 @@
 // - label fonts are installed once with BitmapFont.install (dynamic fonts grew the GPU process to 3.7 GB);
 // - lakes are painted over land, never cut as holes (cut() drew slivers across the sea);
 // - map geometry lives in a scaled world container; points and labels are placed in screen space.
-import { Application, BitmapFont, BitmapText, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, type Style } from "../engine/style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, reliefColor, type Style } from "../engine/style.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
 
@@ -44,6 +44,7 @@ export class PixiRenderer implements MapRenderer {
   private dpr = window.devicePixelRatio || 1;
   private dots = new Map<string, Texture>();
   private fonts = new Set<string>();
+  private textures: Texture[] = [];
   constructor(private style: Style = ATLAS) {}
 
   async mount(host: HTMLElement, width: number, height: number) {
@@ -61,6 +62,7 @@ export class PixiRenderer implements MapRenderer {
   setModel(m: MapModel) {
     this.model = m;
     for (const c of this.world.removeChildren()) c.destroy({ children: true });
+    for (const t of this.textures.splice(0)) t.destroy(true);
     for (const c of this.screen.removeChildren()) c.destroy({ children: true });
     this.items = [];
     const s = this.style, px = 1 / this.fitScale;
@@ -68,6 +70,7 @@ export class PixiRenderer implements MapRenderer {
     const bg = new Graphics().rect(0, 0, m.width, m.height).fill(hex(s.sea));
     this.world.addChild(bg);
     for (const t of AREA_ORDER) {
+      if (t === "sea" && m.terrain) this.world.addChild(...this.relief(m, vis));
       const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
       for (const f of fs) {
@@ -109,6 +112,23 @@ export class PixiRenderer implements MapRenderer {
         this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
       }
     }
+  }
+
+  /** Relief shading: land cells coloured by height, masked by the land outlines. */
+  private relief(m: MapModel, vis: Feature[]): Container[] {
+    // Drawn once into a blurred texture (about 2048 px wide), so heights blend instead of showing each cell.
+    const t = m.terrain!; const g = new Graphics(); const mask = new Graphics();
+    g.rect(0, 0, m.width, m.height).fill(reliefColor(20));
+    for (let i = 0; i + 1 < t.starts.length; i++) g.poly(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])), true).fill(reliefColor(t.height[i]));
+    const res = Math.min(4, 2048 / m.width);
+    g.filters = [new BlurFilter({ strength: t.spacing * res * 0.45, quality: 4 })];
+    const tex = this.app.renderer.generateTexture({ target: g, resolution: res, frame: new Rectangle(0, 0, m.width, m.height) });
+    g.destroy();
+    this.textures.push(tex);
+    const sprite = new Sprite(tex); sprite.width = m.width; sprite.height = m.height;
+    for (const f of vis) if (f.type === "landmass" && f.kind === "area") mask.poly(f.points, true).fill(0xffffff);
+    sprite.mask = mask;
+    return [mask, sprite];
   }
 
   private addItem(obj: Container, f: Feature, x: number, y: number, dy: number, scales: boolean) {

@@ -1,0 +1,34 @@
+{
+ "intent": {
+  "problems": [],
+  "features": 12,
+  "generated": 9,
+  "landCells": 1819,
+  "genMs": 77,
+  "frames": {
+   "n": 569,
+   "median": 16.7,
+   "p95": 17,
+   "p99": 17.5,
+   "max": 17.9,
+   "over16_7": 4,
+   "over33": 0
+  }
+ },
+ "thettana": {
+  "problems": [],
+  "features": 27,
+  "generated": 0,
+  "landCells": 1655,
+  "genMs": 47,
+  "frames": {
+   "n": 569,
+   "median": 16.7,
+   "p95": 17,
+   "p99": 17.8,
+   "max": 166.5,
+   "over16_7": 10,
+   "over33": 1
+  }
+ }
+}

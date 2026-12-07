@@ -1,0 +1,20 @@
+---
+zyxm: 0.1
+name: Intent world
+level: world
+seed: 90210
+size: 4096 x 2048  # map units
+scale: 1 unit = 10 km
+description: M2 test map. No coordinates at all; the generator makes everything from intent and hints.
+---
+
+intent:
+  "A large crescent continent in the north, its open side facing east."
+  "An archipelago along the equator."
+  "A long cold landmass in the far south."
+
+terrain is layer():
+  aurelan is landmass(name="Aurelan", shape=crescent, size=large, region=north)
+  embers is landmass(name="Ember Isles", shape=archipelago, size=medium, region=equator)
+  varn is landmass(name="Varn", shape=long, size=large, region=far-south)
+  generate landmass(count=2, size=small)

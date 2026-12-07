@@ -27,6 +27,16 @@ export const ATLAS: Style = {
   labelGrowth: 0.12, maxLabelScale: 1.35,
 };
 
+/** Relief colour for a height (20 = coast, 100 = highest peaks). */
+const RELIEF: [number, number[]][] = [[20, [235, 226, 198]], [32, [226, 216, 176]], [48, [210, 191, 146]], [64, [186, 160, 118]], [80, [156, 132, 102]], [92, [233, 229, 222]]];
+export function reliefColor(h: number): number {
+  let i = 0; while (i < RELIEF.length - 2 && h > RELIEF[i + 1][0]) i++;
+  const [h0, c0] = RELIEF[i], [h1, c1] = RELIEF[i + 1]; const t = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
+  const c = c0.map((v, k) => Math.round(v + (c1[k] - v) * t));
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+}
+export const hexColor = (n: number) => "#" + n.toString(16).padStart(6, "0");
+
 export const AREA_ORDER = ["landmass", "sea", "forest", "district", "building"];
 export const LINE_ORDER = ["wall", "road", "river", "mountain-range", "route"];
 

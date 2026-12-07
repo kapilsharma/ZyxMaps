@@ -3,11 +3,22 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, lineColor, mountainMarks, type Style } from "../style.ts";
+import { ATLAS, AREA_ORDER, LINE_ORDER, areaFill, hexColor, lineColor, mountainMarks, reliefColor, type Style } from "../style.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const n = (v: number) => String(Math.round(v * 100) / 100);
 const pts = (p: number[]) => { let s = ""; for (let i = 0; i < p.length; i += 2) s += (i ? " " : "") + n(p[i]) + "," + n(p[i + 1]); return s; };
+
+/** Relief shading: every land cell coloured by height, clipped to the coastlines. */
+function reliefSvg(m: MapModel, vis: Feature[]): string {
+  const t = m.terrain!; const land = vis.filter((f) => f.type === "landmass" && f.kind === "area");
+  const cells: string[] = [];
+  for (let i = 0; i + 1 < t.starts.length; i++) cells.push(`<polygon points="${pts(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])))}" fill="${hexColor(reliefColor(t.height[i]))}"/>`);
+  const clip = land.map((f) => `<polygon points="${pts(f.points)}"/>`).join("");
+  // blurred so heights blend instead of showing each cell
+  const blur = `<filter id="relief-blur" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="${n(t.spacing * 0.45)}"/></filter>`;
+  return [blur, `<clipPath id="land-clip">${clip}</clipPath>`, `<g clip-path="url(#land-clip)"><g id="relief" filter="url(#relief-blur)" stroke="none">`, ...cells, `</g></g>`].join("\n");
+}
 
 export interface SvgOptions { style?: Style; /** Width the export is meant to be viewed at, in px; sets stroke and label sizes. Default 1600. */ pxWidth?: number; /** Show every rank (default: the ranks visible when the whole map fits). */ allRanks?: boolean; title?: string; }
 
@@ -21,6 +32,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   out.push(`<rect width="${n(W)}" height="${n(H)}" fill="${s.sea}"/>`);
   // areas, painter's order: land, then water on top (lakes), then forests, districts, buildings (ADR 0003)
   for (const t of AREA_ORDER) {
+    if (t === "sea" && m.terrain) out.push(reliefSvg(m, vis));
     const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
     out.push(`<g id="${t}">`);
     for (const f of fs) {

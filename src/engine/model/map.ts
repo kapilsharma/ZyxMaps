@@ -30,6 +30,9 @@ export interface Feature {
 export interface Layer { name: string; hidden: boolean; locked: boolean; }
 export interface SubmapLink { map: string; area: [number, number, number, number]; level?: string; line: number; }
 
+/** Per-cell data from generation, for relief shading: land cell i is polys.slice(starts[i], starts[i + 1]) (flat x,y). */
+export interface Terrain { starts: Int32Array; polys: Float32Array; height: Float32Array; /** Typical cell size, in map units. */ spacing: number; }
+
 export interface MapModel {
   name: string; level: string; seed: number;
   width: number; height: number; scale?: string;
@@ -39,6 +42,10 @@ export interface MapModel {
   /** In drawing order (file order); renderers sort by type. */
   features: Feature[];
   submaps: SubmapLink[];
+  /** `generate type(...)` lines: what the generator should add ("generate the rest"). */
+  generate: { type: string; attrs: Record<string, string>; line: number }[];
+  /** Set when the map has been generated. */
+  terrain?: Terrain;
 }
 
 export function unquote(raw: string): string {
@@ -89,7 +96,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
     width: size ? +size[1] : 1000, height: size ? +size[2] : 1000, scale: fm.get("scale"),
     parent: fm.has("parent") ? linkTarget(fm.get("parent")!) : undefined,
     area: fm.has("area") ? rect(fm.get("area")!) : undefined,
-    intent: [], layers: [], features: [], submaps: [],
+    intent: [], layers: [], features: [], submaps: [], generate: [],
   };
   const byId = new Map<string, Feature>();
   const add = (s: Stmt, section: Section, layer: Layer | null, prefix: string) => {
@@ -107,7 +114,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
       note: attrs.note ? linkTarget(`${attrs.note}`) ?? undefined : undefined,
       hidden: attrs.display === "none" || !!layer?.hidden, attrs, line: s.pos.line,
     };
-    if (s.form === "generate") return; // "generate the rest": made by the generator (M2)
+    if (s.form === "generate") { m.generate.push({ type, attrs, line: s.pos.line }); return; } // made by the generator
     m.features.push(f); byId.set(f.id, f);
   };
   const walk = (nodes: Node[], section: Section, layer: Layer | null, prefix: string) => {
