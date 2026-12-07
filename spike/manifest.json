@@ -1,0 +1,9 @@
+{
+  "id": "zyx-maps-spike",
+  "name": "Zyx Maps (M0 spike)",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Throwaway M0 spike for Zyx Maps: renderer, level of detail, linked maps, .zyxm draft.",
+  "author": "Zyx Maps",
+  "isDesktopOnly": true
+}
