@@ -63,7 +63,7 @@ export class MapView extends TextFileView {
     this.addAction("download", "Export as SVG", () => void this.exportSvg());
     this.addAction("code-2", "Show the text (source mode)", () => this.setMode(this.mode === "map" ? "source" : "map"));
     this.zoom = new ZoomInput(this.cam, () => (this.dirty = true));
-    this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); }, { passive: false } as AddEventListenerOptions);
+    this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); this.mapEditor?.zoomed(); }, { passive: false } as AddEventListenerOptions);
     // select, move, rename, delete, undo; dragging on empty map pans (M3)
     const view = this; // eslint-disable-line @typescript-eslint/no-this-alias
     this.mapEditor = new MapEditor({
@@ -72,7 +72,8 @@ export class MapView extends TextFileView {
       setText: (next) => { view.setViewData(next, false); view.requestSave(); },
       redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
-    this.registerDomEvent(this.mapEl, "dblclick", () => { this.userMoved = false; this.fit(); });
+    // double-click: finishes a line in a drawing tool, else fits the map
+    this.registerDomEvent(this.mapEl, "dblclick", () => { if (this.mapEditor.tool !== "select") { this.mapEditor.finishDraft(); return; } this.userMoved = false; this.fit(); });
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
     this.registerEvent(this.app.vault.on("modify", async (f) => {
       if (f !== this.file) return;
@@ -224,7 +225,7 @@ export class MapView extends TextFileView {
   }
   private loop = () => {
     this.raf = requestAnimationFrame((now) => {
-      if (this.zoom.step()) this.dirty = true;
+      if (this.zoom.step()) { this.dirty = true; this.mapEditor?.zoomed(); }
       if (this.dirty && this.renderer && this.mode === "map") { this.dirty = false; if (this.renderer.draw(this.cam, now)) this.dirty = true; }
       this.loop();
     });

@@ -1,10 +1,14 @@
-// Map editing in the view (M3 slice 3.1): select, drag to move, rename, re-rank, delete, undo and redo.
+// Map editing in the view (M3): select, move, rename, re-rank, delete, undo and redo (slice 3.1);
+// draw rivers and roads, flow downhill, edit the points of a line or area (slice 3.2).
 // Every change is a text edit made by the engine (ADR 0002, 0006); this class only turns gestures into
-// those edits and keeps the undo history. Dragging on empty map pans, as before.
+// those edits and keeps the undo history.
 import { Notice, setIcon } from "obsidian";
-import type { Feature, MapModel } from "../engine/model/map.ts";
+import type { Feature, MapModel, Terrain } from "../engine/model/map.ts";
 import { hitTest } from "../engine/geometry/hit.ts";
-import { deleteFeatureOnMap, moveFeature, renameFeature, rerankFeature, type EditResult } from "../engine/format/featureEdit.ts";
+import { simplifyOpen } from "../engine/geometry/simplify.ts";
+import { chaikinOpen } from "../engine/geometry/line.ts";
+import { heightGrid, downhillPath, type HeightGrid } from "../engine/geometry/downhill.ts";
+import { addLine, deleteFeatureOnMap, moveFeature, moveVertex, removeVertex, renameFeature, rerankFeature, type EditResult } from "../engine/format/featureEdit.ts";
 import type { Camera } from "../renderer/camera.ts";
 import type { PixiRenderer } from "../renderer/pixi.ts";
 
@@ -22,83 +26,222 @@ export interface EditorHost {
   panned(): void;
 }
 
+export type Tool = "select" | "river" | "road";
+const ROAD_KINDS = ["highway", "road", "path", "sea-route"];
 const TYPE_NAMES: Record<string, string> = { landmass: "Landmass", sea: "Water", river: "River", "mountain-range": "Mountain range", forest: "Forest", settlement: "Settlement", road: "Road", label: "Label", marker: "Marker", district: "District", wall: "Wall", building: "Building", route: "Route" };
+const HINTS: Record<Tool, string> = {
+  select: "",
+  river: "River: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
+  road: "Road: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
+};
+
+type Drag =
+  | { mode: "pan"; sx: number; sy: number; moved: boolean; hit: Feature | null }
+  | { mode: "move"; sx: number; sy: number; wx: number; wy: number; moved: boolean; dx: number; dy: number }
+  | { mode: "vertex"; sx: number; sy: number; moved: boolean; index: number; x: number; y: number }
+  | { mode: "stroke"; sx: number; sy: number; moved: boolean; points: number[] };
 
 export class MapEditor {
   selected: string | null = null;
+  tool: Tool = "select";
+  roadKind = "road";
+  flowDownhill = false;
   private undoStack: string[] = [];
   private redoStack: string[] = [];
   private panel: HTMLElement;
-  private drag: { mode: "pan" | "move"; sx: number; sy: number; wx: number; wy: number; moved: boolean; hit: Feature | null; dx: number; dy: number } | null = null;
+  private toolbar: HTMLElement;
+  private options: HTMLElement;
+  private hint: HTMLElement;
+  private drag: Drag | null = null;
+  /** Points clicked so far in a drawing tool (map units). */
+  private clicks: number[] = [];
+  private grid: { terrain: Terrain; grid: HeightGrid } | null = null;
 
   constructor(private host: EditorHost, register: (el: HTMLElement | Window, type: string, fn: (e: never) => void, opts?: AddEventListenerOptions) => void) {
     const el = host.mapEl; el.tabIndex = 0;
     this.panel = el.createDiv({ cls: "zyx-maps-inspector" }); this.panel.toggle(false);
+    this.toolbar = el.createDiv({ cls: "zyx-maps-toolbar" });
+    this.options = el.createDiv({ cls: "zyx-maps-tool-options" });
+    this.hint = el.createDiv({ cls: "zyx-maps-hint" });
+    this.renderToolbar();
     register(el, "pointerdown", (e: PointerEvent) => this.down(e));
     register(el, "pointermove", (e: PointerEvent) => this.move(e));
     register(el, "pointerup", (e: PointerEvent) => this.up(e));
     register(el, "keydown", (e: KeyboardEvent) => this.key(e));
+    register(el, "contextmenu", (e: MouseEvent) => { if (this.tool !== "select") e.preventDefault(); });
   }
+
+  // ---- selection
 
   /** The selected feature in the current model (ids survive rebuilds). */
   feature(): Feature | null { return this.selected ? this.host.model()?.features.find((f) => f.id === this.selected) ?? null : null; }
 
-  select(f: Feature | null) {
-    this.selected = f?.id ?? null;
-    this.host.renderer?.setSelection(f); this.renderPanel(); this.host.redraw();
-  }
+  select(f: Feature | null) { this.selected = f?.id ?? null; this.showSelection(); this.renderPanel(); this.host.redraw(); }
 
   /** After the model changes: keep the selection if the feature still exists. */
-  refresh() { const f = this.feature(); if (!f) this.selected = null; this.host.renderer?.setSelection(f); this.renderPanel(); }
+  refresh() { const f = this.feature(); if (!f) this.selected = null; this.showSelection(); this.renderPanel(); }
+
+  /** Point handles show on a selected line or area when its points are far enough apart on screen. */
+  private handlesFor(f: Feature | null): boolean {
+    if (!f || (f.kind !== "line" && f.kind !== "area") || f.section === "inherited") return false;
+    const n = f.points.length / 2; if (n > 400) return false;
+    let len = 0; for (let i = 2; i < f.points.length; i += 2) len += Math.hypot(f.points[i] - f.points[i - 2], f.points[i + 1] - f.points[i - 1]);
+    return (len / Math.max(1, n - 1)) * this.host.cam.scale >= 10;
+  }
+  private showSelection(f = this.feature(), dx = 0, dy = 0) { this.host.renderer?.setSelection(f, dx, dy, this.handlesFor(f)); }
+
+  /** Called by the view after zooming: handles appear and disappear with scale. */
+  zoomed() { if (this.selected) this.showSelection(); }
+
+  // ---- tools
+
+  setTool(t: Tool) {
+    this.tool = t; this.cancelDraft();
+    if (t !== "select") this.select(null);
+    this.renderToolbar(); this.host.mapEl.focus({ preventScroll: true });
+  }
+
+  private renderToolbar() {
+    const tb = this.toolbar; tb.empty();
+    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", "Draw a road (O)"]];
+    for (const [t, icon, title] of tools) {
+      const b = tb.createEl("button", { cls: "clickable-icon" + (this.tool === t ? " is-active" : ""), attr: { "aria-label": title, title } });
+      setIcon(b, icon); b.onclick = () => this.setTool(t);
+    }
+    const o = this.options; o.empty(); o.toggle(this.tool !== "select");
+    if (this.tool === "river") {
+      const l = o.createEl("label"); const cb = l.createEl("input", { type: "checkbox" }); cb.checked = this.flowDownhill;
+      l.appendText(" Flow downhill"); l.title = "Click a source: the river runs down the terrain to the sea.";
+      cb.onchange = () => { this.flowDownhill = cb.checked; this.hint.setText(this.hintText()); };
+    }
+    if (this.tool === "road") {
+      const s = o.createEl("select"); for (const k of ROAD_KINDS) s.createEl("option", { text: k.replace("-", " "), value: k }).selected = k === this.roadKind;
+      s.onchange = () => { this.roadKind = s.value; this.host.mapEl.focus(); };
+    }
+    this.hint.setText(this.hintText()); this.hint.toggle(this.tool !== "select");
+  }
+  private hintText() { return this.tool === "river" && this.flowDownhill ? "River: click where it starts; it runs downhill to the sea." : HINTS[this.tool]; }
+
+  private cancelDraft() { this.clicks = []; this.host.renderer?.setDraft(null); this.host.redraw(); }
+
+  /** Finish a line drawn by clicking points (Enter or double-click). */
+  finishDraft() {
+    if (this.clicks.length >= 4) this.commitLine(this.clicks);
+    this.cancelDraft();
+  }
+
+  private commitLine(points: number[]) {
+    const p = simplifyOpen(points, 1.5 / this.host.cam.scale);
+    if (p.length < 4) return;
+    const attrs: [string, string][] = this.tool === "road" ? [["kind", this.roadKind]] : [];
+    const r = addLine(this.host.text(), this.tool === "road" ? "road" : "river", p, attrs);
+    this.apply({ text: r.text }); this.selected = r.id;
+  }
+
+  private riverFrom(x: number, y: number) {
+    const t = this.host.model()?.terrain; const m = this.host.model();
+    if (!t || !m) { new Notice("Flow downhill needs the generated terrain; wait for generation to finish."); return; }
+    if (this.grid?.terrain !== t) this.grid = { terrain: t, grid: heightGrid(t, m.width, m.height) };
+    const path = downhillPath(this.grid.grid, x, y);
+    if (path.length < 6) { new Notice("Click on land: water runs from there to the sea."); return; }
+    // simplified, then smoothed like generated rivers: the grid path alone looks jagged
+    const r = addLine(this.host.text(), "river", chaikinOpen(simplifyOpen(path, this.grid.grid.cell * 0.4), 2).points);
+    this.apply({ text: r.text }); this.selected = r.id;
+  }
+
+  // ---- pointer
 
   private world(e: PointerEvent): [number, number] { const b = this.host.mapEl.getBoundingClientRect(); return this.host.cam.toWorld(e.clientX - b.left, e.clientY - b.top); }
 
+  /** The point of the selected feature under the pointer, if its handles show. */
+  private vertexAt(e: PointerEvent): number {
+    const f = this.feature(); if (!f || !this.handlesFor(f)) return -1;
+    const b = this.host.mapEl.getBoundingClientRect(); const cam = this.host.cam;
+    let best = -1, bd = 7 * 7;
+    for (let i = 0; i < f.points.length; i += 2) { const [sx, sy] = cam.toScreen(f.points[i], f.points[i + 1]); const d = (sx - (e.clientX - b.left)) ** 2 + (sy - (e.clientY - b.top)) ** 2; if (d < bd) { bd = d; best = i / 2; } }
+    return best;
+  }
+
   private down(e: PointerEvent) {
-    if (e.button !== 0) return;
     this.host.mapEl.focus({ preventScroll: true });
     this.host.mapEl.setPointerCapture(e.pointerId);
-    const [wx, wy] = this.world(e); const m = this.host.model();
-    const hit = m ? hitTest(m.features.filter((f) => f.type !== "landmass" || f.section !== "inherited"), wx, wy, 8 / this.host.cam.scale) : null;
-    const onSelected = hit && hit.id === this.selected;
-    this.drag = { mode: onSelected ? "move" : "pan", sx: e.clientX, sy: e.clientY, wx, wy, moved: false, hit, dx: 0, dy: 0 };
+    const base = { sx: e.clientX, sy: e.clientY, moved: false };
+    if (e.button !== 0) { this.drag = { mode: "pan", ...base, hit: null }; return; }
+    const [wx, wy] = this.world(e);
+    if (this.tool !== "select") {
+      if (this.tool === "river" && this.flowDownhill) { this.riverFrom(wx, wy); return; }
+      this.drag = { mode: "stroke", ...base, points: [wx, wy] }; return;
+    }
+    const v = this.vertexAt(e);
+    if (v >= 0) {
+      if (e.altKey) { const f = this.feature()!; this.apply(removeVertex(this.host.text(), f, v)); return; }
+      this.drag = { mode: "vertex", ...base, index: v, x: wx, y: wy }; return;
+    }
+    const m = this.host.model();
+    const hit = m ? hitTest(m.features, wx, wy, 8 / this.host.cam.scale) : null;
+    if (hit && hit.id === this.selected) this.drag = { mode: "move", ...base, wx, wy, dx: 0, dy: 0 };
+    else this.drag = { mode: "pan", ...base, hit };
   }
 
   private move(e: PointerEvent) {
     const d = this.drag; if (!d) return;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 3) d.moved = true;
+    if (d.mode === "stroke") {
+      const [x, y] = this.world(e); const p = d.points; const last = this.host.cam.toScreen(p[p.length - 2], p[p.length - 1]);
+      const b = this.host.mapEl.getBoundingClientRect();
+      if (Math.hypot(last[0] - (e.clientX - b.left), last[1] - (e.clientY - b.top)) > 3) p.push(x, y);
+      if (d.moved) { this.host.renderer?.setDraft(p, this.tool === "road" ? 0x8a6d4b : 0x4f7fa3); this.host.redraw(); }
+      return;
+    }
     if (!d.moved) return;
     if (d.mode === "pan") { this.host.cam.panBy(e.movementX, e.movementY); this.host.panned(); this.host.redraw(); return; }
-    const [wx, wy] = this.world(e); d.dx = wx - d.wx; d.dy = wy - d.wy;
-    this.host.renderer?.setSelection(this.feature(), d.dx, d.dy); this.host.redraw();
+    const [wx, wy] = this.world(e);
+    if (d.mode === "move") { d.dx = wx - d.wx; d.dy = wy - d.wy; this.showSelection(this.feature(), d.dx, d.dy); }
+    if (d.mode === "vertex") { d.x = wx; d.y = wy; const f = this.feature(); if (f) { const p = f.points.slice(); p[d.index * 2] = wx; p[d.index * 2 + 1] = wy; this.showSelection({ ...f, points: p }); } }
+    this.host.redraw();
   }
 
   private up(_e: PointerEvent) {
     const d = this.drag; this.drag = null; if (!d) return;
-    if (!d.moved) { this.select(d.hit); return; } // a click selects (or clears)
-    if (d.mode === "move") {
-      const f = this.feature(); if (!f) return;
-      this.apply(moveFeature(this.host.text(), f, d.dx, d.dy));
+    if (d.mode === "stroke") {
+      if (d.moved && d.points.length >= 4) { this.commitLine(d.points); this.cancelDraft(); return; } // a freehand stroke
+      this.clicks.push(d.points[0], d.points[1]); // a click: one more point of the line
+      this.host.renderer?.setDraft(this.clicks.length >= 4 ? this.clicks : null, this.tool === "road" ? 0x8a6d4b : 0x4f7fa3); this.host.redraw();
+      return;
     }
+    if (d.mode === "pan") { if (!d.moved && e2select(this.tool)) this.select(d.hit); return; }
+    if (!d.moved) return;
+    const f = this.feature(); if (!f) return;
+    if (d.mode === "move") this.apply(moveFeature(this.host.text(), f, d.dx, d.dy));
+    if (d.mode === "vertex") this.apply(moveVertex(this.host.text(), f, d.index, d.x, d.y));
   }
 
   private key(e: KeyboardEvent) {
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); this.undo(); return; }
-    if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); this.redo(); return; }
-    if (e.key === "Escape") { this.select(null); return; }
-    if ((e.key === "Delete" || e.key === "Backspace") && this.feature() && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.deleteSelected(); }
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
+    if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); this.undo(); return; }
+    if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); this.redo(); return; }
+    if (mod) return;
+    if (e.key === "Escape") { if (this.clicks.length) this.cancelDraft(); else if (this.tool !== "select") this.setTool("select"); else this.select(null); return; }
+    if (e.key === "Enter" && this.tool !== "select") { e.preventDefault(); this.finishDraft(); return; }
+    if (k === "v") return this.setTool("select");
+    if (k === "r") return this.setTool("river");
+    if (k === "o") return this.setTool("road");
+    if ((e.key === "Delete" || e.key === "Backspace") && this.feature()) { e.preventDefault(); this.deleteSelected(); }
   }
+
+  // ---- edits and history
 
   /** Apply an edit: save the old text for undo. A refused edit shows why. */
   apply(r: EditResult) {
-    if ("refused" in r) { new Notice(r.refused); this.host.renderer?.setSelection(this.feature()); this.host.redraw(); return; }
-    const before = this.host.text(); if (r.text === before) { this.host.renderer?.setSelection(this.feature()); this.host.redraw(); return; }
+    if ("refused" in r) { new Notice(r.refused); this.showSelection(); this.host.redraw(); return; }
+    const before = this.host.text(); if (r.text === before) { this.showSelection(); this.host.redraw(); return; }
     this.undoStack.push(before); if (this.undoStack.length > 200) this.undoStack.shift();
     this.redoStack = [];
     this.host.setText(r.text);
   }
   /** Another file was opened in this view: forget its selection and history. */
-  reset() { this.selected = null; this.undoStack = []; this.redoStack = []; this.host.renderer?.setSelection(null); this.renderPanel(); }
+  reset() { this.selected = null; this.undoStack = []; this.redoStack = []; this.cancelDraft(); this.host.renderer?.setSelection(null); this.renderPanel(); }
   undo() { const prev = this.undoStack.pop(); if (prev === undefined) return; this.redoStack.push(this.host.text()); this.host.setText(prev); }
   redo() { const next = this.redoStack.pop(); if (next === undefined) return; this.undoStack.push(this.host.text()); this.host.setText(next); }
 
@@ -109,7 +252,7 @@ export class MapEditor {
     p.toggle(!!f); if (!f) return;
     const head = p.createDiv({ cls: "zyx-maps-inspector-head" });
     head.createSpan({ text: TYPE_NAMES[f.type] ?? f.type });
-    const kind = f.attrs.kind ? ` · ${f.attrs.kind}` : "";
+    const kind = f.attrs.kind ? ` · ${f.attrs.kind.replace("-", " ")}` : "";
     head.createSpan({ cls: "zyx-maps-muted", text: kind + (f.section === "generated" ? " · generated" : f.section === "inherited" ? " · from the parent map" : "") });
     const close = head.createSpan({ cls: "zyx-maps-inspector-close" }); setIcon(close, "x"); close.onclick = () => this.select(null);
     const readOnly = f.section === "inherited";
@@ -123,8 +266,11 @@ export class MapEditor {
     for (let r = 1; r <= 5; r++) rank.createEl("option", { text: String(r), value: String(r) }).selected = r === f.rank;
     rank.onchange = () => this.apply(rerankFeature(this.host.text(), f, +rank.value));
     if (f.section === "generated") p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Generated: your changes are saved as overrides, and kept when the map is generated again." });
+    if (this.handlesFor(f)) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Drag a point to move it; Alt-click a point to remove it." });
     const buttons = p.createDiv({ cls: "zyx-maps-inspector-row" });
     if (!readOnly) { const del = buttons.createEl("button", { text: "Delete" }); del.onclick = () => this.deleteSelected(); }
     if (f.line > 0) { const go = buttons.createEl("button", { text: "Show in text" }); go.onclick = () => this.host.goToLine(f.line); }
   }
 }
+
+const e2select = (t: Tool) => t === "select";

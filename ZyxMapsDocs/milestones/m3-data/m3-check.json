@@ -11,7 +11,7 @@
   {
    "name": "drag moves it (override with at=)",
    "saved": true,
-   "ms": 1866,
+   "ms": 1867,
    "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
    "selected": "generated.settlement.12",
    "panel": true,
@@ -57,6 +57,57 @@
   {
    "name": "Ctrl+Y redoes",
    "redone": true
+  },
+  {
+   "name": "River tool: a freehand stroke becomes river_1 in the water layer",
+   "river1": true,
+   "points": 7,
+   "named": "the Orgotai",
+   "selected": "river_1",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Road tool: three clicks and Enter make road_1 (kind=path) in the roads layer",
+   "road1": true,
+   "line": "road_1 is road(kind=path):",
+   "selected": "road_1",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Flow downhill: one click makes river_2 that runs to the sea",
+   "river2": true,
+   "points": 22,
+   "endsInSea": true,
+   "selected": "river_2",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
+  },
+  {
+   "name": "Drag a point of river_1, then Alt-click removes it",
+   "vertexMoved": true,
+   "pointsBefore": 7,
+   "pointsAfter": 6,
+   "selected": "river_1",
+   "panel": true,
+   "problems": [],
+   "source": "worker"
   }
- ]
+ ],
+ "altClick": {
+  "at": [
+   830.0000000000001,
+   509.4250030517577
+  ],
+  "expected": [
+   830,
+   509.4250030517578
+  ],
+  "handles": true,
+  "selected": "river_1"
+ }
 }

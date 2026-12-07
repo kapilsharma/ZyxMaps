@@ -144,3 +144,43 @@ test("map edits on the author's own features change the file in place; inherited
   const coast = buildModel(parse(CITY).doc).features.find((f) => f.section === "inherited")!;
   assert.ok("refused" in moveFeature(CITY, coast, 1, 1));
 });
+
+test("freehand strokes are simplified; straight runs collapse, corners stay", async () => {
+  const { simplifyOpen } = await import("../src/engine/geometry/simplify.ts");
+  const stroke: number[] = []; for (let i = 0; i <= 50; i++) stroke.push(i, 0.1 * Math.sin(i)); for (let i = 1; i <= 50; i++) stroke.push(50, i);
+  const s = simplifyOpen(stroke, 0.5);
+  assert.deepEqual(s, [0, 0, 50, 0.1 * Math.sin(50), 50, 50].map((v) => v));
+});
+
+test("flow downhill: from high ground the path runs down to the sea", async () => {
+  const { heightGrid, downhillPath } = await import("../src/engine/geometry/downhill.ts");
+  const { generate } = await import("../src/engine/generate/pipeline.ts");
+  const INTENT = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Intent/intent-world.zyxm"), "utf8");
+  const m = buildModel(parse(INTENT).doc); const t = generate(m).terrain;
+  const grid = heightGrid(t, m.width, m.height);
+  // start at the highest land cell
+  let best = 0; for (let i = 0; i < t.height.length; i++) if (t.height[i] > t.height[best]) best = i;
+  const [x, y] = [t.polys[t.starts[best]], t.polys[t.starts[best] + 1]];
+  const p = downhillPath(grid, x, y);
+  assert.ok(p.length >= 8, `${p.length / 2} points`);
+  const at = (k: number) => Math.floor(p[k + 1] / grid.cell) * grid.cols + Math.floor(p[k] / grid.cell);
+  assert.ok(grid.h[at(p.length - 2)] < 20, "ends in the sea");
+  for (let k = 4; k < p.length; k += 2) assert.ok(grid.filled[at(k)] <= grid.filled[at(k - 2)] + 1e-6, "never climbs (over filled depressions)");
+  assert.deepEqual(downhillPath(grid, 5, 5), [], "no river from the sea");
+});
+
+test("a drawn line goes into its layer with a fresh id; its points can be moved and removed", async () => {
+  const { addLine, moveVertex, removeVertex } = await import("../src/engine/format/featureEdit.ts");
+  const a = addLine(THETTANA, "river", [1000, 500, 1050, 540, 1100, 600]);
+  assert.equal(a.id, "river_1");
+  assert.match(a.text, /water is layer\(\):[\s\S]*\n  river_1 is river\(\):\n    1000,500 1050,540 1100,600\n/);
+  const b = addLine(a.text, "road", [10, 10, 20, 20], [["kind", "sea-route"]]);
+  assert.equal(b.id, "road_1"); assert.match(b.text, /\nroads is layer\(\):\n  road_1 is road\(kind=sea-route\):\n    10,10 20,20\n/);
+  valid(b.text);
+  const m = buildModel(parse(b.text).doc); const r = m.features.find((f) => f.id === "river_1")!;
+  const c = (moveVertex(b.text, r, 1, 1060, 545) as { text: string }).text;
+  assert.match(c, /river_1 is river\(\):\n    1000,500 1060,545 1100,600\n/);
+  const r2 = buildModel(parse(c).doc).features.find((f) => f.id === "river_1")!;
+  assert.match((removeVertex(c, r2, 1) as { text: string }).text, /river_1 is river\(\):\n    1000,500 1100,600\n/);
+  assert.ok("refused" in removeVertex(b.text, m.features.find((f) => f.id === "road_1")!, 0), "a line keeps at least 2 points");
+});

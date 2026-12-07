@@ -39,7 +39,7 @@ export class PixiRenderer implements MapRenderer {
   private screen = new Container();
   /** Selection highlight, drawn in screen space over everything. */
   private overlay = new Graphics();
-  private selection: { f: Feature; dx: number; dy: number } | null = null;
+  private selection: { f: Feature; dx: number; dy: number; handles: boolean } | null = null;
   private items: ScreenItem[] = [];
   private model: MapModel | null = null;
   private fitScale = 1;
@@ -203,10 +203,20 @@ export class PixiRenderer implements MapRenderer {
   }
 
   /** Highlight a feature, optionally shifted by (dx, dy) map units while it is being dragged. */
-  setSelection(f: Feature | null, dx = 0, dy = 0) { this.selection = f ? { f, dx, dy } : null; }
+  setSelection(f: Feature | null, dx = 0, dy = 0, handles = false) { this.selection = f ? { f, dx, dy, handles } : null; }
+  /** A line being drawn (map units), with the points clicked so far marked. */
+  setDraft(points: number[] | null, color = 0x2f80ed) { this.draft = points && points.length >= 2 ? { points, color } : null; }
+  private draft: { points: number[]; color: number } | null = null;
 
   private drawSelection(cam: Camera) {
-    const o = this.overlay; o.clear(); const sel = this.selection; if (!sel) return;
+    const o = this.overlay; o.clear();
+    if (this.draft) {
+      const d = this.draft; const pts: number[] = [];
+      for (let i = 0; i < d.points.length; i += 2) pts.push((d.points[i] - cam.ox) * cam.scale, (d.points[i + 1] - cam.oy) * cam.scale);
+      o.poly(pts, false).stroke({ width: 4, color: 0xffffff, alpha: 0.7 }).poly(pts, false).stroke({ width: 2, color: d.color });
+      if (d.points.length <= 400) for (let i = 0; i < pts.length; i += 2) o.circle(pts[i], pts[i + 1], 3).fill(d.color);
+    }
+    const sel = this.selection; if (!sel) return;
     const { f, dx, dy } = sel; const s = cam.scale;
     const X = (x: number) => (x + dx - cam.ox) * s, Y = (y: number) => (y + dy - cam.oy) * s;
     const color = 0x2f80ed;
@@ -218,6 +228,7 @@ export class PixiRenderer implements MapRenderer {
     const pts: number[] = []; for (let i = 0; i < f.points.length; i += 2) pts.push(X(f.points[i]), Y(f.points[i + 1]));
     o.poly(pts, f.kind === "area").stroke({ width: 4, color: 0xffffff, alpha: 0.8 });
     o.poly(pts, f.kind === "area").stroke({ width: 2, color });
+    if (sel.handles) for (let i = 0; i < pts.length; i += 2) o.rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).fill(0xffffff).rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).stroke({ width: 1.5, color });
   }
 
   draw(cam: Camera, now: number): boolean {

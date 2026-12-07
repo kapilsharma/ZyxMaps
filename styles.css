@@ -24,3 +24,7 @@
 .zyx-maps-inspector input[type=text] { width: 100%; }
 .zyx-maps-inspector-row { display: flex; gap: 6px; align-items: center; }
 .zyx-maps-inspector-note { font-size: var(--font-ui-smaller); }
+.zyx-maps-toolbar { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-s); z-index: 2; }
+.zyx-maps-toolbar .is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+.zyx-maps-tool-options { position: absolute; top: 10px; left: 56px; padding: 6px 10px; border-radius: 8px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-s); z-index: 2; font-size: var(--font-ui-small); }
+.zyx-maps-hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: var(--background-primary); color: var(--text-muted); font-size: var(--font-ui-smaller); z-index: 1; pointer-events: none; }

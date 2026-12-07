@@ -63,6 +63,58 @@ try {
   step("Ctrl+Z four times restores the file", { undone, ...(await state()) });
   await key("y", "KeyY", 89, 2); const redone = await waitSaved((t) => t !== original);
   step("Ctrl+Y redoes", { redone });
+
+  // ---- slice 3.2: lines
+  // zoom to Aurelan's middle (land), and find screen points on land around it
+  await c.eval(`const v = window.__v; v.mapEditor.select(null); v.fit(); const a = v.model.features.find(f => f.id === 'aurelan'); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < a.points.length; i += 2) { x0 = Math.min(x0, a.points[i]); x1 = Math.max(x1, a.points[i]); y0 = Math.min(y0, a.points[i + 1]); y1 = Math.max(y1, a.points[i + 1]); } window.__box = [x0, y0, x1, y1]; const [sx, sy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.zoomAt(2.5, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true;`);
+  await sleep(500);
+  // a screen point on land near a fraction (fx, fy) of Aurelan's box
+  const landAt = (fx, fy) => c.eval(`const v = window.__v; const a = v.model.features.find(f => f.id === 'aurelan'); const [x0, y0, x1, y1] = window.__box; const inside = (x, y) => { let c = false; const p = a.points, n = p.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { if ((p[i*2+1] > y) !== (p[j*2+1] > y) && x < (p[j*2] - p[i*2]) * (y - p[i*2+1]) / (p[j*2+1] - p[i*2+1]) + p[i*2]) c = !c; } return c; };
+    let wx = x0 + (x1 - x0) * ${fx}, wy = y0 + (y1 - y0) * ${fy}; for (let k = 0; k < 200 && !inside(wx, wy); k++) { wx += (x1 - x0) * 0.01; } const [sx, sy] = v.cam.toScreen(wx, wy); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
+  // 7. freehand river
+  await key("r", "KeyR", 82);
+  let [ax, ay] = await landAt(0.1, 0.4);
+  await mouse("mousePressed", ax, ay, 1); for (let k = 1; k <= 20; k++) await mouse("mouseMoved", ax + k * 6, ay + k * 4 + 8 * Math.sin(k / 3), 1); await mouse("mouseReleased", ax + 120, ay + 80);
+  const river1 = await waitSaved((t) => /\n  river_1 is river\(\):\n    /.test(t));
+  step("River tool: a freehand stroke becomes river_1 in the water layer", { river1, points: (await c.eval(`return window.__v.model.features.find(f => f.id === 'river_1')?.points.length / 2`)), named: await c.eval(`return window.__v.model.features.find(f => f.id === 'river_1')?.label`), ...(await state()) });
+  // 8. a path by clicks + Enter
+  await key("o", "KeyO", 79);
+  await c.eval(`const v = window.__v; v.mapEditor.roadKind = 'path';`);
+  const [bx, by] = await landAt(0.2, 0.7);
+  for (const [dx, dy] of [[0, 0], [60, -20], [130, 10]]) { await mouse("mousePressed", bx + dx, by + dy, 1); await mouse("mouseReleased", bx + dx, by + dy); await sleep(80); }
+  await key("Enter", "Enter", 13);
+  const road1 = await waitSaved((t) => /\n  road_1 is road\(kind=path\):\n    \S+ \S+ \S+\n/.test(t));
+  step("Road tool: three clicks and Enter make road_1 (kind=path) in the roads layer", { road1, line: fileText().split("\n").find((l) => l.includes("road_1 is road"))?.trim(), ...(await state()) });
+  await shot("lines.png");
+  // 9. flow downhill from the highest ground
+  await key("r", "KeyR", 82);
+  await c.eval(`window.__v.mapEditor.flowDownhill = true;`);
+  const [hx, hy] = await c.eval(`const v = window.__v; const t = v.model.terrain; let best = 0; for (let i = 0; i < t.height.length; i++) if (t.height[i] > t.height[best]) best = i; const x = t.polys[t.starts[best]], y = t.polys[t.starts[best] + 1]; v.fit(); const [sx, sy] = v.cam.toScreen(x, y); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
+  await sleep(300);
+  await mouse("mousePressed", hx, hy, 1); await mouse("mouseReleased", hx, hy);
+  const river2 = await waitSaved((t) => /\n  river_2 is river\(\):\n    /.test(t));
+  const endsInSea = await c.eval(`const v = window.__v; const r = v.model.features.find(f => f.id === 'river_2'); if (!r) return null; const x = r.points[r.points.length - 2], y = r.points[r.points.length - 1]; return !v.model.features.some(f => f.type === 'landmass' && f.kind === 'area' && (() => { let c = false; const p = f.points, n = p.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { if ((p[i*2+1] > y) !== (p[j*2+1] > y) && x < (p[j*2] - p[i*2]) * (y - p[i*2+1]) / (p[j*2+1] - p[i*2+1]) + p[i*2]) c = !c; } return c; })());`);
+  step("Flow downhill: one click makes river_2 that runs to the sea", { river2, points: await c.eval(`return window.__v.model.features.find(f => f.id === 'river_2')?.points.length / 2`), endsInSea, ...(await state()) });
+  await shot("downhill.png");
+  // 10. select river_1, zoom in, drag its second point; 11. Alt-click removes a point
+  await key("v", "KeyV", 86);
+  await c.eval(`const v = window.__v; const r = v.model.features.find(f => f.id === 'river_1'); v.mapEditor.select(r); const [sx, sy] = v.cam.toScreen(r.points[2], r.points[3]); v.cam.zoomAt(4, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.mapEditor.zoomed(); v.dirty = true;`);
+  await sleep(300);
+  const before = fileText().split("\n").find((l, i, all) => all[i - 1]?.includes("river_1 is river"))?.trim();
+  const [px, py] = await c.eval(`const v = window.__v; const r = v.model.features.find(f => f.id === 'river_1'); const [sx, sy] = v.cam.toScreen(r.points[2], r.points[3]); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
+  await mouse("mousePressed", px, py, 1); for (let k = 1; k <= 5; k++) await mouse("mouseMoved", px + k * 6, py - k * 6, 1); await mouse("mouseReleased", px + 30, py - 30);
+  const vertexMoved = await waitSaved((t) => t.split("\n").find((l, i, all) => all[i - 1]?.includes("river_1 is river"))?.trim() !== before);
+  await sleep(500);
+  const nBefore = await c.eval(`return window.__v.model.features.find(f => f.id === 'river_1').points.length / 2`);
+  // Alt-click the point where it is now (read from the model, not assumed)
+  const [qx, qy, handles, sel] = await c.eval(`const v = window.__v; const r = v.model.features.find(f => f.id === 'river_1'); const [sx, sy] = v.cam.toScreen(r.points[2], r.points[3]); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy, v.mapEditor.handlesFor(r), v.mapEditor.selected];`);
+  report.altClick = { at: [qx, qy], expected: [px + 30, py - 30], handles, selected: sel };
+  await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: qx, y: qy, button: "left", buttons: 1, clickCount: 1, modifiers: 1 });
+  await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: qx, y: qy, button: "left", buttons: 0, clickCount: 1, modifiers: 1 });
+  await sleep(2500);
+  const nAfter = await c.eval(`return window.__v.model.features.find(f => f.id === 'river_1').points.length / 2`);
+  step("Drag a point of river_1, then Alt-click removes it", { vertexMoved, pointsBefore: nBefore, pointsAfter: nAfter, ...(await state()) });
+  await shot("vertex.png");
 } finally {
   fs.writeFileSync(path.join(OUT, "m3-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

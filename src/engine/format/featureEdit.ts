@@ -3,7 +3,7 @@
 // Engine code: no Obsidian, no DOM.
 import type { Feature } from "../model/map.ts";
 import { anchorOf, translated } from "../geometry/hit.ts";
-import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted } from "./edit.ts";
+import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer } from "./edit.ts";
 
 export type EditResult = { text: string } | { refused: string };
 
@@ -47,4 +47,47 @@ export function deleteFeatureOnMap(text: string, f: Feature): EditResult {
   const g = guard(f); if (g) return { refused: g };
   if (f.section === "generated") return { text: deleteGenerated(text, f.id, anchorOf(f)!) };
   return { text: deleteFeature(text, f.id) };
+}
+
+/** The layer new lines of a type go into. */
+const LINE_LAYER: Record<string, string> = { river: "water", road: "roads", route: "story", wall: "streets" };
+
+/** A free id for a new feature: `river_1`, `road_2`, ... */
+export function freeId(text: string, base: string): string {
+  const ids = new Set([...text.matchAll(/^\s*([A-Za-z_][\w-]*) is /gm)].map((m) => m[1]));
+  for (let n = 1; ; n++) if (!ids.has(`${base}_${n}`)) return `${base}_${n}`;
+}
+
+/** Add a hand-drawn line (river, road, sea route, ...) to its layer, unnamed: generation names it like any other place. */
+export function addLine(text: string, type: string, points: number[], attrs: [string, string][] = []): { text: string; id: string } {
+  const id = freeId(text, type.replace(/-/g, "_"));
+  const head = `${id} is ${type}(${attrs.map(([k, v]) => `${k}=${v}`).join(", ")}):`;
+  const lines = [head, ...coordLinesFor(points)];
+  return { text: addToLayer(text, LINE_LAYER[type] ?? "drawn", lines), id };
+}
+
+function coordLinesFor(points: number[]): string[] {
+  const out: string[] = []; const r = (v: number) => String(Math.round(v * 10) / 10);
+  for (let i = 0; i < points.length; i += 16) { const seg: string[] = []; for (let k = i; k < Math.min(points.length, i + 16); k += 2) seg.push(r(points[k]) + "," + r(points[k + 1])); out.push("  " + seg.join(" ")); }
+  return out;
+}
+
+/** Move one point of a line or area (index = point number). */
+export function moveVertex(text: string, f: Feature, index: number, x: number, y: number): EditResult {
+  const p = f.points.slice(); p[index * 2] = x; p[index * 2 + 1] = y;
+  return setFeaturePoints(text, f, p);
+}
+
+/** Remove one point of a line (keeps at least 2) or area (keeps at least 3). */
+export function removeVertex(text: string, f: Feature, index: number): EditResult {
+  const min = f.kind === "area" ? 3 : 2;
+  if (f.points.length / 2 <= min) return { refused: `A ${f.kind === "area" ? "shape needs at least 3" : "line needs at least 2"} points.` };
+  const p = f.points.slice(); p.splice(index * 2, 2);
+  return setFeaturePoints(text, f, p);
+}
+
+function setFeaturePoints(text: string, f: Feature, points: number[]): EditResult {
+  const g = guard(f); if (g) return { refused: g };
+  if (f.section === "generated") return { text: upsertOverride(text, f.id, anchorOf(f)!, [], points) };
+  return { text: setPoints(text, f.id, points) };
 }
