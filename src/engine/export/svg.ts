@@ -5,6 +5,7 @@ import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
 import { ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
+import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const n = (v: number) => String(Math.round(v * 100) / 100);
@@ -21,7 +22,7 @@ function reliefSvg(m: MapModel, vis: Feature[]): string {
   return [blur, `<clipPath id="land-clip">${clip}</clipPath>`, `<g clip-path="url(#land-clip)"><g id="relief" filter="url(#relief-blur)" stroke="none">`, ...cells, `</g></g>`].join("\n");
 }
 
-export interface SvgOptions { style?: Style; /** Width the export is meant to be viewed at, in px; sets stroke and label sizes. Default 1600. */ pxWidth?: number; /** Show every rank (default: the ranks visible when the whole map fits). */ allRanks?: boolean; title?: string; }
+export interface SvgOptions { style?: Style; /** Width the export is meant to be viewed at, in px; sets stroke and label sizes. Default 1600. */ pxWidth?: number; /** Show every rank (default: the ranks visible when the whole map fits). */ allRanks?: boolean; title?: string; /** Custom stamps, SVG text by "set/symbol"; others fall back to a built-in symbol of the same name. */ stamps?: Record<string, string>; }
 
 export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   const s = o.style ?? ATLAS; const W = m.width, H = m.height;
@@ -62,6 +63,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     }
     out.push(`</g>`);
   }
+  out.push(...stampsSvg(m, vis, o.stamps ?? {}));
   // points
   const shown = (f: Feature) => o.allRanks || s.rankZoom[f.rank - 1] <= 1;
   const points = vis.filter((f) => f.kind === "point" && (f.type === "settlement" || f.type === "marker") && shown(f));
@@ -87,4 +89,28 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   if (labels.length) out.push(`<g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="${s.halo}" stroke-width="${n(3 * px)}" stroke-linejoin="round">`, ...labels, `</g>`);
   out.push(`</svg>`);
   return out.join("\n") + "\n";
+}
+
+/** Stamps: each symbol used is defined once and placed with <use>, lower symbols in front. */
+function stampsSvg(m: MapModel, vis: Feature[], custom: Record<string, string>): string[] {
+  const placed: { id: string; x: number; y: number; h: number }[] = []; const defs = new Map<string, string>();
+  for (const f of vis) {
+    if (f.type !== "stamp" || f.kind !== "points") continue;
+    const sym = f.attrs.symbol ?? ""; const key = f.attrs.set ? f.attrs.set + "/" + sym : sym;
+    const id = "zyx-stamp-" + key.replace(/[^\w-]/g, "_");
+    if (!defs.has(id)) {
+      const svg = f.attrs.set ? custom[key] : undefined; const parts = SYMBOLS[sym];
+      if (svg) defs.set(id, `<image x="-0.5" y="-1" width="1" height="1" preserveAspectRatio="xMidYMax meet" href="${esc("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg))}"/>`);
+      else if (parts) defs.set(id, parts.map((p) => `<${p.closed ? "polygon" : "polyline"} points="${pts(p.pts)}" fill="${p.fill ?? "none"}"${p.stroke ? ` stroke="${p.stroke}" stroke-width="${p.width ?? 0.05}" stroke-linecap="round" stroke-linejoin="round"` : ""}/>`).join(""));
+      else defs.set(id, `<circle cx="0" cy="-0.5" r="0.25" fill="none" stroke="#b0306a" stroke-width="0.08"/>`);
+    }
+    const s = stampSize(f, m);
+    for (let i = 0; i < f.points.length; i += 2) placed.push({ id, x: f.points[i], y: f.points[i + 1], h: s * stampJitter(f.points[i], f.points[i + 1]) });
+  }
+  if (!placed.length) return [];
+  placed.sort((a, b) => a.y - b.y);
+  const out = [`<defs>`]; for (const [id, body] of defs) out.push(`<symbol id="${id}" viewBox="-0.5 -1 1 1" overflow="visible">${body}</symbol>`); out.push(`</defs>`, `<g id="stamps">`);
+  for (const p of placed) out.push(`<use href="#${p.id}" x="${n(p.x - p.h / 2)}" y="${n(p.y - p.h)}" width="${n(p.h)}" height="${n(p.h)}"/>`);
+  out.push(`</g>`);
+  return out;
 }

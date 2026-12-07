@@ -16,7 +16,7 @@ Rules from the ADRs:
 | 3.1 | Select and edit | Text-edit engine (set an attribute, move points, replace a feature's points, delete, add a feature to a layer, add or update an override); hit-testing; selection highlight; an inspector to rename, re-rank and delete; drag to move; undo and redo of map edits; edits to generated features written as overrides with `at=`; generated content kept on screen while the next generation runs | Done |
 | 3.2 | Lines | Draw rivers (taper; optional snap to flow downhill) and roads, paths and sea routes by type (D2, D4); freehand strokes simplified; edit the points of a line or area | Done |
 | 3.3 | Land and water brush | Paint land and water (D1), merged with the shapes under it by polygon operations; the same brush for forests and districts | Done |
-| 3.4 | Stamps and scatter | Mountains, hills and forests as stamps and scatter brushes (D3); custom stamp sets, possibly drawn in Zyxd (D8) | |
+| 3.4 | Stamps and scatter | Mountains, hills and forests as stamps and scatter brushes (D3); custom stamp sets as SVG files in the project (D8) | Done |
 | 3.5 | Labels and regions | Place labels, including along a curve (D6); borders and named regions (D5, Should) | |
 | 3.6 | Acceptance | Hand edits survive regeneration on Thettana: edit, change the seed or intent, regenerate, check every edit (the experiment ADR 0006 asks for) | |
 
@@ -41,6 +41,12 @@ Rules from the ADRs:
 - **Brush** (B): targets Land, Water, Forest and Clear forest (on city and district maps also District and Clear district). Alt paints the opposite target. The size is in screen pixels (4–120; `[` and `]` change it), so the brush feels the same at any zoom. A stroke is one edit and one undo step. Nothing is painted past the edge of the map.
 - **What a stroke changes:** painting land joins every landmass it touches. The largest keeps its id and the others are merged into it (removed). Land painted in open sea becomes a new `landmass_N` in the `terrain` layer, unnamed, so generation names it. Painting water cuts landmasses. A piece cut off becomes a new landmass, and water painted inside land becomes a lake (`lake_N is sea(kind=lake)`), or grows a lake it touches. Land painted over a lake shrinks or removes it. The author's shapes get new points; generated ones get an override with points (ADR 0006).
 - **Drawn islands keep the generated world.** Until now, any hand-drawn landmass made generation start from plain sea instead of a template, so one painted island would have wiped a generated world. Now a world counts as drawn by hand only when its drawn land covers at least 8 % of the map and no landmass is asked for without points. Thettana is unchanged. Generator version 0.2.1.
+- **Stamps are a new feature type, `stamp`** (slice 3.4): one symbol at a group of points, so a scattered forest is one statement with a block of points, not a line per tree:
+  `stamp_1 is stamp(symbol=mountain, size=24):` followed by its points. `size` is the symbol's height in map units; each symbol varies by ±15 %, hashed from its position, so it looks hand-placed and is the same every time. Built-in symbols: mountain, snowy-mountain, hill, volcano, tree, pine, palm and reeds. They are drawn as vector shapes, identical in the editor and the SVG export, with lower symbols drawn in front. An unknown built-in symbol is error ZYXM035, with a suggestion. `symbol` and `set` take a bare word or quoted text. Stamp groups show at every zoom, like range lines. They get no generated name, but the author can name one (rank 3 by default).
+- **Custom stamp sets are SVG files** (D8): `stamps/<set>/<symbol>.svg` in the project folder, used as `stamp(set=desert, symbol=dune)`. The PRD said "possibly drawn in zyxd"; Zyxd and most drawing tools export SVG, so SVG is the common ground and needs no Zyxd renderer here. The editor lists a project's sets under "Your stamps", turns each file into a 256 px texture, and redraws it when the file changes. The SVG export embeds the file. A missing file falls back to the built-in symbol of the same name, or a ring.
+- **Stamp tool** (S): a click places one symbol; a drag places a row along the stroke, spaced at 0.8 of the symbol's height, as for a mountain range. With *Scatter*, a drag spreads symbols over the brush area, at least 0.8 heights apart and never on top of other stamps. A scatter that starts on land keeps to land. Alt-drag erases the symbols under the brush. New symbols join the author's group of the same symbol, set and size if it has a symbol within 4 heights, and otherwise start a new group in the `stamps` layer. A selected group shows a ring per symbol: drag one to move it, or Alt-click it to remove it.
+- **Placing stamps never regenerates the map:** the cache key leaves out stamp statements (with their points) and layer header lines, since generation reads neither.
+- **A drawing error no longer looks like missing WebGL:** the view showed "needs WebGL" for any error during its first draw, which wiped the map element. The check caught this when the stamp code passed nothing to `addChild` on a map without stamps. The message now appears only when WebGL itself fails.
 
 ## Results (slice 3.1)
 
@@ -95,3 +101,23 @@ Same check, continued (real mouse and keyboard events in a sandboxed Obsidian).
 Open points:
 - Land painted onto a generated landmass is drawn with the land colour, but gets no relief or biome until that ground is generated: overrides change the outline only, after generation. Painting on a landmass named in the file writes its points, which makes it hand-drawn, and the terrain follows.
 - Merging two landmasses keeps the larger one's id and drops the other, with its name. Anything that refers to the dropped one (`on=`, `near=`) then shows as a broken reference.
+
+## Results (slice 3.4)
+
+Same check, continued (real mouse and keyboard events in a sandboxed Obsidian).
+
+| Step | Result |
+| --- | --- |
+| S, mountain, a drag across Aurelan | `stamp_1 is stamp(symbol=mountain, size=…):` with 7 symbols in a new `stamps` layer; no regeneration (generation result from memory) |
+| A click beside the row | The same group, now 8 symbols |
+| Scatter pines, a drag | `stamp_2` (pine) with 16 symbols, all on land ([screenshot](m3-data/stamps.png)); before the land rule, a stroke on a coast put 49, many in the sea |
+| Alt-drag over them | 16 become 15 |
+| `stamps/desert/dune.svg` written into the project | Listed under the stamp symbols; a click places `stamp_3 is stamp(set=desert, symbol=dune, size=…)`, drawn from the file ([screenshot](m3-data/stamp-custom.png)) |
+| Export as SVG | Mountain, pine and the custom dune are each defined once and placed 24 times with `<use>`; the dune's SVG is embedded |
+| Problems | None at any step |
+| Engine tests | 83 pass, incl. 7 for stamps: the feature and its errors, grouping, scatter spacing and repeatability, erasing, hit-testing and per-symbol edits, export, and no regeneration or generated name |
+
+Open points:
+- Generated mountain ranges still show only as relief and line marks. Drawing generated ranges with mountain symbols at close zoom (Z1) would reuse these symbols.
+- Built-in symbols are drawn after custom sprites are loaded but in their own layer, so a custom symbol and a built-in one do not overlap in strict front-to-back order.
+- Symbol colours are fixed in the engine; they should come from the map style once styles are chosen (M5).

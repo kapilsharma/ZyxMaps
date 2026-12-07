@@ -38,7 +38,8 @@ try {
   const t0 = Date.now(); const saved = await waitSaved((t) => new RegExp(`edit ${target.replace(/\./g, "\\.")}\\(at="[^"]+", x=`).test(t));
   step("drag moves it (override with at=)", { saved, ms: Date.now() - t0, line: fileText().split("\n").find((l) => l.includes(`edit ${target}(`))?.trim(), ...(await state()) });
   // 3. rename in the inspector
-  await c.eval(`const i = window.__v.contentEl.querySelector('.zyx-maps-inspector input'); i.focus(); i.select();`);
+  const noInput = await c.eval(`const i = window.__v.contentEl.querySelector('.zyx-maps-inspector input'); if (!i) return [window.__v.mapEl.innerText.slice(0, 300), window.__v.contentEl.innerHTML.slice(0, 800), document.querySelectorAll('.zyx-maps-inspector').length, window.__v === app.workspace.activeLeaf.view]; i.focus(); i.select(); return null;`);
+  if (noInput) { console.log("inspector without input:", JSON.stringify(noInput)); throw new Error("no inspector input"); }
   await c.send("Input.insertText", { text: "Brightwater" }); await key("Enter", "Enter", 13);
   const renamed = await waitSaved((t) => t.includes('name="Brightwater"'));
   step("rename in the inspector", { renamed, line: fileText().split("\n").find((l) => l.includes(`edit ${target}(`))?.trim(), ...(await state()) });
@@ -163,6 +164,57 @@ try {
   const nowText = fileText(); await key("z", "KeyZ", 90, 2);
   const undoOne = await waitSaved((t) => t !== nowText);
   step("Ctrl+Z undoes one stroke", { undoOne, lake1Still: fileText().includes("lake_1 is sea") });
+
+  // ---- slice 3.4: stamps and scatter
+  const group = (id) => c.eval(`const f = window.__v.model.features.find(f => f.id === ${JSON.stringify(id)}); return f ? { points: f.points.length / 2, symbol: f.attrs.symbol, set: f.attrs.set ?? null } : null`);
+  // a custom stamp set in the project: stamps/desert/dune.svg (D8)
+  fs.mkdirSync(path.join(VAULT, "TestMaps/Intent/stamps/desert"), { recursive: true });
+  fs.writeFileSync(path.join(VAULT, "TestMaps/Intent/stamps/desert/dune.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><path d="M2 19 Q14 2 24 10 Q30 14 38 19 Z" fill="#e6c98a" stroke="#8a6a3a" stroke-width="1.5"/></svg>`);
+  await c.eval(`const v = window.__v; v.mapEditor.select(null); v.fit(); const a = v.model.features.find(f => f.id === 'aurelan'); const [x0, y0, x1, y1] = window.__box; const [sx, sy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.zoomAt(2.5, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true;`);
+  await sleep(500);
+  await key("s", "KeyS", 83);
+  await c.eval(`const e = window.__v.mapEditor; e.stampSymbol = 'mountain'; e.stampSize = 28; e.scatter = false;`);
+  // 17. a row of mountains: drag
+  const [mx, my] = await landAt(0.3, 0.3);
+  await mouse("mousePressed", mx, my, 1); for (let k = 1; k <= 12; k++) await mouse("mouseMoved", mx + k * 12, my + k * 4, 1); await mouse("mouseReleased", mx + 144, my + 48);
+  const row = await waitSaved((t) => t.includes("stamp_1 is stamp(symbol=mountain, size="));
+  step("Stamp: a drag places a row of mountains (stamp_1 in the stamps layer)", { row, ...(await group("stamp_1")), ...(await state()) });
+  // 18. one click next to it joins the same group
+  await sleep(300);
+  await mouse("mousePressed", mx + 170, my + 40, 1); await mouse("mouseReleased", mx + 170, my + 40);
+  await sleep(1500);
+  step("Stamp: a click beside the row adds one symbol to the same group", { ...(await group("stamp_1")), ...(await state()) });
+  // 19. scatter pines
+  await c.eval(`const e = window.__v.mapEditor; e.stampSymbol = 'pine'; e.stampSize = 18; e.scatter = true; e.brushSize = 50;`);
+  const [px2, py2] = await landAt(0.35, 0.6);
+  await mouse("mousePressed", px2, py2, 1); for (let k = 1; k <= 10; k++) await mouse("mouseMoved", px2 + k * 10, py2 - k * 3, 1); await mouse("mouseReleased", px2 + 100, py2 - 30);
+  const scattered = await waitSaved((t) => t.includes("stamp_2 is stamp(symbol=pine, size="));
+  await sleep(500);
+  const pinesBefore = (await group("stamp_2"))?.points;
+  step("Stamp, Scatter: a drag spreads pines over the brush (stamp_2)", { scattered, ...(await group("stamp_2")), ...(await state()) });
+  await shot("stamps.png");
+  // 20. Alt-drag erases some of them
+  await c.eval(`window.__v.mapEditor.brushSize = 25;`);
+  await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: px2 + 40, y: py2 - 12, button: "left", buttons: 1, clickCount: 1, modifiers: 1 });
+  for (let k = 1; k <= 4; k++) await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: px2 + 40 + k * 8, y: py2 - 12, button: "left", buttons: 1, modifiers: 1 });
+  await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: px2 + 72, y: py2 - 12, button: "left", buttons: 0, clickCount: 1, modifiers: 1 });
+  await sleep(1500);
+  step("Stamp, Alt-drag: erases the symbols under the brush", { before: pinesBefore, after: (await group("stamp_2"))?.points, ...(await state()) });
+  // 21. a custom stamp from the project's stamps folder
+  await c.eval(`const e = window.__v.mapEditor; e.stampSymbol = 'desert/dune'; e.stampSize = 30; e.scatter = false; e.setTool('stamp');`);
+  const listed = await c.eval(`return [...window.__v.contentEl.querySelectorAll('.zyx-maps-tool-options option')].map(o => o.value).includes('desert/dune')`);
+  const [dx2, dy2] = await c.eval(`const b = window.__v.mapEl.getBoundingClientRect(); return [b.left + b.width * 0.6, b.top + b.height * 0.5];`); // stamps go anywhere, land or sea
+  await mouse("mousePressed", dx2, dy2, 1); await mouse("mouseReleased", dx2, dy2);
+  const custom = await waitSaved((t) => t.includes("stamp_3 is stamp(set=desert, symbol=dune, size="));
+  await sleep(1500);
+  const loaded = await c.eval(`const t = window.__v.renderer.stampTextures.get('desert/dune'); return !!t && typeof t.then !== 'function' && t !== null`);
+  step("Custom stamp: stamps/desert/dune.svg is listed, placed and drawn", { listed, custom, textureLoaded: loaded, ...(await state()) });
+  await c.eval(`const v = window.__v; const f = v.model.features.find(f => f.id === 'stamp_3'); const [sx, sy] = v.cam.toScreen(f.points[0], f.points[1]); v.cam.zoomAt(3, sx, sy); v.dirty = true;`); await sleep(400);
+  await shot("stamp-custom.png");
+  // 22. SVG export embeds the stamps
+  await c.eval(`await window.__v.exportSvg();`); await sleep(500);
+  const svgOut = fs.readFileSync(path.join(VAULT, MAP.replace(/\.zyxm$/, ".svg")), "utf8");
+  step("SVG export: built-in symbols and the custom one are embedded", { mountain: svgOut.includes('id="zyx-stamp-mountain"'), pine: svgOut.includes('id="zyx-stamp-pine"'), dune: svgOut.includes('id="zyx-stamp-desert_dune"') && svgOut.includes("data:image/svg+xml"), uses: (svgOut.match(/<use /g) ?? []).length });
 } finally {
   fs.writeFileSync(path.join(OUT, "m3-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

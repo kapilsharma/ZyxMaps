@@ -86,6 +86,7 @@ Names are unique across the whole file; layers do not create a new name scope.
 | `label` | text on the map | the text first, then `x`, `y` or `along`; `size` | none |
 | `marker` | point of interest | `x`, `y`, `icon`, `text` | point |
 | `district`, `wall`, `building` | city and district maps only | `kind` | area / line |
+| `stamp` | map symbols (added in M3): one symbol at one or more points | `symbol` (mountain, snowy-mountain, hill, volcano, tree, pine, palm, reeds), or `set` and `symbol` for `stamps/<set>/<symbol>.svg` in the project; `size` (height in map units) | points |
 | `route` | a journey | `who`, `stops` | line |
 | `submap` | a linked child map | `map`, `area`, `level` | none |
 

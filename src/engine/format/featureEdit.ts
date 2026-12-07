@@ -4,6 +4,7 @@
 import type { Feature } from "../model/map.ts";
 import { anchorOf, translated } from "../geometry/hit.ts";
 import { strokeShape, paint, type PaintResult } from "../geometry/brush.ts";
+import { pointsOutside } from "../stamps.ts";
 import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer } from "./edit.ts";
 
 export type EditResult = { text: string } | { refused: string };
@@ -81,8 +82,8 @@ export function moveVertex(text: string, f: Feature, index: number, x: number, y
 
 /** Remove one point of a line (keeps at least 2) or area (keeps at least 3). */
 export function removeVertex(text: string, f: Feature, index: number): EditResult {
-  const min = f.kind === "area" ? 3 : 2;
-  if (f.points.length / 2 <= min) return { refused: `A ${f.kind === "area" ? "shape needs at least 3" : "line needs at least 2"} points.` };
+  const min = f.kind === "area" ? 3 : f.kind === "points" ? 1 : 2;
+  if (f.points.length / 2 <= min) return { refused: f.kind === "points" ? "This is the group's last symbol: delete the group instead." : `A ${f.kind === "area" ? "shape needs at least 3" : "line needs at least 2"} points.` };
   const p = f.points.slice(); p.splice(index * 2, 2);
   return setFeaturePoints(text, f, p);
 }
@@ -144,3 +145,31 @@ export function paintFeatures(text: string, features: Feature[], target: BrushTa
 }
 
 const ringOf = (p: number[]): [number, number][] => { const r: [number, number][] = []; for (let i = 0; i + 1 < p.length; i += 2) r.push([p[i], p[i + 1]]); r.push(r[0]); return r; };
+
+/**
+ * Place stamps (D3): new points of a symbol join the author's stamp group of the same symbol, set and
+ * size that has a point within 4 symbol heights, or start a new group `stamp_N` in the `stamps` layer.
+ */
+export function addStamps(text: string, features: Feature[], symbol: string, set: string | undefined, size: number, points: number[]): { text: string; id: string } | { refused: string } {
+  if (!points.length) return { refused: "No room for more symbols here." };
+  const sz = Math.round(size * 10) / 10;
+  const same = features.filter((f) => f.type === "stamp" && f.section === "layer" && f.attrs.symbol === symbol && (f.attrs.set ?? "") === (set ?? "") && Math.abs(+(f.attrs.size ?? 0) - sz) <= sz * 0.05);
+  const reach = (4 * sz) ** 2;
+  const near = same.find((f) => { for (let i = 0; i < f.points.length; i += 2) for (let k = 0; k < points.length; k += 2) if ((f.points[i] - points[k]) ** 2 + (f.points[i + 1] - points[k + 1]) ** 2 <= reach) return true; return false; });
+  if (near) return { text: setPoints(text, near.id, [...near.points, ...points]), id: near.id };
+  const id = freeId(text, "stamp");
+  const attrs = [...(set ? [`set=${/^[\w-]+$/.test(set) ? set : quoted(set)}`] : []), `symbol=${/^[\w-]+$/.test(symbol) ? symbol : quoted(symbol)}`, `size=${sz}`];
+  return { text: addToLayer(text, "stamps", [`${id} is stamp(${attrs.join(", ")}):`, ...coordLinesFor(points)]), id };
+}
+
+/** Erase stamps under a round brush along `stroke`: points are removed, and a group left empty is deleted. */
+export function eraseStamps(text: string, features: Feature[], stroke: number[], radius: number): EditResult {
+  let t = text; let n = 0;
+  for (const f of features) {
+    if (f.type !== "stamp" || f.kind !== "points" || f.section === "inherited") continue;
+    const keep = pointsOutside(f.points, stroke, radius); if (keep.length === f.points.length) continue;
+    const r = keep.length ? setFeaturePoints(t, f, keep) : deleteFeatureOnMap(t, f);
+    if ("text" in r) { t = r.text; n++; }
+  }
+  return n ? { text: t } : { refused: "No symbols to erase here." };
+}

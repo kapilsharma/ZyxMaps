@@ -2,12 +2,13 @@
 // what to write instead, so an AI agent can fix its own output.
 import { LEVELS, type FrontEntry, type Node, type Problem, type Stmt, type ZyxmDoc } from "./ast.ts";
 import { parse } from "./parser.ts";
+import { SYMBOLS, SYMBOL_NAMES } from "../stamps.ts";
 
 export const FORMAT_VERSION = "0.1";
 
 type VT =
   | { t: "enum"; values: string[] } | { t: "number"; min?: number; max?: number } | { t: "int"; min?: number; max?: number }
-  | { t: "string" } | { t: "link" } | { t: "ref" } | { t: "bool" } | { t: "rect" } | { t: "points" };
+  | { t: "string" } | { t: "word" } | { t: "link" } | { t: "ref" } | { t: "bool" } | { t: "rect" } | { t: "points" };
 
 const REGIONS = ["north", "south", "east", "west", "center", "northeast", "northwest", "southeast", "southwest", "equator", "far-north", "far-south"];
 const SIZES = ["tiny", "small", "medium", "large", "huge"];
@@ -15,7 +16,7 @@ const S: VT = { t: "string" }, L: VT = { t: "link" }, R: VT = { t: "ref" }, N: V
 const E = (...values: string[]): VT => ({ t: "enum", values });
 
 const COMMON: Record<string, VT> = { name: S, note: L, hint: S, rank: { t: "int", min: 1, max: 5 }, "min-zoom": { t: "number", min: 0 }, tags: S, display: E("none", "inline"), points: { t: "points" }, color: S };
-const AREA = 3, LINE = 2, POINT = 0;
+const AREA = 3, LINE = 2, MULTI = 1, POINT = 0;
 interface TypeSpec { attrs: Record<string, VT>; geom: number | null; levels?: string[]; doc: string; }
 export const TYPES: Record<string, TypeSpec> = {
   landmass: { attrs: { size: E(...SIZES), shape: E("round", "long", "crescent", "ragged", "archipelago", "peninsula", "island"), region: E(...REGIONS) }, geom: AREA, doc: "a continent or island" },
@@ -33,6 +34,7 @@ export const TYPES: Record<string, TypeSpec> = {
   district: { attrs: { kind: E("market", "harbour", "noble", "slums", "temple", "craft", "residential", "castle", "farmland"), on: R }, geom: AREA, levels: ["city", "district"], doc: "a city district" },
   wall: { attrs: { gates: { t: "int", min: 0 } }, geom: LINE, levels: ["city", "district"], doc: "a city wall" },
   building: { attrs: { kind: E("house", "inn", "temple", "shop", "tower", "palace", "warehouse"), x: N, y: N }, geom: AREA, levels: ["city", "district"], doc: "a single building" },
+  stamp: { attrs: { symbol: { t: "word" }, set: { t: "word" }, size: { t: "number", min: 0 } }, geom: MULTI, doc: "map symbols at one or more points: stamp(symbol=mountain, size=24) with a block of points; set= names a folder of SVG symbols under stamps/" },
   route: { attrs: { who: S }, geom: LINE, doc: "a journey; its stops are marker or settlement names in `stops`" },
   submap: { attrs: { map: L, area: { t: "rect" }, level: E(...LEVELS) }, geom: null, doc: "a linked child map: submap(map=[[City]], area=\"x y w h\")" },
   layer: { attrs: { locked: B, display: E("none", "inline") }, geom: null, doc: "a group of features: terrain is layer():" },
@@ -75,6 +77,7 @@ function checkValue(vt: VT, raw: string, what: string): string | null {
       if (vt.max !== undefined && n > vt.max) return `${what} must be at most ${vt.max}. Got ${raw}.`;
       return null;
     }
+    case "word": return unq !== null || /^[A-Za-z_][\w-]*$/.test(raw) ? null : `${what} must be a word like mountain, or text in double quotes. Got \`${raw}\`.`;
     case "string": return unq === null ? `${what} is text: put it in double quotes, like ${what.split(" ")[0]}="${raw}".` : null;
     case "link": return /^\[\[[^\]|#]+(#[^\]|]+)?(\|[^\]]+)?\]\]$/.test(raw) ? null : `${what} must be a link to a note, like [[${unq ?? raw.replace(/[[\]]/g, "")}]].`;
     case "ref": return /^[A-Za-z_][\w\-.]*$/.test(raw) ? null : `${what} must be the name of another feature in this file, without quotes. Got \`${raw}\`.`;
@@ -222,6 +225,11 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
         if (n.children.length) err(n.pos, "ZYXM027", "`generate` lines have no block of points: the generator places them.");
       }
       checkAttrs(n, n.type!);
+      if (n.type === "stamp" && n.form === "feature") {
+        const sym = n.attrs.find((a) => a.key === "symbol"); const set = n.attrs.some((a) => a.key === "set");
+        if (!sym) err(n.pos, "ZYXM023", `A stamp needs symbol=, one of ${SYMBOL_NAMES.join(", ")}, or set= and symbol= for a custom one.`);
+        else if (!set && !SYMBOLS[sym.raw.replace(/^"|"$/g, "")]) { const dm = didYouMean(sym.raw.replace(/^"|"$/g, ""), SYMBOL_NAMES); err(sym.pos, "ZYXM035", `\`${sym.raw}\` is not a built-in symbol.${dm ? ` Did you mean \`${dm}\`?` : ""} Built-in: ${SYMBOL_NAMES.join(", ")}. For your own, add set= (a folder under stamps/ in the project).`, dm); }
+      }
       if (n.type === "label" && !n.attrs.some((a) => a.key === "")) err(n.pos, "ZYXM023", "A label needs its text first, in quotes: label(\"Inner Sea\", x=120, y=40).");
       if (n.type === "submap") for (const k of ["map", "area"]) if (!n.attrs.some((a) => a.key === k)) err(n.pos, "ZYXM023", `submap needs ${k}=. Example: submap(map=[[Zoey's city]], area="1830 610 64 40")`);
       // geometry

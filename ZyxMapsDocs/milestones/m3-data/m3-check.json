@@ -11,7 +11,7 @@
   {
    "name": "drag moves it (override with at=)",
    "saved": true,
-   "ms": 1885,
+   "ms": 1861,
    "line": "edit generated.settlement.12(at=\"807.6,1100.6\", x=838.3, y=1085.2)",
    "selected": "generated.settlement.12",
    "panel": true,
@@ -139,6 +139,64 @@
    "name": "Ctrl+Z undoes one stroke",
    "undoOne": true,
    "lake1Still": true
+  },
+  {
+   "name": "Stamp: a drag places a row of mountains (stamp_1 in the stamps layer)",
+   "row": true,
+   "points": 7,
+   "symbol": "mountain",
+   "set": null,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Stamp: a click beside the row adds one symbol to the same group",
+   "points": 8,
+   "symbol": "mountain",
+   "set": null,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Stamp, Scatter: a drag spreads pines over the brush (stamp_2)",
+   "scattered": true,
+   "points": 16,
+   "symbol": "pine",
+   "set": null,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Stamp, Alt-drag: erases the symbols under the brush",
+   "before": 16,
+   "after": 15,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "Custom stamp: stamps/desert/dune.svg is listed, placed and drawn",
+   "listed": true,
+   "custom": true,
+   "textureLoaded": true,
+   "selected": null,
+   "panel": false,
+   "problems": [],
+   "source": "memory"
+  },
+  {
+   "name": "SVG export: built-in symbols and the custom one are embedded",
+   "mountain": true,
+   "pine": true,
+   "dune": true,
+   "uses": 24
   }
  ],
  "altClick": {

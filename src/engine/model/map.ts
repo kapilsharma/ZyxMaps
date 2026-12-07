@@ -4,7 +4,8 @@ import type { Node, Stmt, ZyxmDoc } from "../format/ast.ts";
 import { TYPES } from "../format/validator.ts";
 import { labelAnchor } from "../geometry/polygon.ts";
 
-export type GeomKind = "point" | "line" | "area" | "none";
+/** `points`: a group of points, such as a stamp's symbols. */
+export type GeomKind = "point" | "line" | "area" | "points" | "none";
 export type Section = "layer" | "top" | "inherited" | "generated";
 
 export interface Feature {
@@ -70,7 +71,7 @@ export function defaultRank(type: string, kind?: string): number {
   if (type === "landmass") return kind === "tiny" ? 3 : kind === "small" ? 2 : 1; // small islands: names only closer in
   if (type === "sea") return 1;
   if (type === "district") return 2;
-  if (type === "mountain-range" || type === "river" || type === "forest") return 3; // their lines always show; names from 3x
+  if (type === "mountain-range" || type === "river" || type === "forest" || type === "stamp") return 3; // their lines and symbols always show; names from 3x
   if (type === "label") return 1;   // placed by hand: shown unless the author ranks it lower
   if (type === "marker") return 2;  // story markers matter to the author
   if (type === "road") return 3;
@@ -90,7 +91,7 @@ function geomOf(type: string, s: Stmt): { kind: GeomKind; points: number[] } {
     const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(tok); if (m) pts.push(+m[1], +m[2]);
   }
   if (!pts.length || !spec) return { kind: "none", points: [] };
-  return { kind: spec.geom === 3 ? "area" : spec.geom === 2 ? "line" : pts.length === 2 ? "point" : "line", points: pts };
+  return { kind: spec.geom === 3 ? "area" : spec.geom === 2 ? "line" : spec.geom === 1 ? "points" : pts.length === 2 ? "point" : "line", points: pts };
 }
 
 /** Build the model. Tolerant: unknown or broken statements are skipped (the validator reports them). */
@@ -180,5 +181,6 @@ export function labelPoint(f: Feature): [number, number] | null {
   const p = f.points; if (!p.length) return null;
   if (f.kind === "point") return [p[0], p[1]];
   if (f.kind === "line") { const i = Math.floor(p.length / 4) * 2; return [p[i], p[i + 1]]; }
+  if (f.kind === "points") { let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return [x / (p.length / 2), y / (p.length / 2)]; }
   return labelAnchor(p); // inside the shape, even for a crescent
 }

@@ -68,7 +68,7 @@ export class MapView extends TextFileView {
     const view = this; // eslint-disable-line @typescript-eslint/no-this-alias
     this.mapEditor = new MapEditor({
       get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; },
-      model: () => view.model, text: () => view.data,
+      model: () => view.model, text: () => view.data, customStamps: () => view.customStamps(),
       setText: (next) => { view.setViewData(next, false); view.requestSave(); },
       redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
@@ -76,6 +76,7 @@ export class MapView extends TextFileView {
     this.registerDomEvent(this.mapEl, "dblclick", () => { if (this.mapEditor.tool !== "select") { this.mapEditor.finishDraft(); return; } this.userMoved = false; this.fit(); });
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
     this.registerEvent(this.app.vault.on("modify", async (f) => {
+      if (f.path.startsWith(this.stampsDir()) && f.path.endsWith(".svg")) { this.renderer?.clearStamps(); this.dirty = true; return; } // a custom stamp was redrawn
       if (f !== this.file) return;
       const text = await this.app.vault.read(f as TFile);
       if (text !== this.data) this.setViewData(text, false);
@@ -157,12 +158,33 @@ export class MapView extends TextFileView {
 
   private showProgress(text: string | null) { this.progressEl.toggle(!!text); if (text) this.progressEl.setText(text); }
 
+  /** The project folder of this map ("" for the vault root). */
+  private projectDir(): string {
+    if (!this.file) return "";
+    const dir = projectOf(this.file.path, this.app.vault.getFiles().map((f) => f.path)) ?? this.file.parent?.path ?? "";
+    return dir === "/" ? "" : dir;
+  }
+  /** `<project>/stamps/`: custom stamp sets, one folder of SVG files per set (D8). */
+  private stampsDir() { const d = this.projectDir(); return (d ? d + "/" : "") + "stamps/"; }
+  /** Custom stamps in this map's project: `stamps/<set>/<symbol>.svg`. */
+  customStamps(): { set: string; symbol: string }[] {
+    const dir = this.stampsDir(); const out: { set: string; symbol: string }[] = [];
+    for (const f of this.app.vault.getFiles()) {
+      if (f.extension !== "svg" || !f.path.startsWith(dir)) continue;
+      const rest = f.path.slice(dir.length).split("/"); if (rest.length === 2) out.push({ set: rest[0], symbol: f.basename });
+    }
+    return out.sort((a, b) => (a.set + a.symbol).localeCompare(b.set + b.symbol));
+  }
+  private async stampSvg(set: string, symbol: string): Promise<string | null> {
+    const f = this.app.vault.getAbstractFileByPath(`${this.stampsDir()}${set}/${symbol}.svg`);
+    return f instanceof TFile ? this.app.vault.cachedRead(f) : null;
+  }
+
   /** `<project>/.zyxmaps-cache/<map>.<key>.json` (ADR 0007): disposable, never needed for correctness. */
   private cachePath(key: string) {
     if (!this.file) return null;
-    const paths = this.app.vault.getFiles().map((f) => f.path);
-    const dir = projectOf(this.file.path, paths) ?? this.file.parent?.path ?? "";
-    const base = (dir && dir !== "/" ? dir + "/" : "") + CACHE_DIR;
+    const dir = this.projectDir();
+    const base = (dir ? dir + "/" : "") + CACHE_DIR;
     return { dir: base, file: `${base}/${this.file.basename}.${key}.json`, prefix: `${base}/${this.file.basename}.` };
   }
   private async readCache(key: string): Promise<GenResult | null> {
@@ -200,8 +222,11 @@ export class MapView extends TextFileView {
     if (!this.hasSize()) return; // mounted later by the ResizeObserver
     if (!this.mounting) this.mounting = (async () => {
       const { w, h } = this.size(); const r = new PixiRenderer();
-      try { await r.mount(this.mapEl, w, h); this.renderer = r; if (this.model) { this.fit(); r.setModel(this.model); } }
-      catch (e) { this.mapEl.setText("Zyx Maps needs WebGL to draw maps, and it is not available here. " + (e as Error).message); }
+      r.stampSource = (set, symbol) => this.stampSvg(set, symbol); r.onAsset = () => { this.dirty = true; };
+      try { await r.mount(this.mapEl, w, h); }
+      catch (e) { this.mapEl.setText("Zyx Maps needs WebGL to draw maps, and it is not available here. " + (e as Error).message); return; }
+      this.renderer = r; // a drawing error from here on is a bug, not missing WebGL: it must not wipe the map element
+      if (this.model) { this.fit(); r.setModel(this.model); }
     })();
     await this.mounting;
   }
@@ -277,7 +302,9 @@ export class MapView extends TextFileView {
   async exportSvg() {
     if (!this.model || !this.file) return;
     const path = this.file.path.replace(/\.zyxm$/, ".svg");
-    const svg = renderSvg(this.model, { allRanks: true });
+    const stamps: Record<string, string> = {}; // custom stamps used on this map, embedded in the export
+    for (const f of this.model.features) if (f.type === "stamp" && f.attrs.set) { const k = f.attrs.set + "/" + (f.attrs.symbol ?? ""); if (!(k in stamps)) { const t = await this.stampSvg(f.attrs.set, f.attrs.symbol ?? ""); if (t) stamps[k] = t; } }
+    const svg = renderSvg(this.model, { allRanks: true, stamps });
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) await this.app.vault.modify(existing, svg); else await this.app.vault.create(path, svg);
     new Notice(`Exported ${path}`);

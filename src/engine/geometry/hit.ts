@@ -26,6 +26,15 @@ export function hitTest(features: Feature[], x: number, y: number, tol: number):
     }
   }
   if (best) return best;
+  for (const f of features) { // stamps: the symbol stands on its point, as tall as size=
+    if (f.hidden || f.kind !== "points") continue;
+    const s = Number(f.attrs.size) || 0;
+    for (let i = 0; i < f.points.length; i += 2) {
+      const px = f.points[i], py = f.points[i + 1];
+      if (Math.abs(x - px) <= Math.max(tol, s / 2) && y >= py - s - tol && y <= py + tol) { const d = Math.hypot(x - px, y - (py - s / 2)); if (d < bd) { bd = d; best = f; } }
+    }
+  }
+  if (best) return best;
   for (const f of features) {
     if (f.hidden || f.kind !== "line") continue;
     const d = distanceToLine(x, y, f.points);

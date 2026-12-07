@@ -8,6 +8,7 @@ import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
 import { ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
 import { taperPolygon } from "../engine/geometry/line.ts";
+import { SYMBOLS, stampJitter, stampSize } from "../engine/stamps.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
 
@@ -103,6 +104,7 @@ export class PixiRenderer implements MapRenderer {
       }
       this.world.addChild(g);
     }
+    const stamps = this.stamps(m, vis); if (stamps.length) this.world.addChild(...stamps); // addChild() with nothing throws
     mark("areasAndLines");
     // screen space: settlement dots, markers, labels
     for (const f of vis) {
@@ -125,6 +127,63 @@ export class PixiRenderer implements MapRenderer {
     this.prewarm();
     this.lastTimings = { ...lap, total: performance.now() - t0 };
   }
+
+  /**
+   * Custom stamps: SVG text for `stamps/<set>/<symbol>.svg`, given by the view (which reads the vault).
+   * Null when there is no such file. The renderer turns each into a texture once.
+   */
+  stampSource: ((set: string, symbol: string) => Promise<string | null>) | null = null;
+  /** Called when something loaded later (a custom stamp) needs a new frame. */
+  onAsset: (() => void) | null = null;
+  private stampTextures = new Map<string, Texture | null | Promise<void>>();
+
+  /** Stamps: built-in symbols as vector shapes in one Graphics, custom ones as sprites; lower symbols in front. */
+  private stamps(m: MapModel, vis: Feature[]): Container[] {
+    const placed: { f: Feature; x: number; y: number; h: number }[] = [];
+    for (const f of vis) if (f.type === "stamp" && f.kind === "points") { const s = stampSize(f, m); for (let i = 0; i < f.points.length; i += 2) placed.push({ f, x: f.points[i], y: f.points[i + 1], h: s * stampJitter(f.points[i], f.points[i + 1]) }); }
+    if (!placed.length) return [];
+    placed.sort((a, b) => a.y - b.y);
+    const g = new Graphics(); const sprites = new Container();
+    for (const p of placed) {
+      const set = p.f.attrs.set, sym = p.f.attrs.symbol ?? "";
+      if (set) {
+        const key = set + "/" + sym; const tex = this.stampTextures.get(key);
+        if (tex instanceof Texture) { const spr = new Sprite(tex); spr.anchor.set(0.5, 1); spr.height = p.h; spr.width = p.h * (tex.width / tex.height); spr.position.set(p.x, p.y); sprites.addChild(spr); continue; }
+        if (tex === undefined) this.loadStamp(set, sym);
+        if (tex === undefined || tex instanceof Promise) continue; // drawn when it has loaded
+      }
+      const parts = SYMBOLS[sym]; // a missing custom file falls back to the built-in symbol of that name, if any
+      if (!parts) { g.circle(p.x, p.y - p.h / 2, p.h / 4).stroke({ width: p.h / 12, color: 0xb0306a }); continue; } // unknown symbol: a ring
+      for (const part of parts) {
+        const q: number[] = []; for (let i = 0; i < part.pts.length; i += 2) q.push(p.x + part.pts[i] * p.h, p.y + part.pts[i + 1] * p.h);
+        if (part.fill) g.poly(q, true).fill(hex(part.fill));
+        if (part.stroke) g.poly(q, part.closed).stroke({ width: (part.width ?? 0.05) * p.h, color: hex(part.stroke), cap: "round", join: "round" });
+      }
+    }
+    return [g, sprites];
+  }
+
+  private loadStamp(set: string, symbol: string) {
+    const key = set + "/" + symbol; const src = this.stampSource;
+    if (!src) { this.stampTextures.set(key, null); return; }
+    this.stampTextures.set(key, (async () => {
+      let tex: Texture | null = null;
+      try {
+        const svg = await src(set, symbol);
+        if (svg) {
+          const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await img.decode();
+          const w = img.naturalWidth || 128, h = img.naturalHeight || 128, k = 256 / Math.max(w, h); // a 256 px bitmap: sharp at the usual zoom
+          const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); tex = Texture.from(c);
+        }
+      } catch { tex = null; }
+      this.stampTextures.set(key, tex);
+      if (this.model) { this.setModel(this.model); this.onAsset?.(); }
+    })());
+  }
+
+  /** Forget loaded custom stamps (a stamp file changed). */
+  clearStamps() { for (const t of this.stampTextures.values()) if (t instanceof Texture) t.destroy(true); this.stampTextures.clear(); if (this.model) this.setModel(this.model); }
 
   /**
    * Pixi builds a label's geometry the first time it is drawn, which made a frame drop when far-away
@@ -237,6 +296,10 @@ export class PixiRenderer implements MapRenderer {
       return;
     }
     const pts: number[] = []; for (let i = 0; i < f.points.length; i += 2) pts.push(X(f.points[i]), Y(f.points[i + 1]));
+    if (f.kind === "points") { // a stamp group: a ring at each symbol's foot
+      for (let i = 0; i < pts.length; i += 2) o.circle(pts[i], pts[i + 1], 6).stroke({ width: 3, color: 0xffffff, alpha: 0.8 }).circle(pts[i], pts[i + 1], 6).stroke({ width: 1.5, color });
+      return;
+    }
     o.poly(pts, f.kind === "area").stroke({ width: 4, color: 0xffffff, alpha: 0.8 });
     o.poly(pts, f.kind === "area").stroke({ width: 2, color });
     if (sel.handles) for (let i = 0; i < pts.length; i += 2) o.rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).fill(0xffffff).rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).stroke({ width: 1.5, color });
