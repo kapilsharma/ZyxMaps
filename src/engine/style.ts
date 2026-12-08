@@ -1,4 +1,5 @@
-// Map style: how features look, kept apart from the map data (PRD: style). One built-in style in M1.
+// Map style: how features look, kept apart from the map data (PRD: style). Built-in styles: atlas (M1) and
+// parchment (M6, E3). A map picks one with `style:` in its frontmatter, else its project's default.
 // Sizes marked "px" are screen pixels in the editor; the SVG export converts them to map units.
 
 export interface Style {
@@ -13,6 +14,15 @@ export interface Style {
   rankZoom: number[];
   /** Labels grow with zoom by 1 + k·log2(zoom), clamped to [1, maxLabelScale] (owner feedback, M0). */
   labelGrowth: number; maxLabelScale: number;
+  /** Land shading: "biome" colours (atlas), or "sepia" by height only (parchment). */
+  relief: "biome" | "sepia";
+  /** Lines drawn in the sea along the coast, as on old maps: distance from the coast (px) and opacity. */
+  ripples: { px: number; alpha: number }[];
+  /** Paper grain over the map, 0 (none) to 1. */
+  paper: number;
+  font: string;
+  /** Opacity of forest areas. */
+  forestAlpha: number;
 }
 
 export const ATLAS: Style = {
@@ -25,7 +35,24 @@ export const ATLAS: Style = {
   areaLabelPx: 18,
   rankZoom: [0, 0, 3, 6, 12], // ranks 1-2 at the overview (changed in M1 from the spike's 0, 2, 4, 8, 16)
   labelGrowth: 0.12, maxLabelScale: 1.35,
+  relief: "biome", ripples: [], paper: 0, font: "Georgia, serif", forestAlpha: 0.4,
 };
+
+/** Sepia ink on old paper (E3): brown inks, relief by height only, ripples along the coast, paper grain. */
+export const PARCHMENT: Style = {
+  ...ATLAS,
+  name: "parchment",
+  sea: "#d6c59c", land: "#f1e3bf", coast: "#4a3522", water: "#d6c59c", river: "#6f5c40", forest: "#6d6a3a", district: "#e8d3a4", farmland: "#ebdfb2", slums: "#dcc597",
+  road: "#7a5636", wall: "#4a3522", mountain: "#5b4430", building: "#cfb284", label: "#3a2814", halo: "#f4e7c6", seaLabel: "#5a4529",
+  coastPx: 1.6, riverPx: 1.3,
+  relief: "sepia", ripples: [{ px: 5, alpha: 0.55 }, { px: 11, alpha: 0.35 }, { px: 19, alpha: 0.2 }], paper: 1,
+  font: "'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif", forestAlpha: 0.35,
+};
+
+export const STYLES: Record<string, Style> = { atlas: ATLAS, parchment: PARCHMENT };
+export const STYLE_NAMES = Object.keys(STYLES);
+/** The built-in style of that name; atlas for none or an unknown name (the validator warns about those). */
+export const styleNamed = (name: string | undefined): Style => STYLES[(name ?? "").trim().toLowerCase()] ?? ATLAS;
 
 /** Relief colour for a height (20 = coast, 100 = highest peaks). */
 const RELIEF: [number, number[]][] = [[20, [235, 226, 198]], [32, [226, 216, 176]], [48, [210, 191, 146]], [64, [186, 160, 118]], [80, [156, 132, 102]], [92, [233, 229, 222]]];
@@ -36,6 +63,17 @@ export function reliefColor(h: number): number {
   return (c[0] << 16) | (c[1] << 8) | c[2];
 }
 export const hexColor = (n: number) => "#" + n.toString(16).padStart(6, "0");
+
+const SEPIA: [number, number[]][] = [[20, [241, 227, 191]], [34, [236, 218, 178]], [50, [222, 199, 155]], [66, [196, 168, 124]], [82, [160, 130, 94]], [94, [228, 214, 186]]];
+/** Colour of a land cell in a style: its biome (atlas) or its height in sepia (parchment). */
+export function cellColor(s: Style, biome: number | undefined, h: number): number {
+  if (s.relief === "sepia") {
+    let i = 0; while (i < SEPIA.length - 2 && h > SEPIA[i + 1][0]) i++;
+    const [h0, c0] = SEPIA[i], [h1, c1] = SEPIA[i + 1]; const t = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
+    const c = c0.map((v, k) => Math.round(v + (c1[k] - v) * t)); return (c[0] << 16) | (c[1] << 8) | c[2];
+  }
+  return biome !== undefined ? terrainColor(biome, h) : reliefColor(h);
+}
 
 /** Biome colours, darker with height, snow on the highest peaks. Same table as engine/generate/biomes.ts. */
 const BIOME_RGB = ["#a9c7d9", "#eef1f2", "#cfd2bf", "#d8d4b0", "#a9bb95", "#ecdcaa", "#d9dba4", "#b5c796", "#9fbb8c", "#f0d9a0", "#e2d89c", "#b3c88a", "#94b580", "#b9c9a8", "#d2c7b4"]

@@ -24,6 +24,12 @@ export default class ZyxMapsPlugin extends Plugin {
     this.registerView(JOURNEY_VIEW, (leaf) => new JourneyView(leaf, this));
     this.registerExtensions(["zyxm"], MAP_VIEW);
     this.registerExtensions(["zyxmaps"], PROJECT_VIEW);
+    // a project's default style changed: open maps without a style of their own follow it
+    this.registerEvent(this.app.vault.on("modify", (f) => {
+      if (!f.path.endsWith(".zyxmaps")) return;
+      this.maps.forgetProjectStyles();
+      for (const leaf of this.app.workspace.getLeavesOfType(MAP_VIEW)) if (leaf.view instanceof MapView) leaf.view.rebuild();
+    }));
     // maps in Obsidian's link index (backlinks, graph), and links kept through renames (M5, O3, ADR 0007)
     this.links = new LinkIndex(this); this.links.start();
     this.registerHoverLinkSource("zyx-maps", { display: "Zyx Maps", defaultMod: true });

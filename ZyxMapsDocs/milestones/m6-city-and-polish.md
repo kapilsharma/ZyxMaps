@@ -15,7 +15,7 @@ Rules from the ADRs and the PRD:
 | # | Slice | Contents | Status |
 | --- | --- | --- | --- |
 | 6.1 | City generator | Districts, a wall with gates, main roads and streets on city maps, inside the inherited land and around its rivers; the author's districts kept as drawn, named ones placed by their hint (G5) | Done |
-| 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | |
+| 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | Done |
 | 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | |
 | 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | |
 | 6.5 | Acceptance | The PRD's success criteria for v1, checked on Thettana and Zoey Nyxx's city | |
@@ -37,6 +37,28 @@ Rules from the ADRs and the PRD:
 - **Old Town refreshed:** with Zyx generated, the district map's inherited outlines were out of date (ZYXM036). They were refreshed, and now include Zyx's generated districts, wall and streets in its area. The test map and its fixture are the same file again.
 - **Neighbour maps load over several frames:** with generated cities, a neighbour has more to build, and its load went from 50–67 ms to 83–117 ms in one frame. Building, first drawing and loading now happen in separate frames: back to a worst frame of 67 ms over the whole drill-down (1772 frames, median 16.7 ms, p95 17.0 ms, p99 18.6 ms). Building the geometry off the main thread (ADR 0001, decision 5) is still open.
 
+- **Styles** (slice 6.2): two built in, `atlas` (as before) and `parchment`. Parchment has:
+  - brown inks on old paper;
+  - land shaded by height only, in sepia;
+  - three ripple lines in the sea along every coast;
+  - paper grain with stains over the map, under the names;
+  - Palatino for names.
+
+  How a style is chosen:
+  - A map picks one with `style: parchment` in its frontmatter. Otherwise it uses its project's `style` in the `.zyxmaps` file. Otherwise it uses atlas.
+  - Changing the project file redraws the open maps that have no style of their own.
+  - An unknown name is a warning (ZYXM038, with "did you mean") and the map is drawn in atlas.
+  - The export dialog can override the style for one export ("The map's (parchment)", or another); the file keeps its own.
+
+  Embeds, SVG and PNG exports, the editor and the neighbour maps of the drill-down all draw each map in its own style.
+
+  Where the paper grain comes from:
+  - In the editor, a 512 px tile, drawn once per renderer and repeated without seams.
+  - In SVG, `feTurbulence`. A browser draws it the same way, though not texel for texel like the editor.
+
+  The style is not part of generation, so changing it never regenerates. More styles (ink, a user's own) can come later; the PRD asks for one parchment style in v1.
+- **City and district rivers as water:** on city and district maps a river is drawn as water with inked banks, in the colour of the sea it runs into. On world and region maps it is still a tapered line.
+
 ## Results
 
 ### 6.1 City generator
@@ -49,4 +71,18 @@ Zoey Nyxx's city ([tests/city.test.ts](../../tests/city.test.ts), and in Obsidia
 | Districts | Old Town as drawn; The Docks on the south bank at the river mouth, by its hint; the market (Saltmarket, by its override) between the bridges; 5 generated inside the wall; slums and farmland outside |
 | Wall | The author's `wall` filled in round both banks and the Old Town, 4 gates, broken only by the sea |
 | Roads | 4 main roads from the centre through the gates; 80 streets, as asked, none in the sea or the river |
-| In Obsidian | Generated in the worker and cached like a world; the drill-down from Thettana through Zyx into Old Town and back, and every M5 step, still pass |
+| In Obsidian | Generated in the worker (141 ms) and cached like a world; Old Town in step with it (no ZYXM036); the drill-down from Thettana through Zyx into Old Town and back, and every M5 step, still pass |
+
+### 6.2 Parchment style
+
+[tools/bench/m6-check.mjs](../../tools/bench/m6-check.mjs) in Obsidian ([m6-data/](m6-data/m6-check.json)), and [tests/style.test.ts](../../tests/style.test.ts):
+
+| Step | Result |
+| --- | --- |
+| `Thettana.zyxmaps` gets `"style": "parchment"` | The open Thettana redraws in parchment ([parchment-world.png](m6-data/parchment-world.png)) |
+| Zyx says `style: atlas`, then `style: parchment` | Its own style wins over the project's, both ways ([parchment-city.png](m6-data/parchment-city.png)) |
+| `style: parchmnet` | Warning ZYXM038 "did you mean `parchment`", drawn in atlas |
+| PNG of Thettana, 2400 px | In parchment, from the project ([export-parchment.png](m6-data/export-parchment.png)) |
+| SVG with Style: Atlas in the export dialog | In atlas, though the project says parchment |
+| A note embedding Thettana | Drawn in parchment ([embed-parchment.png](m6-data/embed-parchment.png)) |
+| Atlas | Unchanged: Thettana's SVG snapshot is the same |

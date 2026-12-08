@@ -1,5 +1,6 @@
 // .zyxm draft 0.1 validator. Every problem has a stable code, a position and a message that says
 // what to write instead, so an AI agent can fix its own output.
+import { STYLE_NAMES } from "../style.ts";
 import { LEVELS, type FrontEntry, type Node, type Problem, type Stmt, type ZyxmDoc } from "./ast.ts";
 import { parse } from "./parser.ts";
 import { SYMBOLS, SYMBOL_NAMES } from "../stamps.ts";
@@ -124,6 +125,7 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
     const v = f.value;
     if (f.key === "zyxm") { if (!/^\d+\.\d+$/.test(v)) err(f.pos, "ZYXM003", `zyxm is the format version, like 0.1. Got \`${v}\`.`); else if (+v.split(".")[0] > 0 || +v > +FORMAT_VERSION) err(f.pos, "ZYXM005", `This file needs .zyxm ${v}; this reader knows ${FORMAT_VERSION}. Some features may be ignored.`, undefined, "warning"); continue; }
     if (f.key === "size") { if (!/^\d+(\.\d+)?\s*x\s*\d+(\.\d+)?$/.test(v)) err(f.pos, "ZYXM003", `size is "width x height" in map units, like 4096 x 2048. Got \`${v}\`.`); continue; }
+    if (f.key === "style") { const st = v.trim().toLowerCase(); if (!STYLE_NAMES.includes(st)) { const dm = didYouMean(st, STYLE_NAMES); err(f.pos, "ZYXM038", `Unknown style \`${v}\`; the map is drawn in atlas.${dm ? ` Did you mean \`${dm}\`?` : ""} Built-in styles: ${STYLE_NAMES.join(", ")}.`, dm, "warning"); } continue; }
     if (f.key === "level" || f.key === "seed" || f.key === "parent" || f.key === "area") { const m = checkValue(spec.vt, v, f.key); if (m) err(f.pos, "ZYXM003", m); }
   }
   const checkMapLink = (raw: string, pos: { line: number; col: number }, what: string) => {

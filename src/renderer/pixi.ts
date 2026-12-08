@@ -2,11 +2,11 @@
 // - label fonts are installed once with BitmapFont.install (dynamic fonts grew the GPU process to 3.7 GB);
 // - lakes are painted over land, never cut as holes (cut() drew slivers across the sea);
 // - map geometry lives in a scaled world container; points and labels are placed in screen space.
-import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from "pixi.js";
+import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture, TilingSprite } from "pixi.js";
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../engine/style.ts";
+import { BORDER_COLOR, borderDash, regionColor, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, riverDrawWidths, lineDrawWidth, cellColor, isTown, styleNamed, type Style } from "../engine/style.ts";
 import { dashed, taperPolygon } from "../engine/geometry/line.ts";
 import { placeAlong } from "../engine/geometry/textpath.ts";
 import { stopsOf } from "../engine/journey.ts";
@@ -58,7 +58,15 @@ export class PixiRenderer implements MapRenderer {
   /** Fonts are named per renderer, so destroying one renderer never uninstalls another's fonts. */
   private uid = ++PixiRenderer.count;
   /** `resolution`: device pixels per CSS pixel; the screen's by default, more for a sharper PNG export (E2). */
-  constructor(private style: Style = ATLAS, resolution?: number) { if (resolution) this.dpr = resolution; }
+  private style: Style;
+  /**
+   * `style`: always draw in this style; by default each map is drawn in its own (`style:`, or the project's
+   * default the plugin fills in). `resolution`: device pixels per CSS pixel; the screen's by default, more
+   * for a sharper PNG export (E2).
+   */
+  constructor(private fixedStyle?: Style, resolution?: number) { this.style = fixedStyle ?? styleNamed(undefined); if (resolution) this.dpr = resolution; }
+  /** The colour behind the map (the host element's background): the sea of the map's style. */
+  get background(): string { return this.style.sea; }
 
   /** Custom stamps still loading, for an export that must wait for them. */
   async assetsLoaded() { await Promise.all([...this.stampTextures.values()].filter((t): t is Promise<void> => t instanceof Promise)); }
@@ -73,7 +81,6 @@ export class PixiRenderer implements MapRenderer {
     // behind the canvases comes from the host element
     await this.app.init({ preference: "webgl", width, height, antialias: true, resolution: this.dpr, autoDensity: true, autoStart: false, backgroundAlpha: 0 });
     this.app.ticker.stop();
-    host.style.background = this.style.sea;
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world, this.screen, this.overlay);
   }
@@ -96,6 +103,8 @@ export class PixiRenderer implements MapRenderer {
     for (const t of this.textures.splice(0)) t.destroy(true);
     for (const c of this.screen.removeChildren()) c.destroy({ children: true });
     this.items = []; this.curves = [];
+    const st = this.fixedStyle ?? styleNamed(m.style);
+    if (st !== this.style) { for (const f of this.fonts) BitmapFont.uninstall(f); this.fonts.clear(); this.fontChars.clear(); this.style = st; }
     const s = this.style, px = 1 / this.fitScale;
     const vis = m.features.filter((f) => !f.hidden && f.kind !== "none");
     const bg = new Graphics().rect(0, 0, m.width, m.height).fill(hex(s.sea));
@@ -104,16 +113,17 @@ export class PixiRenderer implements MapRenderer {
       if (t === "sea" && m.terrain) { mark("areasBeforeRelief"); this.world.addChild(...this.relief(m, vis)); mark("relief"); }
       const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
+      if (t === "landmass" && s.ripples.length) this.world.addChild(this.ripples(s, fs.flatMap((f) => outlineRuns(f.points, m.width, m.height)), px));
       for (const f of fs) {
         if (t === "region") { // a tint and a dashed edge (D5)
           const c = hex(regionColor(f)); fill.poly(f.points, true).fill({ color: c, alpha: 0.16 });
           const [on, off] = borderDash(f.attrs.kind ?? "regional"); for (const d of dashed(f.points, true, on * px, off * px)) edge.poly(d, false);
           edge.stroke({ width: 1.6 * px, color: c, alpha: 0.9, cap: "round" }); continue;
         }
-        fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? 0.4 : 1 });
+        fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? s.forestAlpha : 1 });
         if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) { for (const r of outlineRuns(f.points, m.width, m.height)) edge.poly(r, false); edges = true; }
       }
-      if (edges) edge.stroke({ width: 1, color: hex(s.coast), pixelLine: true });
+      if (edges) edge.stroke(s.coastPx <= 1 ? { width: 1, color: hex(s.coast), pixelLine: true } : { width: s.coastPx * px, color: hex(s.coast), join: "round" });
       this.world.addChild(fill, edge);
     }
     for (const t of LINE_ORDER) {
@@ -127,13 +137,19 @@ export class PixiRenderer implements MapRenderer {
           continue;
         }
         if (t === "border") { const [on, off] = borderDash(f.attrs.kind); for (const d of dashed(f.points, false, on * px, off * px)) g.poly(d, false); g.stroke({ width: 1.6 * px, color: hex(BORDER_COLOR), cap: "round" }); continue; }
-        if (t === "river") { g.poly(taperPolygon(f.points, riverDrawWidths(s, m, f, px)), true).fill(hex(s.river)); continue; } // tapered (D2)
+        if (t === "river") { // tapered (D2); on a city or district map, water with banks like the sea it runs into
+          const poly = taperPolygon(f.points, riverDrawWidths(s, m, f, px));
+          if (isTown(m.level)) g.poly(poly, true).fill(hex(s.water)).stroke({ width: s.coastPx * px, color: hex(s.coast), join: "round" });
+          else g.poly(poly, true).fill(hex(s.river));
+          continue;
+        }
         const w = lineDrawWidth(s, t, f.attrs.kind, px);
         g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
       }
       this.world.addChild(g);
     }
     const stamps = this.stamps(m, vis); if (stamps.length) this.world.addChild(...stamps); // addChild() with nothing throws
+    if (s.paper > 0) this.world.addChild(this.paper(m, px, s.paper));
     mark("areasAndLines");
     // screen space: settlement dots, markers, labels
     for (const f of vis) {
@@ -244,12 +260,46 @@ export class PixiRenderer implements MapRenderer {
     if (idle) idle(run); else setTimeout(run, 50);
   }
 
+  /** Ripple lines in the sea along the coasts (parchment); the land drawn next covers their inner half. */
+  private ripples(s: Style, runs: number[][], px: number): Graphics {
+    const g = new Graphics(); const line = 0.8 * px;
+    for (const r of [...s.ripples].sort((a, b) => b.px - a.px)) {
+      const w = 2 * r.px * px;
+      for (const run of runs) g.poly(run, false); g.stroke({ width: w + line, color: hex(s.coast), alpha: r.alpha, join: "round" });
+      for (const run of runs) g.poly(run, false); g.stroke({ width: w - line, color: hex(s.sea), join: "round" });
+    }
+    return g;
+  }
+
+  /** Paper grain (parchment): a tile of brown speckles and stains over the map, about one texel per screen pixel at the overview. */
+  private paperTex: Texture | null = null;
+  private paper(m: MapModel, px: number, strength: number): TilingSprite {
+    if (!this.paperTex) {
+      const N = 512, c = document.createElement("canvas"); c.width = c.height = N; const x = c.getContext("2d")!;
+      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let k = 0; k < 70; k++) { // stains, drawn in all nine copies of the tile so it repeats without seams
+        const cx = rnd() * N, cy = rnd() * N, r = 30 + rnd() * 110, a = 0.02 + rnd() * 0.035;
+        for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+          const gr = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r); gr.addColorStop(0, `rgba(120,85,40,${a})`); gr.addColorStop(1, "rgba(120,85,40,0)");
+          x.fillStyle = gr; x.fillRect(0, 0, N, N);
+        }
+      }
+      const img = x.getImageData(0, 0, N, N); // speckles
+      for (let i = 0; i < img.data.length; i += 4) { const v = rnd(); if (v > 0.6) { img.data[i] = 90; img.data[i + 1] = 62; img.data[i + 2] = 30; img.data[i + 3] = Math.max(img.data[i + 3], Math.round((v - 0.6) * 90)); } }
+      x.putImageData(img, 0, 0);
+      this.paperTex = Texture.from(c);
+    }
+    const t = new TilingSprite({ texture: this.paperTex, width: m.width, height: m.height });
+    t.tileScale.set(px); t.alpha = Math.min(1, strength);
+    return t;
+  }
+
   /** Relief shading: land cells coloured by height, masked by the land outlines. */
   private relief(m: MapModel, vis: Feature[]): Container[] {
     // Drawn once into a blurred texture (about 2048 px wide), so heights blend instead of showing each cell.
     const t = m.terrain!; const g = new Graphics(); const mask = new Graphics();
-    g.rect(0, 0, m.width, m.height).fill(reliefColor(20));
-    for (let i = 0; i + 1 < t.starts.length; i++) g.poly(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])), true).fill(t.biome ? terrainColor(t.biome[i], t.height[i]) : reliefColor(t.height[i]));
+    g.rect(0, 0, m.width, m.height).fill(cellColor(this.style, undefined, 20));
+    for (let i = 0; i + 1 < t.starts.length; i++) g.poly(Array.from(t.polys.subarray(t.starts[i], t.starts[i + 1])), true).fill(cellColor(this.style, t.biome?.[i], t.height[i]));
     const res = Math.min(4, 2048 / m.width);
     g.filters = [new BlurFilter({ strength: t.spacing * res * 0.45, quality: 4 })];
     const tex = this.app.renderer.generateTexture({ target: g, resolution: res, frame: new Rectangle(0, 0, m.width, m.height) });
@@ -295,14 +345,14 @@ export class PixiRenderer implements MapRenderer {
   private static readonly BASE = 24;
   private fontChars = new Map<string, Set<string>>();
   private font(_size: number, kind: "normal" | "bold" | "italic", color: string, text: string): string {
-    const name = `zyx${this.uid}-${kind}-${color.slice(1)}`; // per renderer: fonts are global in Pixi, and a neighbour map (M4) has its own renderer
+    const name = `zyx${this.uid}-${this.style.name}-${kind}-${color.slice(1)}`; // per renderer: fonts are global in Pixi, and a neighbour map (M4) has its own renderer
     const have = this.fontChars.get(name);
     const need = [...new Set(text)].filter((ch) => !have?.has(ch));
     if (!have || need.length) {
       const chars = new Set([...(have ?? []), ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-.,", ...need]);
       if (have) BitmapFont.uninstall(name);
       BitmapFont.install({ name, chars: [...chars].join(""), resolution: this.dpr * 1.5, style: {
-        fontFamily: "Georgia, serif", fontSize: PixiRenderer.BASE, fill: hex(color), fontWeight: kind === "bold" ? "bold" : "normal",
+        fontFamily: this.style.font, fontSize: PixiRenderer.BASE, fill: hex(color), fontWeight: kind === "bold" ? "bold" : "normal",
         fontStyle: kind === "italic" ? "italic" : "normal", stroke: { color: hex(this.style.halo), width: 3 * PixiRenderer.BASE / 14, join: "round" },
       } });
       this.fontChars.set(name, chars); this.fonts.add(name);
@@ -388,6 +438,7 @@ export class PixiRenderer implements MapRenderer {
   destroy() {
     for (const f of this.fonts) BitmapFont.uninstall(f);
     for (const t of this.dots.values()) t.destroy(true);
+    this.paperTex?.destroy(true);
     this.app.destroy({ removeView: true }, { children: true });
   }
 }

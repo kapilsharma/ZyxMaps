@@ -14,7 +14,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M6 City generation and polish in progress** (6.1 city generator done). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
+**M6 City generation and polish in progress** (6.1 city generator and 6.2 parchment style done). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
 
 ## Planned layout
 

@@ -1,5 +1,6 @@
 // The Zyx Maps view for .zyxm files (O1): the map drawn with PixiJS, a source mode for the text,
 // and the list of problems. Every change is a change to the text (ADR 0002, 0006).
+import { styleNamed } from "../engine/style.ts";
 import { Notice, TextFileView, TFile, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
@@ -143,6 +144,10 @@ export class MapView extends TextFileView {
     const r = check(this.data, { resolveMap: (t) => resolveMapLink(t, here, paths).result });
     this.problems = this.withStale(r.problems);
     this.model = buildModel(r.doc);
+    // the project's default style (ADR 0007) when the map has none of its own; read once, then rebuilt
+    const path = this.file?.path;
+    if (path && !this.model.style) { const ps = this.service.projectStyle(path); if (ps === null) void this.service.loadProjectStyle(path).then(() => { if (this.file?.path === path) this.rebuild(); }); else this.model.style = ps; }
+    this.mapEl.style.setProperty("--zyx-maps-sea", styleNamed(this.model.style).sea);
     // Generated content arrives later (worker or cache). Meanwhile the last result is shown with the new text's
     // own features and overrides, so an edit does not make the generated part disappear.
     const authored = this.model;
@@ -439,7 +444,7 @@ export class MapView extends TextFileView {
   /** Export (E1, E2): the dialog, then the file next to the map. */
   exportMap() {
     if (!this.model || !this.file) return;
-    new ExportModal(this.app, this.fitted && this.userMoved, (c) => { this.exportWith(c).catch((e) => { console.error("Zyx Maps: export failed", e); this.lastExportError = String((e as Error)?.stack ?? e); new Notice(`Export failed: ${(e as Error).message}`); }); }).open();
+    new ExportModal(this.app, this.fitted && this.userMoved, (c) => { this.exportWith(c).catch((e) => { console.error("Zyx Maps: export failed", e); this.lastExportError = String((e as Error)?.stack ?? e); new Notice(`Export failed: ${(e as Error).message}`); }); }, styleNamed(this.model?.style).name).open();
   }
   lastExportError: string | null = null;
   /** The whole map as SVG, every name (the M1 export; also the header's quick action). */
@@ -453,7 +458,8 @@ export class MapView extends TextFileView {
   }
 
   async exportWith(c: ExportChoice): Promise<string | null> {
-    const m = this.model, file = this.file; if (!m || !file) return null;
+    const shown = this.model, file = this.file; if (!shown || !file) return null;
+    const m = c.style ? { ...shown, style: c.style } : shown;
     const area: Area = c.area === "view" ? this.viewArea() ?? [0, 0, m.width, m.height] : [0, 0, m.width, m.height];
     const suffix = c.area === "view" ? "-area" : "";
     if (c.format === "svg") {

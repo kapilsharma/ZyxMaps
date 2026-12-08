@@ -4,7 +4,7 @@
 import { App, TFile } from "obsidian";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
 import { parse } from "../engine/format/parser.ts";
-import { CACHE_DIR, projectOf } from "../engine/project.ts";
+import { CACHE_DIR, checkProjectFile, projectFileIn, projectOf } from "../engine/project.ts";
 import { GENERATOR_VERSION, generatesAt, withGenerated } from "../engine/generate/pipeline.ts";
 import { cacheKey, deserializeResult, generationText, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import type { Generator } from "./generator.ts";
@@ -20,6 +20,23 @@ export class MapService {
     this.memCache.delete(key); this.memCache.set(key, res);
     if (this.memCache.size > 8) this.memCache.delete(this.memCache.keys().next().value!);
   }
+
+  /** Default style of each project (ADR 0007), by project folder; undefined when the project names none. */
+  private projectStyles = new Map<string, string | undefined>();
+  /** The project's default style for a map: a name, undefined if none, null if not read yet (see loadProjectStyle). */
+  projectStyle(path: string): string | undefined | null {
+    const dir = this.projectDir(path); return this.projectStyles.has(dir) ? this.projectStyles.get(dir) : null;
+  }
+  async loadProjectStyle(path: string): Promise<string | undefined> {
+    const dir = this.projectDir(path); if (this.projectStyles.has(dir)) return this.projectStyles.get(dir);
+    let style: string | undefined;
+    const pf = projectFileIn(dir, this.app.vault.getFiles().map((f) => f.path));
+    const f = pf ? this.app.vault.getAbstractFileByPath(pf) : null;
+    if (f instanceof TFile) { const { file } = checkProjectFile(await this.app.vault.cachedRead(f)); style = typeof file?.style === "string" && file.style.trim() ? file.style.trim() : undefined; }
+    this.projectStyles.set(dir, style); return style;
+  }
+  /** A project file changed: read the styles again when next needed. */
+  forgetProjectStyles() { this.projectStyles.clear(); }
 
   /** The project folder of a map ("" for the vault root). */
   projectDir(path: string): string {
@@ -76,6 +93,7 @@ export class MapService {
     const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return null;
     const text = await this.app.vault.cachedRead(f);
     const authored = buildModel(parse(text).doc);
+    if (!authored.style) authored.style = await this.loadProjectStyle(path);
     if (!generatesAt(authored.level)) return authored;
     const key = cacheKey(generationText(text), GENERATOR_VERSION);
     let res = this.memCache.get(key) ?? null;

@@ -1,0 +1,87 @@
+{
+ "steps": [
+  {
+   "name": "Zyx opens generated: districts, wall and streets from the worker",
+   "file": "TestMaps/Thettana/cities/zyx.zyxm",
+   "style": "atlas",
+   "sea": "#a9c7d9",
+   "generated": 95,
+   "districts": [
+    "Old Town",
+    "The Docks",
+    "Saltmarket",
+    "Luceravia Close",
+    "Ostra Row",
+    "Novana Ward",
+    "Sane Row",
+    "Varra Ward",
+    "Lucellane End",
+    "Umbridane End",
+    "Elisolvane Fields"
+   ],
+   "source": "worker",
+   "ms": 132,
+   "problems": [],
+   "wall": 57,
+   "streets": 80
+  },
+  {
+   "name": "Old Town: its inherited outlines match the generated Zyx (no ZYXM036)",
+   "problems": [],
+   "stale": null
+  },
+  {
+   "name": "Thettana.zyxmaps gets style: parchment; the open map follows",
+   "before": "atlas",
+   "after": "parchment",
+   "followed": true,
+   "sea": "#d6c59c"
+  },
+  {
+   "name": "Zyx says style: atlas, which wins over the project's parchment",
+   "style": "atlas"
+  },
+  {
+   "name": "... and style: parchment",
+   "style": "parchment",
+   "sea": "#d6c59c"
+  },
+  {
+   "name": "A misspelt style: warning ZYXM038, drawn in atlas",
+   "problems": [
+    "ZYXM038"
+   ],
+   "sea": "#a9c7d9"
+  },
+  {
+   "name": "PNG of Thettana in its project's parchment, 2400 px",
+   "file": "TestMaps/Thettana/thettana.png",
+   "width": 2400,
+   "height": 1200,
+   "kb": 3145
+  },
+  {
+   "name": "SVG of Thettana in atlas, chosen in the export dialog",
+   "file": "TestMaps/Thettana/thettana.svg",
+   "atlas": true
+  },
+  {
+   "name": "The export dialog has a Style choice",
+   "settings": [
+    "Area",
+    "Style",
+    "Format",
+    "Width",
+    "Pixel density",
+    ""
+   ],
+   "options": [
+    "Whole map"
+   ]
+  },
+  {
+   "name": "An embed of Thettana is drawn in parchment",
+   "parchment": true
+  }
+ ]
+}

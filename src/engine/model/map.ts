@@ -46,6 +46,8 @@ export interface Terrain { starts: Int32Array; polys: Float32Array; height: Floa
 
 export interface MapModel {
   name: string; level: string; seed: number;
+  /** `style:` in the frontmatter, a built-in style's name; the plugin fills in the project's default when it is not set. */
+  style?: string;
   width: number; height: number; scale?: string;
   parent?: string; area?: [number, number, number, number];
   intent: string[];
@@ -111,7 +113,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
   for (const f of doc.front ?? []) if (f.kind === "entry") fm.set(f.key, f.value);
   const size = /^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/.exec(fm.get("size") ?? "");
   const m: MapModel = {
-    name: fm.get("name") ?? "Untitled", level: fm.get("level") ?? "world", seed: Number(fm.get("seed") ?? 0),
+    name: fm.get("name") ?? "Untitled", level: fm.get("level") ?? "world", seed: Number(fm.get("seed") ?? 0), style: fm.get("style")?.trim() || undefined,
     width: size ? +size[1] : 1000, height: size ? +size[2] : 1000, scale: fm.get("scale"),
     parent: fm.has("parent") ? linkTarget(fm.get("parent")!) : undefined,
     area: fm.has("area") ? rect(fm.get("area")!) : undefined,
