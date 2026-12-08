@@ -7,7 +7,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { check, formatProblems } from "../engine/format/validator.ts";
 import type { Problem } from "../engine/format/ast.ts";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
-import { GENERATOR_VERSION, withGenerated } from "../engine/generate/pipeline.ts";
+import { GENERATOR_VERSION, generatesAt, withGenerated } from "../engine/generate/pipeline.ts";
 import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import { CACHE_DIR, projectOf } from "../engine/project.ts";
 import type { Generator } from "./generator.ts";
@@ -148,7 +148,7 @@ export class MapView extends TextFileView {
     const authored = this.model;
     const adopted = this.adopted?.text === this.data ? this.adopted : null;
     if (adopted) this.model = adopted.model; // after a switch: what is on screen already
-    if (authored.level === "world" || authored.level === "region") {
+    if (generatesAt(authored.level)) {
       if (this.lastResult && !adopted) this.model = withGenerated(authored, this.lastResult);
       void this.generateFor(authored, this.problems.slice());
     } else { this.genSeq++; this.adopted = null; }

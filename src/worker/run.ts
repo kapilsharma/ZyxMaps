@@ -2,6 +2,7 @@
 import type { MapModel } from "../engine/model/map.ts";
 import { generate } from "../engine/generate/pipeline.ts";
 import { toResult, type GenResult } from "../engine/generate/result.ts";
+import { generateCity } from "../engine/generate/city.ts";
 
 export interface GenRequest { id: number; model: MapModel; }
 export type GenMessage =
@@ -11,8 +12,11 @@ export type GenMessage =
 
 export function runGeneration(req: GenRequest, send: (m: GenMessage) => void) {
   try {
-    const g = generate(req.model, { onProgress: (step, done, total) => send({ id: req.id, type: "progress", step, done, total }) });
-    send({ id: req.id, type: "done", result: toResult(g) });
+    const onProgress = (step: string, done: number, total: number) => send({ id: req.id, type: "progress", step, done, total });
+    let result: GenResult;
+    if (req.model.level === "city") { onProgress("city", 0, 1); result = generateCity(req.model); onProgress("city", 1, 1); }
+    else result = toResult(generate(req.model, { onProgress }));
+    send({ id: req.id, type: "done", result });
   } catch (e) {
     send({ id: req.id, type: "error", message: (e as Error).message ?? String(e) });
   }

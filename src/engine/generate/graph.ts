@@ -29,9 +29,18 @@ export function buildGraph(width: number, height: number, cells: number, rnd: Ra
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     pts.push((i + 0.5 + (rnd() - 0.5) * 0.9) * sx, (j + 0.5 + (rnd() - 0.5) * 0.9) * sy);
   }
-  const n = pts.length / 2;
+  return graphFromPoints(width, height, pts, spacing);
+}
+
+/**
+ * The cell graph of any points inside the map (flat x,y), for cells of varying size (a city: small in the
+ * middle, large outside). `spacing` sets the ring of outside points that closes the border cells.
+ */
+export function graphFromPoints(width: number, height: number, inside: number[], spacing: number): CellGraph {
+  const pts = inside.slice(); const n = pts.length / 2;
   // a ring of outside points, so border cells are closed and inside the map is fully covered
-  const ox = sx, oy = sy;
+  const cols = Math.max(1, Math.round(width / spacing)), rows = Math.max(1, Math.round(height / spacing));
+  const sx = width / cols, sy = height / rows, ox = sx, oy = sy;
   for (let i = -1; i <= cols; i++) { pts.push((i + 0.5) * sx, -oy * 0.5, (i + 0.5) * sx, height + oy * 0.5); }
   for (let j = 0; j < rows; j++) { pts.push(-ox * 0.5, (j + 0.5) * sy, width + ox * 0.5, (j + 0.5) * sy); }
   const d = new Delaunator(Float64Array.from(pts));

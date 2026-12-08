@@ -3,7 +3,7 @@
 
 export interface Style {
   name: string;
-  sea: string; land: string; coast: string; water: string; river: string; forest: string; district: string;
+  sea: string; land: string; coast: string; water: string; river: string; forest: string; district: string; farmland: string; slums: string;
   road: string; wall: string; mountain: string; building: string; label: string; halo: string; seaLabel: string;
   coastPx: number; riverPx: number; roadPx: number;
   settlementPx: Record<string, number>; // dot diameter by settlement kind
@@ -17,7 +17,7 @@ export interface Style {
 
 export const ATLAS: Style = {
   name: "atlas",
-  sea: "#a9c7d9", land: "#ebe2c6", coast: "#5b6b73", water: "#a9c7d9", river: "#4f7fa3", forest: "#6f8f5e", district: "#e0d3ae",
+  sea: "#a9c7d9", land: "#ebe2c6", coast: "#5b6b73", water: "#a9c7d9", river: "#4f7fa3", forest: "#6f8f5e", district: "#e0d3ae", farmland: "#dfe0b4", slums: "#d8c9a6",
   road: "#8a6d4b", wall: "#6b5b4b", mountain: "#7a6a58", building: "#c9b48e", label: "#2b2b2b", halo: "#f7f3e6", seaLabel: "#3e6680",
   coastPx: 1, riverPx: 1.4, roadPx: 1.2,
   settlementPx: { capital: 9, city: 7, port: 6, town: 5, fort: 5, village: 4, hamlet: 3 },
@@ -55,6 +55,22 @@ export function riverWidths(f: { points: number[]; widths?: number[]; attrs: Rec
   return Array.from({ length: n }, (_, i) => 0.4 + (end - 0.4) * Math.sqrt(i / Math.max(1, n - 1)));
 }
 
+/** City and district maps (G5): rivers have a width in map units, not screen px. */
+export const isTown = (level: string | undefined) => level === "city" || level === "district";
+/** A river's full width on a city or district map, in map units: width= (default 1.2) x 2 % of the map's shorter side. */
+export function townRiverWidth(m: { width: number; height: number }, f: { attrs: Record<string, string> }): number {
+  const k = Number(f.attrs.width ?? 1.2); return Math.min(m.width, m.height) * 0.02 * (Number.isFinite(k) && k > 0 ? k : 1.2);
+}
+/** Widths along a river as the renderers draw it, in map units (px = map units per screen px). */
+export function riverDrawWidths(s: Style, m: { width: number; height: number; level: string }, f: { points: number[]; widths?: number[]; attrs: Record<string, string> }, px: number): number[] {
+  if (isTown(m.level)) { const w = townRiverWidth(m, f); return Array.from({ length: f.points.length / 2 }, () => w); }
+  return riverWidths(f).map((v) => v * s.riverPx * px);
+}
+/** Width of a road, wall or route line, in map units. */
+export function lineDrawWidth(s: Style, type: string, kind: string | undefined, px: number): number {
+  return s.roadPx * px * (type === "road" ? ROAD_WIDTH[kind ?? "road"] ?? 1 : type === "wall" ? 3 : 1);
+}
+
 /** Road width factor by kind (x roadPx). */
 export const ROAD_WIDTH: Record<string, number> = { highway: 1.6, road: 1.1, path: 0.7, street: 1, alley: 0.6, "sea-route": 0.8 };
 
@@ -76,7 +92,7 @@ export function areaFill(s: Style, type: string, kind?: string) {
   if (type === "landmass") return s.land;
   if (type === "sea") return kind === "ocean" ? s.sea : s.water;
   if (type === "forest") return s.forest;
-  if (type === "district") return s.district;
+  if (type === "district") return kind === "farmland" ? s.farmland : kind === "slums" ? s.slums : s.district;
   if (type === "region") return "#c0504d"; // replaced per region by regionColor
   return s.building;
 }

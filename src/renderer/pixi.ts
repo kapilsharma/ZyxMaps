@@ -6,7 +6,7 @@ import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, R
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
+import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../engine/style.ts";
 import { dashed, taperPolygon } from "../engine/geometry/line.ts";
 import { placeAlong } from "../engine/geometry/textpath.ts";
 import { stopsOf } from "../engine/journey.ts";
@@ -127,8 +127,8 @@ export class PixiRenderer implements MapRenderer {
           continue;
         }
         if (t === "border") { const [on, off] = borderDash(f.attrs.kind); for (const d of dashed(f.points, false, on * px, off * px)) g.poly(d, false); g.stroke({ width: 1.6 * px, color: hex(BORDER_COLOR), cap: "round" }); continue; }
-        if (t === "river") { g.poly(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)), true).fill(hex(s.river)); continue; } // tapered (D2)
-        const w = s.roadPx * (t === "road" ? ROAD_WIDTH[f.attrs.kind ?? "road"] ?? 1 : 1) * px;
+        if (t === "river") { g.poly(taperPolygon(f.points, riverDrawWidths(s, m, f, px)), true).fill(hex(s.river)); continue; } // tapered (D2)
+        const w = lineDrawWidth(s, t, f.attrs.kind, px);
         g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
       }
       this.world.addChild(g);

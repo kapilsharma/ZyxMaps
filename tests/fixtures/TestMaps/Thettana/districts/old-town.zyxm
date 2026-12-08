@@ -11,12 +11,157 @@ area: "660 40 640 600"
 
 # A sub-map of Zyx. The outlines below come from it: clipped to the area and scaled by 4.
 # They are read-only here; change them on the parent map, then refresh them here.
-inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="a6a3cbae831334a8"):
+inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="7dd90d379a882f21"):
   aurelan is landmass(name="Aurelan"):
     0,0 2560,0 2560,2400 0,2400
   silverrun is river(name="Silverrun"):
     0,959.2 1328,2400
   old_town is district(name="Old Town", kind=noble):
     160,160 2320,160 2220,1920 1600,2240 960,1920 400,1040
+  docks is district(name="The Docks", kind=harbour):
+    831.5,2400 884.8,2304 1057.2,2260.4 1048,2207.2 1144.4,2312 1166.4,2336 1225.5,2400
+  market is district(name="Saltmarket", kind=market):
+    0,1728.8 232,1668 238,1439.6 293.2,1389.2 530,1646 668.4,1796 848,1990.4 1048,2207.2
+    1057.2,2260.4 884.8,2304 831.5,2400 596.6,2400 532.4,2310.4 671.2,2136 670.4,2104 587.6,2010.4
+    281.2,2028 268.4,2017.2 132,2032.8 0,1926.1
+  district_1 is district(name="Luceravia Close", kind=temple):
+    0,1926.1 132,2032.8 0,2238.5
+  district_1_2 is district(name="Luceravia Close", kind=temple):
+    0,2343.2 3.6,2357.2 79.1,2400 0,2400
+  district_3 is district(name="Novana Ward", kind=residential):
+    0,1071.5 293.2,1389.2 238,1439.6 0,1399.6
+  district_4 is district(name="Sane Row", kind=craft):
+    0,2238.5 132,2032.8 268.4,2017.2 281.2,2028 587.6,2010.4 670.4,2104 671.2,2136 532.4,2310.4
+    596.6,2400 79.1,2400 3.6,2357.2 0,2343.2
+  district_5 is district(name="Varra Ward", kind=residential):
+    0,1399.6 238,1439.6 232,1668 0,1728.8
+  district_9 is district(kind=farmland):
+    2294.9,0 2560,0 2560,455.5 2486,406.8
+  wall is wall():
+    2170.8,962 2243.2,1195.6 2184,1255.2 2154.4,1550.8 2071.6,1608.8 2096,1883.2 2221.2,1973.6 2190.4,2246.8
+    2032.4,2340.4 2004.6,2400
+  wall_2 is wall():
+    0,395.9 124.8,453.6 236.4,354.8 439.6,361.6 576.8,164.8 706.4,146.8 802,0
+  wall_3 is wall():
+    1025,0 1140.4,85.2 1279.8,0
+  wall_4 is wall():
+    1352.3,0 1505.2,133.2 1929.6,12.4
+  road_1 is road(kind=road):
+    504.8,1724.8 602,1812.8 587.6,2010.4 670.4,2104 976,1908.8 998.4,1927.6 1365.6,1912.8 1401.6,2007.6
+    1620.4,2134 1788.8,2044.8 1818.8,1977.2 2096,1883.2 2071.6,1608.8 2154.4,1550.8 2184,1255.2 2243.2,1195.6
+    2170.8,962 2166.4,959.6 2093.2,622.4 2110.4,588 2486,406.8
+  road_2 is road(kind=road):
+    504.8,1724.8 314,1756 268.4,2017.2 281.2,2028 362.8,2320.4 297.9,2400
+  road_3 is road(kind=road):
+    504.8,1724.8 314,1756 232,1668 0,1728.8
+  road_4 is road(kind=road):
+    504.8,1724.8 314,1756 232,1668 238,1439.6 332,1354 332,1339.6 538.4,1053.2 400,889.2
+    408.4,808.8 602,598.4 602,597.2 439.6,361.6 576.8,164.8 706.4,146.8
+  road_5 is road(kind=street):
+    935.2,1782.4 861.6,1746.8 708.4,1436.8 817.2,1294.4 906.4,1306 1111.2,1488.8 1121.2,1566 1373.2,1692
+    1409.2,1785.2
+  road_6 is road(kind=street):
+    532.4,2310.4 596.6,2400
+  road_7 is road(kind=street):
+    2166.4,959.6 1809.6,983.2 1762.4,1038 1525.6,1017.6 1390.4,826.4 1405.2,660.4 1523.6,522.8 1622,522.8
+    1838.8,364.8
+  road_8 is road(kind=street):
+    268.4,2017.2 132,2032.8 0,1926.1
+  road_9 is road(kind=street):
+    1818.8,1977.2 1708.4,1751.2 1735.2,1693.6 1647.6,1445.6 1504,1432.4 1371.2,1263.6 1371.2,1260.4 1525.6,1017.6
+  road_11 is road(kind=street):
+    1405.2,660.4 1066.4,554.4 1004.4,365.2 1108,256.8 1140.4,85.2 1279.8,0
+  road_12 is road(kind=street):
+    408.4,808.8 102.8,584.4 124.8,453.6 236.4,354.8 439.6,361.6
+  road_13 is road(kind=street):
+    2004.6,2400 2032.4,2340.4 2190.4,2246.8 2221.2,1973.6 2096,1883.2
+  road_19 is road(kind=street):
+    1523.6,522.8 1465.2,396.8 1505.2,133.2 1352.3,0
+  road_20 is road(kind=street):
+    747.2,717.2 780.8,996.8 723.2,1085.6 817.2,1294.4
+  road_21 is road(kind=street):
+    1109.6,938 1064.4,914.4 990.4,680.4 1066.4,554.4
+  road_22 is road(kind=street):
+    0,395.9 124.8,453.6
+  road_28 is road(kind=street):
+    1809.6,983.2 1828.4,762 1622,522.8
+  road_29 is road(kind=street):
+    2110.4,588 1838.8,364.8 1929.6,12.4
+  road_31 is road(kind=street):
+    1733.7,2400 1599.2,2320.8 1620.4,2134
+  road_32 is road(kind=street):
+    831.5,2400 884.8,2304 1057.2,2260.4
+  road_33 is road(kind=street):
+    3.6,2357.2 0,2343.2
+  road_33_2 is road(kind=street):
+    0,2238.5 132,2032.8
+  road_34 is road(kind=street):
+    1365.6,1912.8 1409.2,1785.2 1708.4,1751.2
+  road_35 is road(kind=street):
+    1109.6,938 1126.8,1124.8 1371.2,1260.4
+  road_36 is road(kind=street):
+    1121.2,1566 935.2,1782.4
+  road_37 is road(kind=street):
+    532.4,2310.4 362.8,2320.4
+  road_40 is road(kind=street):
+    1828.4,762 2093.2,622.4
+  road_41 is road(kind=street):
+    2016.4,1592 1735.2,1693.6
+  road_42 is road(kind=street):
+    2016.4,1592 2071.6,1608.8
+  road_43 is road(kind=street):
+    2486,406.8 2294.9,0
+  road_49 is road(kind=street):
+    2032.4,2340.4 1788.8,2044.8
+  road_54 is road(kind=street):
+    587.6,2010.4 281.2,2028
+  road_55 is road(kind=street):
+    671.2,2136 670.4,2104
+  road_56 is road(kind=street):
+    532.4,2310.4 671.2,2136
+  road_57 is road(kind=street):
+    1504,1432.4 1373.2,1692
+  road_58 is road(kind=street):
+    1111.2,1488.8 1371.2,1263.6
+  road_59 is road(kind=street):
+    1465.2,396.8 1108,256.8
+  road_60 is road(kind=street):
+    723.2,1085.6 538.4,1053.2
+  road_61 is road(kind=street):
+    747.2,717.2 602,598.4
+  road_62 is road(kind=street):
+    584.8,1472.4 708.4,1436.8
+  road_63 is road(kind=street):
+    3.6,2357.2 0,2359.9
+  road_64 is road(kind=street):
+    3.6,2357.2 79.1,2400
+  road_68 is road(kind=street):
+    238,1439.6 0,1399.6
+  road_69 is road(kind=street):
+    1929.6,12.4 1505.2,133.2
+  road_70 is road(kind=street):
+    1064.4,914.4 780.8,996.8
+  road_71 is road(kind=street):
+    906.4,1306 1126.8,1124.8
+  road_72 is road(kind=street):
+    1832.4,1244.4 1762.4,1038
+  road_73 is road(kind=street):
+    1812.8,1313.6 1832.4,1244.4
+  road_74 is road(kind=street):
+    1647.6,1445.6 1812.8,1313.6
+  road_78 is road(kind=street):
+    1109.6,938 1390.4,826.4
+  road_79 is road(kind=street):
+    917.2,354.4 602,597.2
+  road_80 is road(kind=street):
+    917.2,354.4 706.4,146.8
+  road_81 is road(kind=street):
+    1528,2378 1599.2,2320.8
+  road_82 is road(kind=street):
+    884.8,2304 671.2,2136
+  road_83 is road(kind=street):
+    1832.4,1244.4 2184,1255.2
+  road_84 is road(kind=street):
+    2016.4,1592 1812.8,1313.6
 
 # Zoey's first night in the city: the inn and the streets around it are hers to draw.

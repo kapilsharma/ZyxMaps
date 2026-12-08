@@ -54,7 +54,9 @@ export class LevelLink {
   }
 
   /** Another file opened normally: let everything go. */
+  private epoch = 0;
   dispose() {
+    this.epoch++; // loads still on their way are dropped
     for (const l of this.pool.values()) l.renderer.destroy();
     this.pool.clear(); this.parent = null; this.child = null; this.loading.clear(); this.switching = false;
     const c = this.host.renderer?.canvas; if (c) c.style.opacity = "";
@@ -123,15 +125,23 @@ export class LevelLink {
   }
 
   private async load(path: string, role: "child" | "parent", area: Area) {
-    this.loading.add(path); const t0 = performance.now();
+    this.loading.add(path); const t0 = performance.now(); const epoch = this.epoch;
+    // the work is spread over frames (load and merge, build, first draw), so no single frame pays for all of it
+    const nextFrame = () => new Promise<void>((res) => requestAnimationFrame(() => res()));
+    try { await this.build(path, role, area, epoch, t0, nextFrame); } finally { if (epoch === this.epoch) this.loading.delete(path); } // until it is in the pool, or failed
+  }
+
+  private async build(path: string, role: "child" | "parent", area: Area, epoch: number, t0: number, nextFrame: () => Promise<void>) {
     const model = await this.host.load(path);
-    this.loading.delete(path);
+    if (epoch !== this.epoch) return;
     if (!model || !this.host.renderer || !this.host.model) { this.failed.add(path); return; }
     const { w: W, h: H } = this.host.size(); const r = new PixiRenderer();
     try { await r.mount(this.host.mapEl, W, H); } catch { this.failed.add(path); return; }
     r.canvas.style.pointerEvents = "none"; r.canvas.style.opacity = "0";
+    await nextFrame(); if (epoch !== this.epoch || !this.host.model) { r.destroy(); return; }
     const tb = performance.now();
     r.setFitScale(Math.min(W / model.width, H / model.height)); r.setModel(model);
+    await nextFrame(); if (epoch !== this.epoch || !this.host.model) { r.destroy(); return; }
     const l: Loaded = { path, renderer: r, model, used: performance.now() };
     this.pool.set(path, l);
     // drawn once while still hidden, so its first visible frame does not pay for building labels

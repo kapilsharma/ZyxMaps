@@ -5,7 +5,7 @@ import { App, TFile } from "obsidian";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
 import { parse } from "../engine/format/parser.ts";
 import { CACHE_DIR, projectOf } from "../engine/project.ts";
-import { GENERATOR_VERSION, withGenerated } from "../engine/generate/pipeline.ts";
+import { GENERATOR_VERSION, generatesAt, withGenerated } from "../engine/generate/pipeline.ts";
 import { cacheKey, deserializeResult, generationText, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import type { Generator } from "./generator.ts";
 
@@ -76,7 +76,7 @@ export class MapService {
     const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return null;
     const text = await this.app.vault.cachedRead(f);
     const authored = buildModel(parse(text).doc);
-    if (authored.level !== "world" && authored.level !== "region") return authored;
+    if (!generatesAt(authored.level)) return authored;
     const key = cacheKey(generationText(text), GENERATOR_VERSION);
     let res = this.memCache.get(key) ?? null;
     if (!res) {

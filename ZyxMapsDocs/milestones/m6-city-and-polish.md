@@ -1,0 +1,52 @@
+# M6: City generation and polish
+
+Status: in progress · Dec 8, 2026
+
+Goal (PRD): city generator, a parchment style, docs for AI agents; first public release (G5, E3, A1; success criteria).
+
+Rules from the ADRs and the PRD:
+- Generation is deterministic from the seed and the file, runs in the worker, and its result is cached (ADR 0002, 0005). What the author wrote is kept; generation fills in around it.
+- A city map generates inside the coast and rivers it inherits from its parent (ADR 0001).
+- No GPL code. Watabou's Medieval Fantasy City Generator (TownGeneratorOS) is GPL-3: none of its code is used, ported or paraphrased. The city generator is written for Zyx Maps from the general idea of such generators (Voronoi cells, small in the middle).
+- Publishing a release, or a pull request to Obsidian's plugin directory, is outward-facing: it waits for the owner's go-ahead.
+
+## Slices
+
+| # | Slice | Contents | Status |
+| --- | --- | --- | --- |
+| 6.1 | City generator | Districts, a wall with gates, main roads and streets on city maps, inside the inherited land and around its rivers; the author's districts kept as drawn, named ones placed by their hint (G5) | Done |
+| 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | |
+| 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | |
+| 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | |
+| 6.5 | Acceptance | The PRD's success criteria for v1, checked on Thettana and Zoey Nyxx's city | |
+
+## Decisions made during M6
+
+- **City generation** (slice 6.1, `src/engine/generate/city.ts`): city maps now generate (world and region maps already did; district maps do not yet). The steps:
+  - The centre goes towards the districts the author drew (else the middle of the map), on the river if there is one, since a city grows at its crossing.
+  - Cells are a Voronoi diagram of about 250 points, close together within the wall's radius (24 % of the map's shorter side) and spread out beyond it. They are cut to the inherited land, with the rivers taken out.
+  - Inner cells are those within the wall's radius, plus every cell in a district the author drew.
+  - Districts the author drew keep their outline and cells. A district named without points is placed by the words in its hint: north or south bank, river mouth, harbour, between the bridges, centre, edge. `generate district(count=N)` adds N more: market, temple, craft, residential, noble. They spread out from each other, then grow a ring of cells at a time.
+  - Outside the wall come slums near it, then farmland, one district per side.
+  - The wall goes round the inner cells. It breaks where it meets the sea, but runs across a river (a water gate). A wall the author named without points (`wall is wall(gates=4)`) gets this line. Otherwise a generated wall is added.
+  - Main roads run from the centre, through each gate, to the edge of the map over land. A gate facing the sea has no road beyond it.
+  - Streets are the straightest chains of cell edges inside the wall, up to `generate road(kind=street, count=N)`, never in water.
+  - Districts get names by kind (… Market, … Close, … Docks, … Hill, … End, … Row, … Ward, … Fields, … Keep). Words come from one of the generator's culture sounds, picked by the seed.
+- **One generator version for both** (`zyx-gen 0.3.0`): the cache key and result carry the same version whichever generator ran, so worlds generated before this change are generated again once.
+- **Rivers on city and district maps have a real width:** 2 % of the map's shorter side × `width=` (default 1.2), in map units, instead of a few screen pixels. On a city, the Silverrun is a river to build bridges over, not a line. The generator cuts its cells with the same width. Walls are drawn three times as thick as a road. Farmland and slums have their own tints.
+- **Old Town refreshed:** with Zyx generated, the district map's inherited outlines were out of date (ZYXM036). They were refreshed, and now include Zyx's generated districts, wall and streets in its area. The test map and its fixture are the same file again.
+- **Neighbour maps load over several frames:** with generated cities, a neighbour has more to build, and its load went from 50–67 ms to 83–117 ms in one frame. Building, first drawing and loading now happen in separate frames: back to a worst frame of 67 ms over the whole drill-down (1772 frames, median 16.7 ms, p95 17.0 ms, p99 18.6 ms). Building the geometry off the main thread (ADR 0001, decision 5) is still open.
+
+## Results
+
+### 6.1 City generator
+
+Zoey Nyxx's city ([tests/city.test.ts](../../tests/city.test.ts), and in Obsidian through the M4 and M5 checks):
+
+| What | Result |
+| --- | --- |
+| Time | 100–140 ms in Node for Zyx (the worker in Obsidian) |
+| Districts | Old Town as drawn; The Docks on the south bank at the river mouth, by its hint; the market (Saltmarket, by its override) between the bridges; 5 generated inside the wall; slums and farmland outside |
+| Wall | The author's `wall` filled in round both banks and the Old Town, 4 gates, broken only by the sea |
+| Roads | 4 main roads from the centre through the gates; 80 streets, as asked, none in the sea or the river |
+| In Obsidian | Generated in the worker and cached like a world; the drill-down from Thettana through Zyx into Old Town and back, and every M5 step, still pass |

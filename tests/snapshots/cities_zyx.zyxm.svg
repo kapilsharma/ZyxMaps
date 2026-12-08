@@ -9,7 +9,7 @@
 <polygon data-id="old_town" points="700,80 1240,80 1215,520 1060,600 900,520 760,300" fill="#e0d3ae"/>
 </g>
 <g id="river" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<polygon data-id="inherited.silverrun" points="401.77,0.3 991.28,640.81 1299.37,805.19 1300.63,802.81 992.72,639.19 402.43,-0.3" fill="#4f7fa3" stroke="none"/>
+<polygon data-id="inherited.silverrun" points="387.98,13.01 979.19,654.3 1290.98,820.95 1309.02,787.05 1004.81,625.7 416.22,-13.01" fill="#4f7fa3" stroke="none"/>
 </g>
 <g id="route" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <polyline data-id="zoey_arrives" points="560,180 1050,330" stroke="#b0306a" stroke-width="1.92" stroke-dasharray="9.6 4.8"/>

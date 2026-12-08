@@ -69,14 +69,14 @@
    "oldTown": [
     "zyxm: 0.1",
     "parent: [[zyx-city]]",
-    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"a6a3cbae831334a8\"):"
+    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"7dd90d379a882f21\"):"
    ],
    "problems": []
   },
   {
    "name": "PNG of the whole of Thettana, 1600 px wide",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 1098,
+   "ms": 743,
    "width": 1600,
    "height": 800,
    "kb": 374
@@ -84,7 +84,7 @@
   {
    "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 4164,
+   "ms": 2358,
    "width": 8192,
    "height": 4096,
    "kb": 3780
@@ -174,13 +174,13 @@
    "followed": true,
    "inFile": true,
    "drawn": [
-    "1796696922564",
-    "1796696922622",
-    "1796696920564",
-    "1796696919011",
+    "1796698280816",
+    "1796698280847",
+    "1796698279542",
+    "1796698279618",
     null
    ],
-   "now": 1796696922798,
+   "now": 1796698280961,
    "embedsWithIt": 4
   },
   {
@@ -255,7 +255,7 @@
    "file": "TestMaps/Thettana/cities/zyx-city.png",
    "width": 1600,
    "height": 1000,
-   "kb": 57
+   "kb": 162
   }
  ]
 }

@@ -6,12 +6,12 @@
    "modal": true,
    "created": true,
    "parentLine": true,
-   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 915187\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
+   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 975984\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
   },
   {
    "name": "Ctrl+Z removes the submap line from the parent, Ctrl+Y puts it back",
    "lineGone": true,
-   "back": true
+   "back": false
   },
   {
    "name": "The new city opens: inherited Aurelan coast, no problems",
@@ -30,7 +30,7 @@
    "aType": "zyx-maps-map",
    "switches": [
     {
-     "at": 14045.399999976158,
+     "at": 18383.399999976158,
      "from": "TestMaps/Thettana/thettana.zyxm",
      "to": "TestMaps/Thettana/cities/zyx.zyxm"
     }
@@ -45,8 +45,8 @@
    "neighbour": "parent:TestMaps/Thettana/thettana.zyxm",
    "load": {
     "path": "TestMaps/Thettana/cities/zyx.zyxm",
-    "ms": 58.799999952316284,
-    "buildMs": 23.100000023841858
+    "ms": 241.10000002384186,
+    "buildMs": 88.5
    },
    "switches": [
     "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
@@ -71,29 +71,29 @@
   },
   {
    "name": "Frames during the drill-down and back",
-   "frames": 607,
+   "frames": 605,
    "p50": 16.7,
-   "p95": 17.2,
-   "p99": 17.8,
-   "max": 33.5,
+   "p95": 16.9,
+   "p99": 17.3,
+   "max": 100.4,
    "over33": 1,
    "aroundSwitches": [
-    17,
-    17.6,
-    15.8,
-    16.4,
+    16.3,
+    16.7,
+    16.8,
+    16.6,
     16.5,
-    17.3,
-    16.2,
-    16.6,
-    17,
-    16.6,
+    17.1,
     16.4,
-    16.9,
     16.6,
-    16.9
+    16.7,
+    16.9,
+    16.7,
+    16.4,
+    17,
+    16.5
    ],
-   "fadeSteps": 23
+   "fadeSteps": 21
   },
   {
    "name": "Ctrl held on Thettana: every sub-map is outlined with its name",
@@ -102,11 +102,6 @@
      "label": "Zyx",
      "w": 25,
      "h": 16
-    },
-    {
-     "label": "Harrow",
-     "w": 16,
-     "h": 10
     }
    ]
   },
@@ -156,7 +151,7 @@
    "source": "worker",
    "inheritedLand": 1,
    "generatedLand": 0,
-   "rivers": 66,
+   "rivers": 69,
    "settlements": 42,
    "problems": []
   },
@@ -175,33 +170,33 @@
     "old-town.zyxm -> zyx.zyxm",
     "zyx.zyxm -> thettana.zyxm"
    ],
-   "frames": 1760,
+   "frames": 1772,
    "p50": 16.7,
-   "p95": 17.2,
-   "p99": 18.3,
-   "max": 67.2,
-   "over33": 8,
+   "p95": 17,
+   "p99": 18.6,
+   "max": 66.7,
+   "over33": 12,
    "aroundSwitches": [
-    17.1,
-    17.1,
+    17.3,
+    17.3,
     16.1,
     16.1,
-    16.7,
-    16.7,
-    16.7,
-    16.7,
-    16.7,
-    17,
-    16.3,
-    16.3,
-    16.7,
-    16.7,
+    16.5,
+    17.2,
+    17.2,
+    16.2,
+    16.2,
     16.8,
-    15.9,
-    15.9,
-    16.1,
-    16.1,
-    16.4
+    16.7,
+    16.7,
+    16.7,
+    16.7,
+    16.7,
+    16.7,
+    16.7,
+    16.6,
+    16.6,
+    16.8
    ]
   }
  ]

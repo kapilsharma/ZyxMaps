@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { labelScale, BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
+import { labelScale, BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
 import { stopsOf } from "../journey.ts";
@@ -61,10 +61,10 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
       }
       if (t === "border") { const [on, off] = borderDash(f.attrs.kind); out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${BORDER_COLOR}" stroke-width="${n(1.6 * px)}" stroke-dasharray="${n(on * px)} ${n(off * px)}"/>`); continue; }
       if (t === "river") { // tapered: narrow at the source, wide at the mouth (D2)
-        out.push(`<polygon data-id="${esc(f.id)}" points="${pts(taperPolygon(f.points, riverWidths(f).map((v) => v * s.riverPx * px)))}" fill="${s.river}" stroke="none"/>`);
+        out.push(`<polygon data-id="${esc(f.id)}" points="${pts(taperPolygon(f.points, riverDrawWidths(s, m, f, px)))}" fill="${s.river}" stroke="none"/>`);
         continue;
       }
-      const w = s.roadPx * (t === "road" ? ROAD_WIDTH[f.attrs.kind ?? "road"] ?? 1 : 1) * px;
+      const w = lineDrawWidth(s, t, f.attrs.kind, px);
       const dash = t === "road" && (f.attrs.kind === "path" || f.attrs.kind === "sea-route") ? ` stroke-dasharray="${n(4 * px)} ${n(3 * px)}"` : t === "route" ? ` stroke-dasharray="${n(6 * px)} ${n(3 * px)}"` : "";
       out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${t === "route" ? "#b0306a" : lineColor(s, t)}" stroke-width="${n(w)}"${dash}/>`);
     }
