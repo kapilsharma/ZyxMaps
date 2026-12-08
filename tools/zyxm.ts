@@ -1,6 +1,6 @@
 // zyxm: check and render .zyxm maps without Obsidian (A4), for people and AI agents.
 //   node tools/zyxm.ts check <file.zyxm>... [--json]
-//   node tools/zyxm.ts render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks]
+//   node tools/zyxm.ts render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area "x y w h"]
 // Problems print as `file:line:column: severity code: message`, like `zyxd check`.
 // Exit code: 0 when there are no errors, 1 when any file has an error, 2 for wrong usage.
 import fs from "node:fs";
@@ -10,7 +10,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
 import { resolveMapLink, PROJECT_EXT } from "../src/engine/project.ts";
 
-const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks]";
+const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area \"x y w h\"]";
 
 /** Every file path in the project around `file` (the nearest folder with a .zyxmaps file), relative to its parent. */
 function projectPaths(file: string): { paths: string[]; rel: string } {
@@ -48,10 +48,12 @@ if (cmd === "check") {
   process.exit(errors ? 1 : 0);
 } else if (cmd === "render") {
   const out = flag("-o"); const width = Number(flag("--width") ?? 1600); const allRanks = bool("--all-ranks");
+  const areaText = flag("--area"); const area = areaText ? areaText.trim().split(/[\s,]+/).map(Number) : undefined;
+  if (area && (area.length !== 4 || area.some((v) => !Number.isFinite(v)) || area[2] <= 0 || area[3] <= 0)) { console.error('--area is "x y width height" in map units, like --area "1179 602 64 40"'); process.exit(2); }
   if (args.length !== 1) { console.error(USAGE); process.exit(2); }
   const r = checkFile(args[0]);
   if (r.problems.length) console.error(formatProblems(args[0], r.problems));
-  const svg = renderSvg(buildModel(r.doc), { pxWidth: width, allRanks });
+  const svg = renderSvg(buildModel(r.doc), { pxWidth: width, allRanks, area: area as [number, number, number, number] | undefined });
   const target = out ?? args[0].replace(/\.zyxm$/, "") + ".svg";
   fs.writeFileSync(target, svg);
   console.error(`wrote ${target}`);

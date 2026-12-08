@@ -14,7 +14,7 @@ Rules from the ADRs:
 | # | Slice | Contents | Status |
 | --- | --- | --- | --- |
 | 5.1 | Note links | Link any feature to a note from the inspector, open it with a click or Ctrl-click on the map, preview it on hover; the note's backlinks list the map; links to notes and between maps follow renames and moves (O3, ADR 0007) | Done |
-| 5.2 | Export | SVG and PNG of the whole map, the area in view, or a rectangle; PNG at a chosen width (E1, E2) | |
+| 5.2 | Export | SVG and PNG of the whole map or the area in view; PNG at a chosen width and pixel density (E1, E2) | Done |
 | 5.3 | Embeds | A `zyxmap` code block shows a map, or one area of it, in a note; a click opens the map there; the embed follows changes to the map (O2) | |
 | 5.4 | Journey layer | Draw a character's route through its stops; the stops are numbered and link to chapter notes; one panel lists a character's journey across every map of the project (O4, Should) | |
 | 5.5 | Acceptance | Chapter notes of Book 1 linked from Thettana and Zoey Nyxx's city; Zoey's journey across both; a note that embeds both maps; exports of both | |
@@ -27,6 +27,11 @@ Rules from the ADRs:
 - **Map links follow moves** (ADR 0007): when a map is renamed or moved, every map of its project that linked to it (`parent:`, `submap(map=…)`, `inherited(from=…)`, a settlement's `submap=`) gets the new link, written as ADR 0007 asks (the bare name when it is unique, else the path from the project folder). Note links in maps are rewritten by Obsidian through the link updater; without it, the plugin does it, following the same setting.
 - **Test maps as fixtures:** the tests and the bench checks now use copies of the test maps as committed (`tests/fixtures/TestMaps/`). The maps in `ZyxMapsDocs/TestMaps/` are the vault's, to be tried and edited freely without breaking the tests; after an intended change to a test map, it is copied to the fixtures too.
 - **Three fixes found in maps edited in the vault:** deleting the last feature of a layer left `story is layer(locked=yes):` with nothing under it, an error: the colon now goes with it, and comes back when something is added. Features in a layer with `locked=yes` could be changed on the map: now they are shown and selectable, but every edit, the brush and the stamp eraser leave them alone, and the inspector says why. A brush stroke at close zoom wrote a forest of about 100 points, many repeated and 0.2 units apart: the stroke's own outline is now simplified (6 % of the brush radius) before it is joined with anything, so the coasts it touches keep every point away from it, and repeated points are dropped.
+- **Export** (slice 5.2, "Export map as SVG or PNG", or the view's download button): a dialog for the area (the whole map, or the area in view), the format, and for PNG the width in pixels (256–16384) and the pixel density (1×, 2×, 3×: names, symbols and lines drawn that much larger, for print). The file goes next to the map, `thettana.png` or `thettana-area.png`, replacing an earlier export. Drawing a rectangle to export was left out: zooming the view to the area does the same with what is already there.
+- **An export looks like the editor at that zoom.** Lines, rivers and roads scale with the map (Z1); names and dots keep their size on screen, and the ranks shown are those the editor shows at that zoom. The SVG export can still show every name, whatever the zoom ("Every name", on for the whole map as before).
+- **PNG is drawn off screen by the editor's own renderer** (ADR 0003), in tiles of 1024 × 1024 CSS px that are copied into one image, so an 8192 × 4096 PNG does not hit WebGL's limits. Each tile is read back by rendering the scene into a texture (`extract`), not from the screen buffer. Custom stamps are loaded before the first tile.
+- **SVG of an area** (engine `renderSvg(model, { area })`, and `zyxm render --area "x y w h"` on the command line): the viewBox is the area, and only features near it are written (a fifth of the whole map for an area around Zyx).
+- **One map service for the plugin:** the map view's caches and generation moved into a service the whole plugin shares, which gives the map as shown (with its generated content) to the views, their neighbours, export, and (next) embeds.
 
 ## Results (slice 5.1)
 
@@ -40,3 +45,16 @@ From `node tools/bench/m5-check.mjs` (real mouse and keyboard events in a sandbo
 | Rename Places/Aurelan → Places/Aurelan of the North | Thettana's link becomes `note=[[Aurelan of the North]]`; the backlinks follow |
 | Move cities/zyx → cities/zyx-city | Thettana's `submap(map=[[zyx-city]])` and the settlement's `submap=`, and Old Town's `parent:` and `inherited(from=…)`, all follow; no problems |
 | Engine tests | 111 pass, incl. links found by kind and rewritten with their headings and aliases, linking and unlinking a note (own and generated features), and the three fixes |
+
+## Results (slice 5.2)
+
+Same check, continued.
+
+| Step | Result |
+| --- | --- |
+| PNG of the whole of Thettana, 1600 px | 1600 × 800, 372 KB, 2.5 s ([the image](m5-data/export-thettana.png)) |
+| PNG of the whole of Thettana, 8192 px at 2× | 8192 × 4096 (32 tiles), 3.8 MB, 5.3 s |
+| PNG of the area in view, Zyx to Harrow, 2000 px at 2× | 2000 × 1418 ([the image](m5-data/export-area.png)) |
+| SVG of the same area | viewBox `980.3 560 479.39 340`, 238 KB, with the names the editor shows there (Zyx, Harrow, King's Road, Mirror Lake, the generated rivers …) |
+| The dialog, from the command, with its defaults ([screenshot](m5-data/export-dialog.png)) | 4096 × 2048 PNG next to the map |
+| Engine tests | 112 pass, incl. an area export (viewBox, only what is near it, the ranks shown at that zoom); the whole-map SVG snapshots are unchanged |

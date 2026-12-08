@@ -4,18 +4,20 @@ import { ProjectView, PROJECT_VIEW } from "./ProjectView.ts";
 import { newProjectFile, projectOf } from "../engine/project.ts";
 import { Generator } from "./generator.ts";
 import { LinkIndex } from "./LinkIndex.ts";
-import type { GenResult } from "../engine/generate/result.ts";
+import { MapService } from "./MapService.ts";
 
 export default class ZyxMapsPlugin extends Plugin {
   generator!: Generator;
-  /** Generated results by cache key, shared by all open views. */
-  memCache = new Map<string, GenResult>();
+  /** Maps in Obsidian's link index (M5). */
   links!: LinkIndex;
+  /** Maps as shown (generated content included), for views, exports and embeds. */
+  maps!: MapService;
 
   async onload() {
     this.generator = new Generator();
     this.register(() => this.generator.destroy());
-    this.registerView(MAP_VIEW, (leaf) => new MapView(leaf, this.generator, this.memCache));
+    this.maps = new MapService(this.app, this.generator);
+    this.registerView(MAP_VIEW, (leaf) => new MapView(leaf, this.maps));
     this.registerView(PROJECT_VIEW, (leaf) => new ProjectView(leaf));
     this.registerExtensions(["zyxm"], MAP_VIEW);
     this.registerExtensions(["zyxmaps"], PROJECT_VIEW);
@@ -27,7 +29,7 @@ export default class ZyxMapsPlugin extends Plugin {
     const withMap = (fn: (v: MapView) => void) => (checking: boolean) => {
       const v = this.app.workspace.getActiveViewOfType(MapView); if (!v) return false; if (!checking) fn(v); return true;
     };
-    this.addCommand({ id: "export-svg", name: "Export map as SVG", checkCallback: withMap((v) => void v.exportSvg()) });
+    this.addCommand({ id: "export-svg", name: "Export map as SVG or PNG", checkCallback: withMap((v) => v.exportMap()) });
     this.addCommand({ id: "toggle-source", name: "Switch between map and text", checkCallback: withMap((v) => v.setMode(v.mode === "map" ? "source" : "map")) });
     this.addCommand({ id: "copy-problems", name: "Copy problems of this map", checkCallback: withMap((v) => { void navigator.clipboard.writeText(v.problemsText() || "No problems"); new Notice(v.problems.length ? "Problems copied" : "No problems"); }) });
     this.addCommand({ id: "fit", name: "Fit map to view", checkCallback: withMap((v) => v.fit()) });

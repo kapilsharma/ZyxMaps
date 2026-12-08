@@ -69,6 +69,61 @@
     "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"a6a3cbae831334a8\"):"
    ],
    "problems": []
+  },
+  {
+   "name": "PNG of the whole of Thettana, 1600 px wide",
+   "file": "TestMaps/Thettana/thettana.png",
+   "ms": 1041,
+   "width": 1600,
+   "height": 800,
+   "kb": 372
+  },
+  {
+   "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
+   "file": "TestMaps/Thettana/thettana.png",
+   "ms": 3152,
+   "width": 8192,
+   "height": 4096,
+   "kb": 3773
+  },
+  {
+   "name": "PNG of the area in view (Zyx to Harrow), 2000 px at 2×",
+   "file": "TestMaps/Thettana/thettana-area.png",
+   "width": 2000,
+   "height": 1418,
+   "kb": 954
+  },
+  {
+   "name": "SVG of the same area",
+   "file": "TestMaps/Thettana/thettana-area.svg",
+   "viewBox": "980.3 560 479.39 340",
+   "kb": 238,
+   "names": [
+    "Aurelan",
+    "Mirror Lake",
+    "The Spine",
+    "Silverrun",
+    "Coldwater",
+    "Zyx",
+    "Harrow",
+    "King's Road",
+    "Rakholm River",
+    "Valdvik Mere"
+   ]
+  },
+  {
+   "name": "Export dialog (command \"Export map as SVG or PNG\"): Export with its defaults",
+   "dialog": [
+    "Area",
+    "Format",
+    "Width",
+    "Pixel density"
+   ],
+   "saved": true,
+   "width": 4096,
+   "height": 2048,
+   "kb": 1218,
+   "error": null
   }
  ]
 }

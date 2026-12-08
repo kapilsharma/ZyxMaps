@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
+import { labelScale, BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
 
@@ -22,16 +22,20 @@ function reliefSvg(m: MapModel, vis: Feature[]): string {
   return [blur, `<clipPath id="land-clip">${clip}</clipPath>`, `<g clip-path="url(#land-clip)"><g id="relief" filter="url(#relief-blur)" stroke="none">`, ...cells, `</g></g>`].join("\n");
 }
 
-export interface SvgOptions { style?: Style; /** Width the export is meant to be viewed at, in px; sets stroke and label sizes. Default 1600. */ pxWidth?: number; /** Show every rank (default: the ranks visible when the whole map fits). */ allRanks?: boolean; title?: string; /** Custom stamps, SVG text by "set/symbol"; others fall back to a built-in symbol of the same name. */ stamps?: Record<string, string>; }
+export interface SvgOptions { style?: Style; /** Width the export is meant to be viewed at, in px; sets stroke and label sizes. Default 1600. */ pxWidth?: number; /** Show every rank (default: the ranks visible when the whole map fits). */ allRanks?: boolean; title?: string; /** Custom stamps, SVG text by "set/symbol"; others fall back to a built-in symbol of the same name. */ stamps?: Record<string, string>; /** Only this area of the map, x y width height in map units (E1): the export shows it as the editor would at that zoom. */ area?: [number, number, number, number]; }
 
 export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   const s = o.style ?? ATLAS; const W = m.width, H = m.height;
-  const px = W / (o.pxWidth ?? 1600); // map units per screen px
-  const vis = m.features.filter((f) => !f.hidden && f.kind !== "none");
+  const [ax, ay, aw, ah] = o.area ?? [0, 0, W, H]; const P = o.pxWidth ?? 1600;
+  const zoom = W / aw; // relative to the whole map fitting the same width, as in the editor
+  const px = W / P; // map units per px for strokes: they scale with the map (Z1), as in the editor
+  const pxL = (aw / P) * labelScale(s, zoom); // for labels and dots, which keep their size on screen
+  const inArea = (f: Feature) => { if (!o.area || !f.points.length) return true; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < f.points.length; i += 2) { const x = f.points[i], y = f.points[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } const pad = 40 * pxL; return x1 >= ax - pad && x0 <= ax + aw + pad && y1 >= ay - pad && y0 <= ay + ah + pad; };
+  const vis = m.features.filter((f) => !f.hidden && f.kind !== "none" && inArea(f));
   const out: string[] = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(W)} ${n(H)}" width="${o.pxWidth ?? 1600}" height="${Math.round((o.pxWidth ?? 1600) * H / W)}">`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(ax)} ${n(ay)} ${n(aw)} ${n(ah)}" width="${P}" height="${Math.round(P * ah / aw)}">`);
   out.push(`<title>${esc(o.title ?? m.name)}</title>`);
-  out.push(`<rect width="${n(W)}" height="${n(H)}" fill="${s.sea}"/>`);
+  out.push(`<rect${o.area ? ` x="${n(ax)}" y="${n(ay)}"` : ""} width="${n(aw)}" height="${n(ah)}" fill="${s.sea}"/>`);
   // areas, painter's order: land, then water on top (lakes), then forests, districts, buildings (ADR 0003)
   for (const t of AREA_ORDER) {
     if (t === "sea" && m.terrain) out.push(reliefSvg(m, vis));
@@ -67,12 +71,12 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   }
   out.push(...stampsSvg(m, vis, o.stamps ?? {}));
   // points
-  const shown = (f: Feature) => o.allRanks || s.rankZoom[f.rank - 1] <= 1;
+  const shown = (f: Feature) => o.allRanks || (f.minZoom ?? s.rankZoom[f.rank - 1]) <= zoom + 1e-9;
   const points = vis.filter((f) => f.kind === "point" && (f.type === "settlement" || f.type === "marker") && shown(f));
   if (points.length) {
-    out.push(`<g id="points" stroke="${s.halo}" stroke-width="${n(1.2 * px)}">`);
+    out.push(`<g id="points" stroke="${s.halo}" stroke-width="${n(1.2 * pxL)}">`);
     for (const f of points) {
-      const d = (f.type === "settlement" ? s.settlementPx[f.attrs.kind ?? "town"] ?? 5 : 6) * px;
+      const d = (f.type === "settlement" ? s.settlementPx[f.attrs.kind ?? "town"] ?? 5 : 6) * pxL;
       out.push(`<circle data-id="${esc(f.id)}" cx="${n(f.points[0])}" cy="${n(f.points[1])}" r="${n(d / 2)}" fill="${f.type === "marker" ? "#b0306a" : s.label}"/>`);
     }
     out.push(`</g>`);
@@ -80,9 +84,9 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   // labels
   const labels: string[] = []; const curves: string[] = [];
   for (const f of m.features) {
-    if (f.hidden || !f.label || !shown(f) || f.type === "building") continue;
+    if (f.hidden || !f.label || !shown(f) || f.type === "building" || !inArea(f)) continue;
     const area = f.type === "landmass" || f.type === "sea" || f.type === "region";
-    const size = (f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1]) * px;
+    const size = (f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1]) * pxL;
     let curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;
     if (curve && curve.length >= 4) { // along a curve (D6), read left to right
       if (curve[curve.length - 2] < curve[0]) { const r: number[] = []; for (let i = curve.length - 2; i >= 0; i -= 2) r.push(curve[i], curve[i + 1]); curve = r; }
@@ -97,7 +101,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     labels.push(`<text x="${n(at[0])}" y="${n(at[1] + dy)}" font-size="${n(size)}"${area ? ' font-style="italic" letter-spacing="0.05em"' : ""}${f.rank === 1 && !area ? ' font-weight="bold"' : ""} fill="${fill}">${esc(f.label)}</text>`);
   }
   if (curves.length) out.push(`<defs>`, ...curves, `</defs>`);
-  if (labels.length) out.push(`<g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="${s.halo}" stroke-width="${n(3 * px)}" stroke-linejoin="round">`, ...labels, `</g>`);
+  if (labels.length) out.push(`<g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="${s.halo}" stroke-width="${n(3 * pxL)}" stroke-linejoin="round">`, ...labels, `</g>`);
   out.push(`</svg>`);
   return out.join("\n") + "\n";
 }

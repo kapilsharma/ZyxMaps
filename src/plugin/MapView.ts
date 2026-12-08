@@ -18,6 +18,8 @@ import { linkFor, resolveMapLink } from "../engine/project.ts";
 import { LEVEL_FOLDER, addSubmapLine, childLevel, inheritedInfo, inheritedUpToDate, newSubmapText, refreshInherited, slug, type Area, type InheritedInfo, type SubLevel } from "../engine/submap.ts";
 import { SubmapModal } from "./SubmapModal.ts";
 import { NotePicker } from "./NotePicker.ts";
+import type { MapService } from "./MapService.ts";
+import { ExportModal, renderPng, saveExport, type ExportChoice } from "./exporter.ts";
 import { setNote } from "../engine/format/featureEdit.ts";
 import type { Feature } from "../engine/model/map.ts";
 import { LevelLink, type Neighbour } from "./LevelLink.ts";
@@ -51,7 +53,9 @@ export class MapView extends TextFileView {
   private progressEl!: HTMLElement;
   private emptyEl!: HTMLElement;
 
-  constructor(leaf: WorkspaceLeaf, private generator: Generator, private memCache: Map<string, GenResult>) { super(leaf); }
+  constructor(leaf: WorkspaceLeaf, private service: MapService) { super(leaf); }
+  private get generator(): Generator { return this.service.generator; }
+  private get memCache(): Map<string, GenResult> { return this.service.memCache; }
   getViewType() { return MAP_VIEW; }
   getIcon() { return "map"; }
   getDisplayText() { return this.file?.basename ?? "Map"; }
@@ -68,7 +72,7 @@ export class MapView extends TextFileView {
     // Watch its real size: mount the renderer once it has one, and keep the canvas in step.
     const ro = new ResizeObserver(() => { if (this.mode === "map") { void this.ensureRenderer().then(() => this.onResize()); } });
     ro.observe(this.mapEl); this.register(() => ro.disconnect());
-    this.addAction("download", "Export as SVG", () => void this.exportSvg());
+    this.addAction("download", "Export as SVG or PNG", () => this.exportMap());
     this.addAction("code-2", "Show the text (source mode)", () => this.setMode(this.mode === "map" ? "source" : "map"));
     this.zoom = new ZoomInput(this.cam, () => (this.dirty = true));
     this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); this.mapEditor?.zoomed(); }, { passive: false } as AddEventListenerOptions);
@@ -199,11 +203,7 @@ export class MapView extends TextFileView {
   private showProgress(text: string | null) { this.progressEl.toggle(!!text); if (text) this.progressEl.setText(text); }
 
   /** The project folder of this map ("" for the vault root). */
-  private projectDir(path = this.file?.path): string {
-    if (!path) return "";
-    const dir = projectOf(path, this.app.vault.getFiles().map((f) => f.path)) ?? (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
-    return dir === "/" ? "" : dir;
-  }
+  private projectDir(path = this.file?.path): string { return path ? this.service.projectDir(path) : ""; }
   /**
    * A sub-map of an area of this map (M4, Z2): asks for its name and level, writes the child file into
    * the project (`cities/`, `regions/`, `districts/`) with the outlines it inherits, and adds the
@@ -247,17 +247,7 @@ export class MapView extends TextFileView {
   switches: { at: number; from: string; to: string }[] = [];
 
   /** The map at a path as it is shown: its features with its generated content (from the caches or the worker). */
-  private async loadModel(path: string): Promise<MapModel | null> {
-    const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return null;
-    const text = await this.app.vault.cachedRead(f);
-    const authored = buildModel(parse(text).doc);
-    if (authored.level !== "world" && authored.level !== "region") return authored;
-    const key = cacheKey(generationText(text), GENERATOR_VERSION);
-    let res = this.memCache.get(key) ?? (await this.readCache(key, path));
-    if (!res) { try { res = await this.generator.generate(authored, () => {}); } catch { return authored; } void this.writeCache(key, res, path); }
-    this.memCache.set(key, res); if (this.memCache.size > 8) this.memCache.delete(this.memCache.keys().next().value!);
-    return withGenerated(authored, res);
-  }
+  private loadModel(path: string): Promise<MapModel | null> { return this.service.displayModel(path); }
 
   // ---- keeping a child in step with its parent (M4, ADR 0001)
 
@@ -329,27 +319,9 @@ export class MapView extends TextFileView {
     return f instanceof TFile ? this.app.vault.cachedRead(f) : null;
   }
 
-  /** `<project>/.zyxmaps-cache/<map>.<key>.json` (ADR 0007): disposable, never needed for correctness. */
-  private cachePath(key: string, path = this.file?.path) {
-    if (!path) return null;
-    const dir = this.projectDir(path); const name = path.slice(path.lastIndexOf("/") + 1).replace(/[.]zyxm$/, "");
-    const base = (dir ? dir + "/" : "") + CACHE_DIR;
-    return { dir: base, file: `${base}/${name}.${key}.json`, prefix: `${base}/${name}.` };
-  }
-  private async readCache(key: string, path?: string): Promise<GenResult | null> {
-    const p = this.cachePath(key, path); if (!p) return null;
-    try { if (!(await this.app.vault.adapter.exists(p.file))) return null; return deserializeResult(await this.app.vault.adapter.read(p.file), GENERATOR_VERSION); }
-    catch { return null; }
-  }
-  private async writeCache(key: string, res: GenResult, path?: string) {
-    const p = this.cachePath(key, path); if (!p) return;
-    try {
-      const a = this.app.vault.adapter;
-      if (!(await a.exists(p.dir))) await a.mkdir(p.dir);
-      await a.write(p.file, serializeResult(res));
-      for (const old of (await a.list(p.dir)).files) if (old.startsWith(p.prefix) && old !== p.file && /\.[0-9a-f]{16}\.json$/.test(old)) await a.remove(old);
-    } catch (e) { console.warn("Zyx Maps: could not write the generation cache", e); }
-  }
+  private cachePath(key: string, path = this.file?.path) { return path ? this.service.cachePath(key, path) : null; }
+  private readCache(key: string, path = this.file?.path): Promise<GenResult | null> { return path ? this.service.readCache(key, path) : Promise.resolve(null); }
+  private writeCache(key: string, res: GenResult, path = this.file?.path) { return path ? this.service.writeCache(key, res, path) : Promise.resolve(); }
 
   /** Forget the cached result and generate again. */
   async regenerate() {
@@ -456,14 +428,38 @@ export class MapView extends TextFileView {
   }
   problemsText() { return formatProblems(this.file?.path ?? "map.zyxm", this.problems); }
 
-  async exportSvg() {
+  /** Export (E1, E2): the dialog, then the file next to the map. */
+  exportMap() {
     if (!this.model || !this.file) return;
-    const path = this.file.path.replace(/\.zyxm$/, ".svg");
-    const stamps: Record<string, string> = {}; // custom stamps used on this map, embedded in the export
-    for (const f of this.model.features) if (f.type === "stamp" && f.attrs.set) { const k = f.attrs.set + "/" + (f.attrs.symbol ?? ""); if (!(k in stamps)) { const t = await this.stampSvg(f.attrs.set, f.attrs.symbol ?? ""); if (t) stamps[k] = t; } }
-    const svg = renderSvg(this.model, { allRanks: true, stamps });
-    const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof TFile) await this.app.vault.modify(existing, svg); else await this.app.vault.create(path, svg);
-    new Notice(`Exported ${path}`);
+    new ExportModal(this.app, this.fitted && this.userMoved, (c) => { this.exportWith(c).catch((e) => { console.error("Zyx Maps: export failed", e); this.lastExportError = String((e as Error)?.stack ?? e); new Notice(`Export failed: ${(e as Error).message}`); }); }).open();
   }
+  lastExportError: string | null = null;
+  /** The whole map as SVG, every name (the M1 export; also the header's quick action). */
+  async exportSvg() { await this.exportWith({ format: "svg", area: "map", width: 1600, density: 1, allNames: true }); }
+
+  /** The area in view, inside the map. */
+  private viewArea(): Area | null {
+    const m = this.model; if (!m) return null; const [x0, y0, x1, y1] = this.cam.view();
+    const ax = Math.max(0, x0), ay = Math.max(0, y0), bx = Math.min(m.width, x1), by = Math.min(m.height, y1);
+    return bx > ax && by > ay ? [ax, ay, bx - ax, by - ay] : null;
+  }
+
+  async exportWith(c: ExportChoice): Promise<string | null> {
+    const m = this.model, file = this.file; if (!m || !file) return null;
+    const area: Area = c.area === "view" ? this.viewArea() ?? [0, 0, m.width, m.height] : [0, 0, m.width, m.height];
+    const suffix = c.area === "view" ? "-area" : "";
+    if (c.format === "svg") {
+      const stamps: Record<string, string> = {}; // custom stamps used on this map, embedded in the export
+      for (const f of m.features) if (f.type === "stamp" && f.attrs.set) { const k = f.attrs.set + "/" + (f.attrs.symbol ?? ""); if (!(k in stamps)) { const t = await this.stampSvg(f.attrs.set, f.attrs.symbol ?? ""); if (t) stamps[k] = t; } }
+      const pxWidth = c.area === "view" ? Math.round(this.cam.w * (area[2] / (this.cam.w / this.cam.scale))) : 1600;
+      return saveExport(this.app, file.path, suffix, "svg", renderSvg(m, { allRanks: c.allNames, stamps, ...(c.area === "view" ? { area } : {}), pxWidth }));
+    }
+    const notice = new Notice("Drawing the PNG…", 0);
+    try {
+      const blob = await renderPng(m, area, { width: c.width, density: c.density, stampSource: (set, sym) => this.stampSvg(set, sym) });
+      return await saveExport(this.app, file.path, suffix, "png", await blob.arrayBuffer());
+    } catch (e) { new Notice(`The PNG could not be made: ${(e as Error).message}`); return null; }
+    finally { notice.hide(); }
+  }
+
 }

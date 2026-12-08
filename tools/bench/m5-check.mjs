@@ -68,6 +68,36 @@ try {
   const mapRenamed = await waitFor(() => { const t = read(TH) ?? ""; return (t.includes("[[cities/zyx-city]]") || t.includes("[[zyx-city]]")) && (read("TestMaps/Thettana/districts/old-town.zyxm") ?? "").includes("[[zyx-city]]"); }, 8000);
   const oldTown = read("TestMaps/Thettana/districts/old-town.zyxm") ?? "";
   step("Move the city zyx → zyx-city: Thettana's submap links and Old Town's parent follow", { mapRenamed, thettana: (read(TH) ?? "").split("\n").filter((l) => /zyx-city/.test(l)).map((l) => l.trim().slice(0, 120)), oldTown: oldTown.split("\n").filter((l) => /zyx/.test(l)).map((l) => l.trim().slice(0, 100)), problems: await c.eval(`return window.__v.problems?.map(p => p.code + " " + p.line + " " + p.message)`) });
+
+  // ---- 5.2: export (E1, E2)
+  const pngSize = (p) => { const b = fs.readFileSync(path.join(VAULT, p)); return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), kb: Math.round(b.length / 1024) }; };
+  const ZC = "TestMaps/Thettana/cities/zyx-city.zyxm";
+  await open(TH); await sleep(1000);
+  let t0 = Date.now();
+  const wholePng = await c.eval(`return await window.__v.exportWith({ format: 'png', area: 'map', width: 1600, density: 1, allNames: true })`);
+  step("PNG of the whole of Thettana, 1600 px wide", { file: wholePng, ms: Date.now() - t0, ...(wholePng ? pngSize(wholePng) : {}) });
+  if (wholePng) fs.copyFileSync(path.join(VAULT, wholePng), path.join(OUT, "export-thettana.png"));
+  t0 = Date.now();
+  const big = await c.eval(`return await window.__v.exportWith({ format: 'png', area: 'map', width: 8192, density: 2, allNames: true })`);
+  step("PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)", { file: big, ms: Date.now() - t0, ...(big ? pngSize(big) : {}) });
+  // the area in view: around Zyx and Harrow
+  await c.eval(`const v = window.__v; v.cam.fit(1150, 560, 1290, 900); v.userMoved = true; v.dirty = true;`); await sleep(500);
+  const areaPng = await c.eval(`return await window.__v.exportWith({ format: 'png', area: 'view', width: 2000, density: 2, allNames: false })`);
+  step("PNG of the area in view (Zyx to Harrow), 2000 px at 2×", { file: areaPng, ...(areaPng ? pngSize(areaPng) : {}) });
+  if (areaPng) fs.copyFileSync(path.join(VAULT, areaPng), path.join(OUT, "export-area.png"));
+  const areaSvg = await c.eval(`return await window.__v.exportWith({ format: 'svg', area: 'view', width: 0, density: 1, allNames: false })`);
+  const svgText = areaSvg ? read(areaSvg) ?? "" : "";
+  step("SVG of the same area", { file: areaSvg, viewBox: /viewBox="([^"]+)"/.exec(svgText)?.[1], kb: Math.round(svgText.length / 1024), names: [...svgText.matchAll(/>([A-Z][^<]{1,30})<\/(?:text|textPath)>/g)].map((m) => m[1]).slice(0, 10) });
+  // the dialog, with clicks: its defaults (whole map, PNG, 4096 px)
+  const before = fs.statSync(path.join(VAULT, "TestMaps/Thettana/thettana.png")).mtimeMs;
+  await c.eval(`app.commands.executeCommandById('zyx-maps:export-svg')`); await sleep(500);
+  const dialog = await c.eval(`return [...document.querySelectorAll('.modal .setting-item-name')].map(e => e.textContent).filter(Boolean)`);
+  await shot("export-dialog.png");
+  const [ex, ey] = await c.eval(`const b = [...document.querySelectorAll('.modal button')].find(b => b.textContent === 'Export'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  await click(ex, ey);
+  const saved = await waitFor(() => { try { return fs.statSync(path.join(VAULT, "TestMaps/Thettana/thettana.png")).mtimeMs > before && pngSize("TestMaps/Thettana/thettana.png").width === 4096; } catch { return false; } }, 15000);
+  step("Export dialog (command \"Export map as SVG or PNG\"): Export with its defaults", { dialog, saved, ...pngSize("TestMaps/Thettana/thettana.png"), error: await c.eval(`return window.__v.lastExportError`) });
+  void ZC;
 } finally {
   fs.writeFileSync(path.join(OUT, "m5-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

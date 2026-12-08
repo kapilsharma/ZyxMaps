@@ -56,7 +56,16 @@ export class PixiRenderer implements MapRenderer {
   private static count = 0;
   /** Fonts are named per renderer, so destroying one renderer never uninstalls another's fonts. */
   private uid = ++PixiRenderer.count;
-  constructor(private style: Style = ATLAS) {}
+  /** `resolution`: device pixels per CSS pixel; the screen's by default, more for a sharper PNG export (E2). */
+  constructor(private style: Style = ATLAS, resolution?: number) { if (resolution) this.dpr = resolution; }
+
+  /** Custom stamps still loading, for an export that must wait for them. */
+  async assetsLoaded() { await Promise.all([...this.stampTextures.values()].filter((t): t is Promise<void> => t instanceof Promise)); }
+
+  /** What is drawn now, as a canvas (for PNG export): rendered again into a texture, so it does not depend on the screen buffer. */
+  snapshot(width: number, height: number): HTMLCanvasElement {
+    return this.app.renderer.extract.canvas({ target: this.app.stage, frame: new Rectangle(0, 0, width, height), resolution: this.dpr, clearColor: [0, 0, 0, 0] }) as HTMLCanvasElement;
+  }
 
   async mount(host: HTMLElement, width: number, height: number) {
     // transparent outside the map: a parent drawn on another canvas shows around a child (M4); the sea colour

@@ -25,3 +25,13 @@ test("svg: water is painted over land, labels are escaped", () => {
   assert.ok(svg.indexOf('id="landmass"') < svg.indexOf('id="sea"'));
   assert.match(svg, /&lt;Land&gt;/); assert.match(svg, /<title>A &amp; B<\/title>/);
 });
+
+test("an area of a map: its viewBox, only what is near it, and the ranks shown at that zoom", () => {
+  const m = buildModel(parse(fs.readFileSync(path.join(DIR, "thettana.zyxm"), "utf8")).doc);
+  const whole = renderSvg(m), area = renderSvg(m, { area: [1100, 800, 200, 125], pxWidth: 1600 });
+  assert.match(area, /viewBox="1100 800 200 125" width="1600" height="1000"/);
+  assert.ok(area.length < whole.length / 2, "features far from the area are left out");
+  assert.match(area, /data-id="harrow"/); assert.doesNotMatch(area, /data-id="osk_port"/);
+  // 20x the whole map: rank 3 and 4 names show (rankZoom 3 and 6), as they would in the editor
+  assert.ok(/>Harrow</.test(area) && !/>Harrow</.test(whole));
+});
