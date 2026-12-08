@@ -1,6 +1,7 @@
 // Generation pipeline (ADR 0005): ordered steps, each with its own random function, reporting
 // progress and timings. Input is the map model (authored features are fixed); output is generated
 // features plus per-cell data for the renderers. Engine code: runs in Node and in a worker.
+import { applyShifts } from "./shift.ts";
 import type { Feature, MapModel, Terrain } from "../model/map.ts";
 import type { Stmt } from "../format/ast.ts";
 import { buildGraph, findCell, neighbours, type CellGraph } from "./graph.ts";
@@ -54,6 +55,11 @@ const REGION: Record<string, [number, number]> = {
 };
 const SIZE: Record<string, number> = { tiny: 3, small: 7, medium: 12, large: 17, huge: 24 };
 export const RANGE_HEIGHT: Record<string, number> = { low: 15, medium: 25, high: 35, towering: 48 };
+
+/** The intent words the generator reads (for messages; see templateFor). */
+export const INTENT_WORDS = "archipelago, islands, isles, one continent, pangea, supercontinent";
+/** Whether the generator reads the intent of this map at all: world and region maps that are not child maps. */
+export const readsIntent = (m: MapModel) => (m.level === "world" || m.level === "region") && !m.parent;
 
 /** Which template the intent asks for, from words in the intent lines. */
 export function templateFor(m: MapModel, hasRequests: boolean): string {
@@ -535,7 +541,7 @@ function genFeature(type: string, n: number, points: number[], attrs: Record<str
  */
 export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "filled" | "names" | "terrain">): MapModel {
   const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
-  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, ...(x.widths ? { widths: x.widths } : {}) } : f); });
+  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, filled: true, ...(x.widths ? { widths: x.widths } : {}) } : f); });
   // copies: overrides must never change the (possibly cached) generation result itself
   let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs }, points: f.points.slice() }));
   const orphans: Stmt[] = [];
@@ -547,7 +553,10 @@ export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "fi
     applyEdit(f, o);
     f.appliedEdits = [...(f.appliedEdits ?? []), { name: o.name!, at: o.attrs.find((x) => x.key === "at")?.raw.replace(/^"|"$/g, "") ?? "" }];
   }
-  return { ...m, features: [...features, ...generated], terrain: gen.terrain, orphanOverrides: orphans };
+  // land moved with shift= carries its relief and what was generated on it
+  const all = [...features, ...generated]; const genSet = new Set(generated);
+  const terrain = applyShifts(all, (f) => genSet.has(f) || !!f.filled, gen.terrain);
+  return { ...m, features: all, terrain, orphanOverrides: orphans };
 }
 
 /** Distance from a point to a feature: 0 inside an area, else to its outline, line or point. */

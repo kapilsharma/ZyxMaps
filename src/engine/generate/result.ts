@@ -63,7 +63,9 @@ export function generationText(text: string): string {
     if (inOverrides && /^\s+(edit|delete)\s+generated\./.test(l)) { skipDeeper = ind; continue; }
     if (/^\s*[A-Za-z_][\w-]*\s+is\s+stamp\(/.test(l)) { skipDeeper = ind; continue; } // stamps are drawn over the map and never change generation
     if (/^[A-Za-z_][\w-]*\s+is\s+layer\(/.test(l)) continue; // nor do layer headers (generation ignores layers; the features under them stay)
-    out.push(inOverrides ? "override " + l.trim() : l); // the author's own overrides are applied before generation
+    // a landmass's shift= moves it after generation: not part of what is generated
+    const ls = inOverrides ? l : l.replace(/\(\s*shift="[^"]*"\s*,?\s*/, "(").replace(/,\s*shift="[^"]*"/, "");
+    out.push(inOverrides ? "override " + l.trim() : ls); // the author's own overrides are applied before generation
   }
   return out.join("\n");
 }

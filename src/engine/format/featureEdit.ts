@@ -7,6 +7,7 @@ import pc from "polygon-clipping";
 import { TYPES } from "./validator.ts";
 import { strokeShape, paint, type PaintResult } from "../geometry/brush.ts";
 import { pointsOutside } from "../stamps.ts";
+import { contentsOf, parseShift, unshifted } from "../generate/shift.ts";
 import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer, removeOverride, removeOverrideAttr } from "./edit.ts";
 
 export type EditResult = { text: string } | { refused: string };
@@ -40,15 +41,36 @@ export function moveFeature(text: string, f: Feature, dx: number, dy: number): E
   const isPoint = f.kind === "point" || (f.type === "label" && f.attrs.x !== undefined);
   if (f.section === "generated") {
     const at = overrideAnchor(f); // where the generated feature is, so the override finds it again after regeneration
-    if (isPoint) return { text: upsertOverride(text, f.id, at, [["x", round(f.points[0] + dx)], ["y", round(f.points[1] + dy)]], undefined, applied(f)) };
-    return { text: upsertOverride(text, f.id, at, [], translated(f.points, dx, dy), applied(f)) };
+    const p = unshifted(f, f.points); // overrides apply before a land's shift=
+    if (isPoint) return { text: upsertOverride(text, f.id, at, [["x", round(p[0] + dx)], ["y", round(p[1] + dy)]], undefined, applied(f)) };
+    return { text: upsertOverride(text, f.id, at, [], translated(p, dx, dy), applied(f)) };
   }
   if (isPoint) {
     const [x, y] = f.type === "label" ? [+f.attrs.x, +f.attrs.y] : [f.points[0], f.points[1]];
     return { text: setAttr(setAttr(text, f.id, "x", round(x + dx)), f.id, "y", round(y + dy)) };
   }
   // an area or line: its points are written into the file (this also makes generated geometry of a named feature hand-drawn)
-  return { text: setPoints(text, f.id, translated(f.points, dx, dy)) };
+  return { text: setPoints(text, f.id, translated(f.attrs.shift ? unshifted(f, f.points) : f.points, dx, dy)) };
+}
+
+/**
+ * Move a landmass with everything on it (slice 7.x): the land gets `shift="dx,dy"` (added to any shift
+ * it has), which moves its outline, relief and generated contents; the author's own features on it with
+ * coordinates of their own are moved in the text. `features` is everything shown on the map.
+ */
+export function moveLand(text: string, land: Feature, features: Feature[], dx: number, dy: number): EditResult {
+  const g = guard(land); if (g) return { refused: g };
+  const [sx, sy] = parseShift(land.attrs.shift) ?? [0, 0];
+  const shift = quoted(`${round(sx + dx)},${round(sy + dy)}`);
+  let t = land.section === "generated"
+    ? upsertOverride(text, land.id, overrideAnchor(land), [["shift", shift]], undefined, applied(land))
+    : setAttr(text, land.id, "shift", shift);
+  // the author's own features with coordinates of their own (not placed by the generator: those have shift set)
+  for (const f of contentsOf(land, features)) {
+    if (f.section === "generated" || f.filled || f.locked) continue;
+    const r = moveFeature(t, f, dx, dy); if ("text" in r) t = r.text;
+  }
+  return { text: t };
 }
 
 export function deleteFeatureOnMap(text: string, f: Feature): EditResult {
@@ -98,8 +120,9 @@ export function removeVertex(text: string, f: Feature, index: number): EditResul
 
 function setFeaturePoints(text: string, f: Feature, points: number[]): EditResult {
   const g = guard(f); if (g) return { refused: g };
-  if (f.section === "generated") return { text: upsertOverride(text, f.id, overrideAnchor(f), [], points, applied(f)) };
-  return { text: setPoints(text, f.id, points) };
+  // generated outlines, and a land's own outline, are written as they are before its shift= moves them
+  if (f.section === "generated") return { text: upsertOverride(text, f.id, overrideAnchor(f), [], unshifted(f, points), applied(f)) };
+  return { text: setPoints(text, f.id, f.attrs.shift ? unshifted(f, points) : points) };
 }
 
 /** What the brush paints (D1): land or water on landmasses and lakes, forest, or districts on a city map. */

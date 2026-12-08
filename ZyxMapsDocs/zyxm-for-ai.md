@@ -180,6 +180,7 @@ A continent or island. Geometry: area (3+ points).
 | `size` | `tiny`, `small`, `medium`, `large`, `huge` |
 | `shape` | `round`, `long`, `crescent`, `ragged`, `archipelago`, `peninsula`, `island` |
 | `region` | `north`, `south`, `east`, `west`, `center`, `northeast`, `northwest`, `southeast`, `southwest`, `equator`, `far-north`, `far-south` |
+| `shift` | `"dx,dy"` in map units, like `shift="300,-120"`: moves the land after generation, with its relief and everything generated on it (rivers, forests, ranges, settlements, roads, lakes). Features you placed with your own coordinates are not shifted: move them yourself. On a generated landmass, put it in its override: `edit generated.landmass.2(at="2263,1595", shift="300,-120")`. It does not change what is generated, so the rest of the map stays exactly as it is. |
 
 #### sea
 
@@ -370,6 +371,7 @@ overrides:
 
 - `edit id(...)` sets attributes. With a block of points, it also replaces the feature's geometry.
 - `delete id(at=...)` removes it.
+- **Moving land:** `edit generated.landmass.N(at=..., shift="dx,dy")` moves an island and what is on it (see [landmass](#landmass)). Overrides of features on that land keep `at=` where the generator put them, before the shift.
 - **`at=` is required.** It says where the feature was when you edited it: `"x,y"` for a point, any point inside an area (its middle is safest: the mean of its points), or `"x,y x,y x,y"` (start, middle and end) for a line. When the map is generated again, perhaps with other ids, the override goes to the feature of that type at that place, within 2 % of the map's size. The id only breaks ties.
 - An override whose feature is gone is kept, never dropped, and reported as warning ZYXM033. Point it at another feature or delete it.
 - Features you wrote yourself are not overridden: change their lines directly. `edit name(...)` also works on your own named features that have no points yet, like `edit market(name="Saltmarket")`.

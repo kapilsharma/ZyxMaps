@@ -8,7 +8,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { check, formatProblems } from "../engine/format/validator.ts";
 import type { Problem } from "../engine/format/ast.ts";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
-import { GENERATOR_VERSION, generatesAt, withGenerated } from "../engine/generate/pipeline.ts";
+import { GENERATOR_VERSION, INTENT_WORDS, generatesAt, readsIntent, templateFor, withGenerated } from "../engine/generate/pipeline.ts";
 import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import { CACHE_DIR, projectOf } from "../engine/project.ts";
 import type { Generator } from "./generator.ts";
@@ -151,6 +151,7 @@ export class MapView extends TextFileView {
     // Generated content arrives later (worker or cache). Meanwhile the last result is shown with the new text's
     // own features and overrides, so an edit does not make the generated part disappear.
     const authored = this.model;
+    this.noteIntent(authored);
     const adopted = this.adopted?.text === this.data ? this.adopted : null;
     if (adopted) this.model = adopted.model; // after a switch: what is on screen already
     if (generatesAt(authored.level)) {
@@ -162,6 +163,44 @@ export class MapView extends TextFileView {
     this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
     if (adopted) return; // the renderer already shows this map
     void this.ensureRenderer().then(() => { if (this.model && this.renderer) { if (!this.fitted) this.fit(); this.renderer.setModel(this.model); this.dirty = true; } });
+  }
+
+  /** What the intent looked like at the last rebuild, and at the start of a run of edits to it. */
+  private intentSeen: { path: string; intent: string; template: string } | null = null;
+  private intentBase: string | null = null; private intentTimer = 0;
+  /**
+   * The generator reads only a few words of the intent (ADR 0005): when the intent was changed and the map
+   * cannot follow, say so once the typing stops, and how to change the map instead.
+   */
+  private noteIntent(m: MapModel) {
+    const path = this.file?.path ?? ""; const intent = m.intent.join("\n");
+    const template = readsIntent(m) ? templateFor(m, m.features.some((f) => f.type === "landmass" && f.kind === "none")) : "";
+    const prev = this.intentSeen; this.intentSeen = { path, intent, template };
+    if (!prev || prev.path !== path) { window.clearTimeout(this.intentTimer); this.intentBase = null; return; }
+    if (prev.intent === intent) return;
+    if (this.intentBase === null) this.intentBase = prev.template;
+    window.clearTimeout(this.intentTimer);
+    this.intentTimer = window.setTimeout(() => {
+      const base = this.intentBase; this.intentBase = null;
+      if (this.intentSeen?.path !== path || this.intentSeen.template !== base) return; // the map follows the new intent
+      const reads = readsIntent(m) ? `reads only a few words in it (${INTENT_WORDS}), so the map stays the same` : "does not read the intent on this map";
+      new Notice(`The intent is saved, but the generator ${reads}. To change the map, change the lines under the intent, or run "Copy map for an AI assistant" and ask an AI to do it.`, 15000);
+    }, 2500);
+  }
+
+  /** The map's text with a request to make its lines match its intent, for pasting into an AI chat (chapter 4). */
+  aiRequestText(): string {
+    return [
+      "This is a map from Zyx Maps, an Obsidian plugin for fantasy maps. Its .zyxm format is described here; read it first:",
+      "https://github.com/kapilsharma/ZyxMaps/blob/main/ZyxMapsDocs/zyxm-for-ai.md",
+      "",
+      "The generator reads only a few words of the intent sentences. Change the other lines of the map so that the generated map matches the intent: add, remove or change landmasses, regions, sizes, counts and named places. Keep the intent, the frontmatter (seed included), the names and the overrides as they are, unless the intent asks otherwise. Answer with the whole file.",
+      "",
+      "```",
+      this.data.trimEnd(),
+      "```",
+      "",
+    ].join("\n");
   }
 
   /** Generated content for the current text: from memory, the disk cache, or the worker (ADR 0002, 0005). */

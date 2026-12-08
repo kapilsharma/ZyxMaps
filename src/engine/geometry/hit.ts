@@ -18,8 +18,9 @@ export function anchorOf(f: Feature): [number, number] | null {
  */
 export function overrideAnchor(f: Feature): number[] {
   const a = anchorOf(f)!;
-  if (f.kind !== "line" || f.points.length < 4) return a;
-  const p = f.points; return [p[0], p[1], a[0], a[1], p[p.length - 2], p[p.length - 1]];
+  const p = f.points; const out = f.kind !== "line" || p.length < 4 ? a : [p[0], p[1], a[0], a[1], p[p.length - 2], p[p.length - 1]];
+  // moved with its land (shift=): where the generator put it, which is where the override is matched
+  return f.shift ? out.map((v, i) => v - f.shift![i % 2]) : out;
 }
 
 /**

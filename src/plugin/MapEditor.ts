@@ -12,7 +12,7 @@ import { pointInPolygon } from "../engine/geometry/polygon.ts";
 import { simplifyOpen } from "../engine/geometry/simplify.ts";
 import { chaikinOpen } from "../engine/geometry/line.ts";
 import { heightGrid, downhillPath, type HeightGrid } from "../engine/geometry/downhill.ts";
-import { freeId, setNote, keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
+import { freeId, setNote, keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveLand, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
 import { SYMBOL_NAMES, scatterPoints } from "../engine/stamps.ts";
 import type { Camera } from "../renderer/camera.ts";
 import type { PixiRenderer } from "../renderer/pixi.ts";
@@ -422,7 +422,7 @@ export class MapEditor {
     this.host.redraw();
   }
 
-  private up(_e: PointerEvent) {
+  private up(e: PointerEvent) {
     const d = this.drag; this.drag = null; if (!d) return;
     if (d.mode === "stroke" && this.tool === "submap") {
       this.host.renderer?.setDraft(null); this.host.redraw();
@@ -450,7 +450,8 @@ export class MapEditor {
     if (d.mode === "pan") { if (!d.moved && e2select(this.tool)) this.select(d.hit); return; }
     if (!d.moved) return;
     const f = this.feature(); if (!f) return;
-    if (d.mode === "move") this.apply(moveFeature(this.host.text(), f, d.dx, d.dy));
+    // land carries what is on it; Alt moves the outline only
+    if (d.mode === "move") this.apply(f.type === "landmass" && f.kind === "area" && !e.altKey ? moveLand(this.host.text(), f, this.host.model()?.features ?? [], d.dx, d.dy) : moveFeature(this.host.text(), f, d.dx, d.dy));
     if (d.mode === "vertex") this.apply(moveVertex(this.host.text(), f, d.index, d.x, d.y));
   }
 

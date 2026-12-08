@@ -20,7 +20,7 @@ const COMMON: Record<string, VT> = { name: S, note: L, hint: S, rank: { t: "int"
 const AREA = 3, LINE = 2, MULTI = 1, POINT = 0;
 interface TypeSpec { attrs: Record<string, VT>; geom: number | null; levels?: string[]; doc: string; }
 export const TYPES: Record<string, TypeSpec> = {
-  landmass: { attrs: { size: E(...SIZES), shape: E("round", "long", "crescent", "ragged", "archipelago", "peninsula", "island"), region: E(...REGIONS) }, geom: AREA, doc: "a continent or island" },
+  landmass: { attrs: { size: E(...SIZES), shape: E("round", "long", "crescent", "ragged", "archipelago", "peninsula", "island"), region: E(...REGIONS), shift: { t: "points" } }, geom: AREA, doc: "a continent or island" },
   sea: { attrs: { kind: E("ocean", "sea", "bay", "gulf", "strait", "lake"), size: E(...SIZES), region: E(...REGIONS) }, geom: AREA, doc: "open water or a lake" },
   river: { attrs: { from: R, to: R, width: { t: "number", min: 0 }, region: E(...REGIONS) }, geom: LINE, doc: "a river, drawn from source to mouth" },
   "mountain-range": { attrs: { on: R, height: E("low", "medium", "high", "towering"), region: E(...REGIONS) }, geom: LINE, doc: "a mountain range along a line" },
@@ -276,6 +276,7 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
       const vt = allowed[a.key];
       if (!vt) { const dm = didYouMean(a.key, Object.keys(allowed)); err(a.pos, "ZYXM021", `\`${type}\` has no attribute \`${a.key}\`.${dm ? ` Did you mean \`${dm}\`?` : ""} Allowed: ${Object.keys(allowed).join(", ")}.`, dm); return; }
       const m = checkValue(vt, a.raw, a.key); if (m) { err(a.pos, "ZYXM022", m); return; }
+      if (a.key === "shift" && !/^"\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*"$/.test(a.raw)) { err(a.pos, "ZYXM022", `shift is how far the land moves, as one "dx,dy" pair in map units, like shift="120,-40". Got \`${a.raw}\`.`); return; }
       if (vt.t === "ref") checkRef(a.raw, a.pos, `${a.key}=`);
     });
   };

@@ -36,6 +36,10 @@ export interface Feature {
    * feature's id (at= decides which feature it applies to, ADR 0006).
    */
   appliedEdits?: { name: string; at: string }[];
+  /** Moved with its landmass's `shift=` (after generation): by how much its points were moved. */
+  shift?: [number, number];
+  /** The author's feature without points of its own: the generator placed it (G3). */
+  filled?: boolean;
 }
 
 export interface Layer { name: string; hidden: boolean; locked: boolean; }
