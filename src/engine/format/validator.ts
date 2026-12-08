@@ -37,7 +37,7 @@ export const TYPES: Record<string, TypeSpec> = {
   region: { attrs: { kind: E("empire", "kingdom", "realm", "duchy", "province", "county", "territory", "wilds"), on: R }, geom: AREA, doc: "a named region such as a kingdom or province; color=\"#rrggbb\" sets its tint" },
   border: { attrs: { kind: E("national", "regional", "disputed") }, geom: LINE, doc: "a border line" },
   stamp: { attrs: { symbol: { t: "word" }, set: { t: "word" }, size: { t: "number", min: 0 } }, geom: MULTI, doc: "map symbols at one or more points: stamp(symbol=mountain, size=24) with a block of points; set= names a folder of SVG symbols under stamps/" },
-  route: { attrs: { who: S }, geom: LINE, doc: "a journey; its stops are marker or settlement names in `stops`" },
+  route: { attrs: { who: S, part: { t: "int", min: 1 } }, geom: LINE, doc: "a journey; its stops are marker or settlement names in `stops`" },
   submap: { attrs: { map: L, area: { t: "rect" }, level: E(...LEVELS) }, geom: null, doc: "a linked child map: submap(map=[[City]], area=\"x y w h\")" },
   layer: { attrs: { locked: B, display: E("none", "inline") }, geom: null, doc: "a group of features: terrain is layer():" },
 };
@@ -232,6 +232,14 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
         const sym = n.attrs.find((a) => a.key === "symbol"); const set = n.attrs.some((a) => a.key === "set");
         if (!sym) err(n.pos, "ZYXM023", `A stamp needs symbol=, one of ${SYMBOL_NAMES.join(", ")}, or set= and symbol= for a custom one.`);
         else if (!set && !SYMBOLS[sym.raw.replace(/^"|"$/g, "")]) { const dm = didYouMean(sym.raw.replace(/^"|"$/g, ""), SYMBOL_NAMES); err(sym.pos, "ZYXM035", `\`${sym.raw}\` is not a built-in symbol.${dm ? ` Did you mean \`${dm}\`?` : ""} Built-in: ${SYMBOL_NAMES.join(", ")}. For your own, add set= (a folder under stamps/ in the project).`, dm); }
+      }
+      if (n.type === "route" && n.form === "feature") { // each stop is a place on this map, by name (O4)
+        const st = n.attrs.find((a) => a.key === "stops");
+        if (st) for (const name of st.raw.replace(/^"|"$/g, "").split(",").map((x) => x.trim()).filter(Boolean)) {
+          if (names.has(name) || /^generated\.settlement\.\d+$/.test(name)) continue;
+          const dm = didYouMean(name, allNames);
+          err(st.pos, "ZYXM037", `The stop \`${name}\` is not a place on this map.${dm ? ` Did you mean \`${dm}\`?` : ""} Stops are names of settlements or markers, like stops="zyx, harrow".`, dm, "warning");
+        }
       }
       if (n.type === "label" && !n.attrs.some((a) => a.key === "")) err(n.pos, "ZYXM023", "A label needs its text first, in quotes: label(\"Inner Sea\", x=120, y=40).");
       if (n.type === "submap") for (const k of ["map", "area"]) if (!n.attrs.some((a) => a.key === k)) err(n.pos, "ZYXM023", `submap needs ${k}=. Example: submap(map=[[Zoey's city]], area="1830 610 64 40")`);

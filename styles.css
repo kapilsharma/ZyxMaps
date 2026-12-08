@@ -53,3 +53,13 @@
 .zyx-maps-embed-caption { font-size: var(--font-ui-smaller); color: var(--text-muted); margin-top: 2px; }
 .zyx-maps-embed.is-error .zyx-maps-embed-error { white-space: pre-wrap; padding: 8px 10px; border-radius: 6px; background: var(--background-modifier-error); color: var(--text-on-accent); font-size: var(--font-ui-small); }
 .zyx-maps-embed-warning { color: var(--text-warning); }
+/* M5: the Journeys panel (O4) */
+.zyx-maps-journeys h4 { margin: 0.4em 0 0.6em; }
+.zyx-maps-journey { margin-bottom: 1em; }
+.zyx-maps-journey-who { font-weight: 600; color: #b0306a; }
+.zyx-maps-journey-map { margin-top: 0.4em; font-size: var(--font-ui-small); color: var(--text-muted); cursor: pointer; }
+.zyx-maps-journey-map:hover { color: var(--text-normal); }
+.zyx-maps-journey-stops { margin: 0.2em 0 0 0; padding-left: 1.6em; }
+.zyx-maps-journey-stop { cursor: pointer; }
+.zyx-maps-journey-stop:hover { text-decoration: underline; }
+.zyx-maps-journey-stop.is-missing { color: var(--text-faint); cursor: default; text-decoration: line-through; }

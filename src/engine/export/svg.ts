@@ -6,6 +6,7 @@ import { outlineRuns } from "../geometry/polygon.ts";
 import { labelScale, BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
+import { stopsOf } from "../journey.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const n = (v: number) => String(Math.round(v * 100) / 100);
@@ -81,6 +82,13 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     }
     out.push(`</g>`);
   }
+  // journeys (O4): each stop of a route numbered
+  const badges: string[] = [];
+  for (const f of vis) if (f.type === "route" && shown(f)) stopsOf(f, m).forEach((st, i) => {
+    if (!Number.isFinite(st.x)) return; const r = 7.5 * pxL, y = st.y + 11 * pxL, x = st.x + 11 * pxL; // below right of the dot: names are above it
+    badges.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="#ffffff" stroke="#b0306a" stroke-width="${n(1.5 * pxL)}"/><text x="${n(x)}" y="${n(y + 4 * pxL)}" font-size="${n(11 * pxL)}" font-weight="bold" fill="#b0306a" text-anchor="middle" font-family="Georgia, serif">${i + 1}</text>`);
+  });
+  if (badges.length) out.push(`<g id="journey-stops">`, ...badges, `</g>`);
   // labels
   const labels: string[] = []; const curves: string[] = [];
   for (const f of m.features) {

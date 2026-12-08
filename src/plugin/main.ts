@@ -6,6 +6,7 @@ import { Generator } from "./generator.ts";
 import { LinkIndex } from "./LinkIndex.ts";
 import { MapService } from "./MapService.ts";
 import { MapEmbed } from "./MapEmbed.ts";
+import { JourneyView, JOURNEY_VIEW } from "./JourneyView.ts";
 
 export default class ZyxMapsPlugin extends Plugin {
   generator!: Generator;
@@ -20,6 +21,7 @@ export default class ZyxMapsPlugin extends Plugin {
     this.maps = new MapService(this.app, this.generator);
     this.registerView(MAP_VIEW, (leaf) => new MapView(leaf, this.maps));
     this.registerView(PROJECT_VIEW, (leaf) => new ProjectView(leaf));
+    this.registerView(JOURNEY_VIEW, (leaf) => new JourneyView(leaf, this));
     this.registerExtensions(["zyxm"], MAP_VIEW);
     this.registerExtensions(["zyxmaps"], PROJECT_VIEW);
     // maps in Obsidian's link index (backlinks, graph), and links kept through renames (M5, O3, ADR 0007)
@@ -39,7 +41,15 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "regenerate", name: "Regenerate map", checkCallback: withMap((v) => void v.regenerate()) });
     this.addCommand({ id: "go-up", name: "Go up to the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) v.nav.up(); return true; } });
     this.addCommand({ id: "refresh-inherited", name: "Refresh outlines inherited from the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) void v.refreshInherited(); return true; } });
+    this.addCommand({ id: "show-journeys", name: "Show journeys", callback: () => void this.showJourneys() });
     this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
+  }
+
+  /** The Journeys panel, in the right sidebar (M5, O4). */
+  async showJourneys() {
+    let leaf = this.app.workspace.getLeavesOfType(JOURNEY_VIEW)[0];
+    if (!leaf) { leaf = this.app.workspace.getRightLeaf(false)!; await leaf.setViewState({ type: JOURNEY_VIEW, active: true }); }
+    void this.app.workspace.revealLeaf(leaf);
   }
 
   /** Open a map, at an area of it if given (from an embed). */

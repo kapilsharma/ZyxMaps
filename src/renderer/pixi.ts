@@ -9,6 +9,7 @@ import { outlineRuns } from "../engine/geometry/polygon.ts";
 import { BORDER_COLOR, borderDash, regionColor, ATLAS, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, labelScale, lineColor, mountainMarks, reliefColor, riverWidths, terrainColor, type Style } from "../engine/style.ts";
 import { dashed, taperPolygon } from "../engine/geometry/line.ts";
 import { placeAlong } from "../engine/geometry/textpath.ts";
+import { stopsOf } from "../engine/journey.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../engine/stamps.ts";
 import type { Camera } from "./camera.ts";
 import type { MapRenderer } from "./types.ts";
@@ -33,7 +34,7 @@ class Fader {
   }
 }
 
-interface ScreenItem { obj: Container; x: number; y: number; threshold: number; dy: number; scales: boolean; }
+interface ScreenItem { obj: Container; x: number; y: number; threshold: number; dy: number; scales: boolean; dx?: number; }
 /** A label that follows a curve (D6): one glyph per letter, placed along the path on every frame. */
 interface CurveItem { path: number[]; box: [number, number, number, number]; glyphs: BitmapText[]; adv: number[]; threshold: number; }
 
@@ -153,6 +154,13 @@ export class PixiRenderer implements MapRenderer {
         this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
       }
     }
+    // journeys (O4): each stop of a route numbered, in screen space
+    for (const f of vis) if (f.type === "route") stopsOf(f, m).forEach((st, i) => {
+      if (!Number.isFinite(st.x)) return;
+      const badge = new Container(); const ring = new Sprite(this.dot(16, "#ffffff")); ring.anchor.set(0.5); ring.scale.set(1 / this.dpr);
+      const num = new BitmapText({ text: String(i + 1), style: { fontFamily: this.font(11, "bold", "#b0306a", "0123456789"), fontSize: 11 } }); num.anchor.set(0.5, 0.55);
+      badge.addChild(ring, num); this.addItem(badge, f, st.x, st.y, 11, false, 11); // below right of the dot: names are above it
+    });
     mark("labels");
     this.prewarm();
     this.lastTimings = { ...lap, total: performance.now() - t0 };
@@ -264,9 +272,9 @@ export class PixiRenderer implements MapRenderer {
     this.curves.push({ path, box: [x0, y0, x1, y1], glyphs, adv, threshold: f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1] });
   }
 
-  private addItem(obj: Container, f: Feature, x: number, y: number, dy: number, scales: boolean) {
+  private addItem(obj: Container, f: Feature, x: number, y: number, dy: number, scales: boolean, dx = 0) {
     const threshold = f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1];
-    this.screen.addChild(obj); this.items.push({ obj, x, y, threshold, dy, scales });
+    this.screen.addChild(obj); this.items.push({ obj, x, y, threshold, dy, scales, ...(dx ? { dx } : {}) });
   }
   private dot(d: number, color: string): Texture {
     const key = d + color; let t = this.dots.get(key);
@@ -357,7 +365,7 @@ export class PixiRenderer implements MapRenderer {
       const vis = a > 0 && it.x > vx0 - pad && it.x < vx1 + pad && it.y > vy0 - pad && it.y < vy1 + pad;
       it.obj.visible = vis; if (!vis) continue;
       it.obj.alpha = a; if (it.scales) it.obj.scale.set(ls);
-      it.obj.position.set((it.x - cam.ox) * s, (it.y - cam.oy) * s + it.dy);
+      it.obj.position.set((it.x - cam.ox) * s + (it.dx ?? 0), (it.y - cam.oy) * s + it.dy);
     }
     for (const c of this.curves) {
       const a = this.fader.get(c.threshold, zoom); const [bx0, by0, bx1, by1] = c.box;

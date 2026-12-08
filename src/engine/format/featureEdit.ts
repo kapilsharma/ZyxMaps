@@ -58,7 +58,7 @@ export function deleteFeatureOnMap(text: string, f: Feature): EditResult {
 }
 
 /** The layer new lines of a type go into. */
-const LINE_LAYER: Record<string, string> = { river: "water", road: "roads", route: "story", wall: "streets", border: "political" };
+const LINE_LAYER: Record<string, string> = { river: "water", road: "roads", route: "journeys", wall: "streets", border: "political" };
 
 /** A free id for a new feature: `river_1`, `road_2`, ... */
 export function freeId(text: string, base: string): string {

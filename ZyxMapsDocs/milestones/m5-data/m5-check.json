@@ -73,7 +73,7 @@
   {
    "name": "PNG of the whole of Thettana, 1600 px wide",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 1309,
+   "ms": 977,
    "width": 1600,
    "height": 800,
    "kb": 372
@@ -81,7 +81,7 @@
   {
    "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 4035,
+   "ms": 3214,
    "width": 8192,
    "height": 4096,
    "kb": 3773
@@ -171,13 +171,13 @@
    "followed": true,
    "inFile": true,
    "drawn": [
-    "1796695714995",
-    "1796695715036",
-    "1796695713627",
-    "1796695712753",
+    "1796696306321",
+    "1796696306375",
+    "1796696304826",
+    "1796696303920",
     null
    ],
-   "now": 1796695715141,
+   "now": 1796696306527,
    "embedsWithIt": 4
   },
   {
@@ -189,6 +189,39 @@
     1290,
     660
    ]
+  },
+  {
+   "name": "Journey tool on Thettana: Who 'Zoey', clicks on Aurel, Harrow, Zyx and the sea, Enter",
+   "worldJourney": true,
+   "lines": [
+    "journeys is layer():",
+    "stop_1 is marker(icon=pin, x=1290, y=640)",
+    "journey_1 is route(who=\"Zoey\", stops=\"aurel, harrow, zyx, stop_1\"):"
+   ],
+   "problems": []
+  },
+  {
+   "name": "And in the city: the barge's arrival, then the inn",
+   "cityJourney": true
+  },
+  {
+   "name": "Show journeys: Zoey's journey across Thettana and the city, stops numbered, with their chapters",
+   "panel": [
+    "Journeys · Thettana",
+    "Zoey",
+    "Thettana · world",
+    "Aurel",
+    "Harrow · Harrow",
+    "Zyx · Zyx (city)",
+    "stop_1",
+    "Zyx · city",
+    "arrival · Book 1 - Chapter 2",
+    "The Gilded Eel · The Gilded Eel"
+   ]
+  },
+  {
+   "name": "A click on Harrow in the panel shows it on Thettana",
+   "shown": true
   }
  ]
 }

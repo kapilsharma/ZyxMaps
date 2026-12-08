@@ -6,12 +6,13 @@
 import { Notice, setIcon } from "obsidian";
 import type { Feature, MapModel, Terrain } from "../engine/model/map.ts";
 import { hitTest, overrideAnchor } from "../engine/geometry/hit.ts";
-import { removeOverrideAt, retargetOverride } from "../engine/format/edit.ts";
+import { addToLayer, removeOverrideAt, retargetOverride } from "../engine/format/edit.ts";
+import { routeStatement } from "../engine/journey.ts";
 import { pointInPolygon } from "../engine/geometry/polygon.ts";
 import { simplifyOpen } from "../engine/geometry/simplify.ts";
 import { chaikinOpen } from "../engine/geometry/line.ts";
 import { heightGrid, downhillPath, type HeightGrid } from "../engine/geometry/downhill.ts";
-import { setNote, keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
+import { freeId, setNote, keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
 import { SYMBOL_NAMES, scatterPoints } from "../engine/stamps.ts";
 import type { Camera } from "../renderer/camera.ts";
 import type { PixiRenderer } from "../renderer/pixi.ts";
@@ -39,7 +40,7 @@ export interface EditorHost {
   panned(): void;
 }
 
-export type Tool = "select" | "river" | "road" | "border" | "label" | "brush" | "stamp" | "submap";
+export type Tool = "select" | "river" | "road" | "border" | "label" | "brush" | "stamp" | "submap" | "journey";
 const ROAD_KINDS = ["highway", "road", "path", "sea-route"];
 const STREET_KINDS = ["street", "alley", "road", "path"];
 const BORDER_KINDS = ["national", "regional", "disputed"];
@@ -50,6 +51,7 @@ const HINTS: Record<Tool, string> = {
   road: "Road: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
   border: "Border: drag to draw, or click points and press Enter. Esc cancels. Right-drag pans.",
   label: "Label: click to place text, or drag a curve for the text to follow. Right-drag pans.",
+  journey: "Journey: click the places it passes through, in order: settlements, markers, buildings (a click elsewhere adds a marker); Enter finishes, Esc cancels.",
   submap: "Sub-map: drag a rectangle around the area to map one level down. Right-drag pans.",
   stamp: "Stamp: click to place one, drag to place a row, or scatter. Alt-drag erases symbols. Right-drag pans.",
   brush: "Brush: drag to paint. Alt paints the opposite (water, clearing). [ and ] change the size. Right-drag pans.",
@@ -143,7 +145,7 @@ export class MapEditor {
   private renderToolbar() {
     const tb = this.toolbar; tb.empty();
     const city = this.isCity();
-    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", city ? "Draw a street (O)" : "Draw a road (O)"], ["border", city ? "brick-wall" : "spline", city ? "Draw a wall (D)" : "Draw a border (D)"], ["label", "type", "Place a label (L)"], ["brush", "brush", "Paint land, water, forest or districts (B)"], ["stamp", "mountain", "Place mountains, hills, trees and other symbols (S)"], ["submap", "square-dashed", "Make a sub-map of an area (M)"]];
+    const tools: [Tool, string, string][] = [["select", "mouse-pointer-2", "Select and move (V)"], ["river", "waves", "Draw a river (R)"], ["road", "route", city ? "Draw a street (O)" : "Draw a road (O)"], ["border", city ? "brick-wall" : "spline", city ? "Draw a wall (D)" : "Draw a border (D)"], ["label", "type", "Place a label (L)"], ["brush", "brush", "Paint land, water, forest or districts (B)"], ["stamp", "mountain", "Place mountains, hills, trees and other symbols (S)"], ["submap", "square-dashed", "Make a sub-map of an area (M)"], ["journey", "footprints", "Draw a journey through places (J)"]];
     for (const [t, icon, title] of tools) {
       const b = tb.createEl("button", { cls: "clickable-icon" + (this.tool === t ? " is-active" : ""), attr: { "aria-label": title, title } });
       setIcon(b, icon); b.onclick = () => this.setTool(t);
@@ -162,6 +164,11 @@ export class MapEditor {
     if (this.tool === "border" && !city) {
       const s = o.createEl("select"); for (const k of BORDER_KINDS) s.createEl("option", { text: k, value: k }).selected = k === this.borderKind;
       s.onchange = () => { this.borderKind = s.value; this.host.mapEl.focus(); };
+    }
+    if (this.tool === "journey") {
+      const l = o.createEl("label"); l.appendText("Who ");
+      const who = l.createEl("input", { type: "text", value: this.who, attr: { placeholder: "a character", size: "14" } });
+      who.addEventListener("input", () => { this.who = who.value; }); who.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") this.host.mapEl.focus(); });
     }
     o.toggle(this.tool !== "select" && this.tool !== "label" && this.tool !== "submap" && !(this.tool === "border" && city));
     if (this.tool === "brush") {
@@ -283,10 +290,46 @@ export class MapEditor {
     this.host.renderer?.setDraft(points, BRUSH_COLOR[target], this.brushSize / this.host.cam.scale); this.host.redraw();
   }
 
-  private cancelDraft() { this.clicks = []; this.host.renderer?.setDraft(null); this.host.redraw(); }
+  // ---- journeys (M5, O4)
+  /** Who travels, for new journeys (kept while the view is open). */
+  who = "";
+  private journey: { name: string; x: number; y: number; f: Feature | null }[] = [];
+
+  /** A click on the journey's next stop: a settlement or marker under the pointer, or a new marker there. */
+  private journeyClick(x: number, y: number) {
+    const m = this.host.model(); if (!m) return;
+    const places = m.features.filter((f) => f.kind === "point" && (f.type === "settlement" || f.type === "marker" || f.type === "building") && !f.hidden);
+    const hit = hitTest(places, x, y, 10 / this.host.cam.scale);
+    this.journey.push(hit ? { name: hit.id, x: hit.points[0], y: hit.points[1], f: hit } : { name: "", x, y, f: null });
+    const pts = this.journey.flatMap((s) => [s.x, s.y]);
+    this.host.renderer?.setDraft(pts.length >= 4 ? pts : [x, y, x, y], 0xb0306a); this.host.redraw();
+  }
+
+  private finishJourney() {
+    const stops = this.journey; this.journey = []; this.cancelDraft();
+    if (stops.length < 2) { if (stops.length) new Notice("A journey needs at least two stops."); return; }
+    if (!this.who.trim()) { new Notice("Say who travels: type a name in Who, then draw the journey again."); return; }
+    let t = this.host.text(); const named: { name: string; x: number; y: number }[] = [];
+    for (const s of stops) {
+      if (s.f && s.f.section === "generated") { // a generated place is kept as hand-drawn, so the journey's stop is stable
+        const k = keepAsDrawn(t, s.f); if ("refused" in k) { new Notice(k.refused); return; }
+        t = k.text; named.push({ name: k.id, x: s.x, y: s.y }); continue;
+      }
+      if (s.f) { named.push({ name: s.f.id, x: s.x, y: s.y }); continue; }
+      const id = freeId(t, "stop"); const r = (v: number) => Math.round(v * 10) / 10;
+      t = addToLayer(t, "journeys", [`${id} is marker(icon=pin, x=${r(s.x)}, y=${r(s.y)})`]); named.push({ name: id, x: s.x, y: s.y });
+    }
+    const id = freeId(t, "journey");
+    t = addToLayer(t, "journeys", routeStatement(id, this.who.trim(), named));
+    this.apply({ text: t }); this.selected = id;
+  }
+
+  private cancelDraft() {
+    this.journey = []; this.clicks = []; this.host.renderer?.setDraft(null); this.host.redraw(); }
 
   /** Finish a line drawn by clicking points (Enter or double-click). */
   finishDraft() {
+    if (this.tool === "journey") { this.finishJourney(); return; }
     if (this.clicks.length >= 4) this.commitLine(this.clicks);
     this.cancelDraft();
   }
@@ -334,6 +377,7 @@ export class MapEditor {
     if (e.button !== 0) { this.drag = { mode: "pan", ...base, hit: null }; return; }
     const [wx, wy] = this.world(e);
     if (this.tool === "brush") { this.drag = { mode: "stroke", ...base, points: [wx, wy], alt: e.altKey }; this.brushPreview([wx, wy], e.altKey); return; }
+    if (this.tool === "journey") { this.journeyClick(wx, wy); return; }
     if (this.tool === "submap") { this.drag = { mode: "stroke", ...base, points: [wx, wy] }; return; }
     if (this.tool === "stamp" || this.tool === "label") { this.drag = { mode: "stroke", ...base, points: [wx, wy], alt: e.altKey }; return; }
     if (this.tool !== "select") {
@@ -427,6 +471,7 @@ export class MapEditor {
     if (k === "d") return this.setTool("border");
     if (k === "l") return this.setTool("label");
     if (k === "m") return this.setTool("submap");
+    if (k === "j") return this.setTool("journey");
     if ((this.tool === "brush" || this.tool === "stamp") && (e.key === "[" || e.key === "]")) { this.brushSize = Math.max(4, Math.min(120, Math.round(this.brushSize * (e.key === "]" ? 1.25 : 0.8)))); this.renderToolbar(); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && this.feature()) { e.preventDefault(); this.deleteSelected(); }
   }

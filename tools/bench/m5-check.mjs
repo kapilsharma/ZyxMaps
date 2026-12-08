@@ -119,6 +119,35 @@ try {
   await sleep(800);
   step("A click on the area embed opens Thettana at that area", { opened, view: await c.eval(`const v = app.workspace.activeLeaf?.view; return v?.cam ? v.cam.view().map(x => Math.round(x)) : null`) });
   await shot("embed-opened.png");
+
+  // ---- 5.4: journeys
+  await open(TH); await sleep(800);
+  await c.eval(`const v = window.__v; v.cam.fit(1120, 300, 1320, 900); v.userMoved = true; v.dirty = true;`); await sleep(400);
+  await key("j", "KeyJ", 74);
+  const [wx2, wy2] = await c.eval(`const i = window.__v.contentEl.querySelector('.zyx-maps-tool-options input'); const r = i.getBoundingClientRect(); return [r.left + 10, r.top + r.height / 2];`);
+  await click(wx2, wy2); await c.send("Input.insertText", { text: "Zoey" });
+  await c.eval(`window.__v.mapEl.focus()`);
+  for (const [x, y] of [[1205.8, 335.8], [1216.4, 858.3], [1211.5, 622.1], [1290, 640]]) { const [sx, sy] = await screen(x, y); await click(sx, sy); await sleep(150); }
+  await key("Enter", "Enter", 13);
+  const worldJourney = await waitFor(() => /journey_1 is route\(who="Zoey", stops="aurel, harrow, zyx, stop_1"\):/.test(read(TH) ?? ""), 6000);
+  await sleep(1200);
+  step("Journey tool on Thettana: Who 'Zoey', clicks on Aurel, Harrow, Zyx and the sea, Enter", { worldJourney, lines: (read(TH) ?? "").split("\n").filter((l) => /journey|stop_1/.test(l)).map((l) => l.trim().slice(0, 110)), problems: await c.eval(`return window.__v.problems.map(p => p.code)`) });
+  await shot("journey-world.png");
+  await open("TestMaps/Thettana/cities/zyx-city.zyxm"); await sleep(800);
+  await key("j", "KeyJ", 74);
+  for (const [x, y] of [[560, 180], [1050, 330]]) { const [sx, sy] = await screen(x, y); await click(sx, sy); await sleep(150); }
+  await key("Enter", "Enter", 13);
+  const cityJourney = await waitFor(() => /journey_1 is route\(who="Zoey", stops="arrival, inn"\):/.test(read("TestMaps/Thettana/cities/zyx-city.zyxm") ?? ""), 6000);
+  step("And in the city: the barge's arrival, then the inn", { cityJourney });
+  // the panel
+  await c.eval(`app.commands.executeCommandById('zyx-maps:show-journeys')`); await sleep(1500);
+  const panel = await c.eval(`const el = document.querySelector('.zyx-maps-journeys'); return el ? el.innerText.split(String.fromCharCode(10)).filter(Boolean) : null`);
+  step("Show journeys: Zoey's journey across Thettana and the city, stops numbered, with their chapters", { panel });
+  await shot("journeys-panel.png");
+  const [px3, py3] = await c.eval(`const s = [...document.querySelectorAll('.zyx-maps-journey-stop')].find(e => e.textContent === 'Harrow'); const r = s.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  await click(px3, py3);
+  const shown = await waitFor(() => c.eval(`const v = app.workspace.getActiveViewOfType(window.__v.constructor); if (!v || v.file?.path !== ${JSON.stringify(TH)}) return false; const [x0, y0, x1, y1] = v.cam.view(); return x0 < 1216.4 && x1 > 1216.4 && y0 < 858.3 && y1 > 858.3 && x1 - x0 < 400;`), 8000);
+  step("A click on Harrow in the panel shows it on Thettana", { shown });
 } finally {
   fs.writeFileSync(path.join(OUT, "m5-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

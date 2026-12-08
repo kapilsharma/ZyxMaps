@@ -16,7 +16,7 @@ Rules from the ADRs:
 | 5.1 | Note links | Link any feature to a note from the inspector, open it with a click or Ctrl-click on the map, preview it on hover; the note's backlinks list the map; links to notes and between maps follow renames and moves (O3, ADR 0007) | Done |
 | 5.2 | Export | SVG and PNG of the whole map or the area in view; PNG at a chosen width and pixel density (E1, E2) | Done |
 | 5.3 | Embeds | A `zyxmap` code block shows a map, or one area of it, in a note; a click opens the map there; the embed follows changes to the map (O2) | Done |
-| 5.4 | Journey layer | Draw a character's route through its stops; the stops are numbered and link to chapter notes; one panel lists a character's journey across every map of the project (O4, Should) | |
+| 5.4 | Journey layer | Draw a character's route through its stops; the stops are numbered and link to chapter notes; one panel lists a character's journey across every map of the project (O4, Should) | Done |
 | 5.5 | Acceptance | Chapter notes of Book 1 linked from Thettana and Zoey Nyxx's city; Zoey's journey across both; a note that embeds both maps; exports of both | |
 
 ## Decisions made during M5
@@ -34,6 +34,10 @@ Rules from the ADRs:
 - **One map service for the plugin:** the map view's caches and generation moved into a service the whole plugin shares, which gives the map as shown (with its generated content) to the views, their neighbours, export, and (next) embeds.
 - **Embeds** (slice 5.3): a `zyxmap` code block in a note, with `map:` (a link or a path), and optionally `area:` (x y width height in the map's units), `height:` (pixels; else the area's own shape at the note's width) and `names: all`. A mistake shows as a message saying what to write. The map is drawn by the engine as SVG, with its generated content from the shared map service: no WebGL per embed, and the same look as an export of that area. A click opens the map at that area (Ctrl-click: in a new tab); the embed is drawn again when the map's file changes (300 ms after the last change). Two embeds of one map wait for the same generation.
 - **A map link by name follows Obsidian's rules**, as note links do: when two maps in the vault share the name (here the M0 spike's `spike/examples/thettana.zyxm` and the test map), Obsidian picks one, and the embed's caption says which and gives the path to write instead. Inside a project, map links between maps stay project-relative (ADR 0007); an embed lives in a note, which belongs to no project.
+- **Journeys** (slice 5.4, O4) use the format's `route`: `journey_1 is route(who="Zoey", stops="aurel, harrow, zyx", part=1):` with its points. The stops are the map's own places by name (settlements, markers, buildings), so a chapter is linked once, on the place (`note=[[Chapter 2]]`), and the route follows it. A stop that is not a place on the map is warning **ZYXM037**, with a suggestion. `part=` (new, optional) orders a character's routes across maps; without it they go from the largest map to the smallest (world, region, city, district). An order by chapter name was tried first and dropped: it put the city before the world as soon as the world's stops linked place notes rather than chapters.
+- **The Journey tool** (J): a "Who" box, then clicks on the places the journey passes through, in order; a click away from any place adds a marker `stop_N` there. Enter or a double-click writes the route, and any new markers, into a `journeys` layer as one edit (routes no longer go to `story`, which the test maps lock). A generated village used as a stop is first kept as hand-drawn, so the journey does not depend on a generated id that can change. Routes show at every zoom (rank 1) and get no generated name.
+- **Numbered stops**: a white badge with the stop's number, below and to the right of the place's dot (its name is above it), in the editor and in SVG.
+- **The Journeys panel** ("Show journeys", right sidebar) follows the project of the map in front: every character, their routes in order with the map's name and level, and the stops numbered through the whole journey with their chapters. A stop opens its map there; a chapter opens the note. It updates when a map of the project changes.
 
 ## Results (slice 5.1)
 
@@ -73,3 +77,15 @@ Same check, continued: a note "Book 1/Atlas" in reading view.
 | Engine tests | 113 pass, incl. reading the code block (settings, and a message for each mistake) |
 
 Open point: in an embed of a small area of a world (here about 29 times the world's fit), the world's rivers and roads are wide, since lines scale with the map (Z1, as in an SVG). Names and dots keep their size.
+
+## Results (slice 5.4)
+
+Same check, continued.
+
+| Step | Result |
+| --- | --- |
+| Thettana, J, Who "Zoey", clicks on Aurel, Harrow, Zyx and the sea, Enter | `stop_1 is marker(icon=pin, …)` and `journey_1 is route(who="Zoey", stops="aurel, harrow, zyx, stop_1"):` in a new `journeys` layer; the stops numbered 1–4 ([screenshot](m5-data/journey-world.png)); no problems |
+| The city, J, clicks on the barge's arrival and the Gilded Eel, Enter | `journey_1 is route(who="Zoey", stops="arrival, inn"):` |
+| "Show journeys" | Zoey: Thettana · world (Aurel, Harrow · Harrow, Zyx · Zyx (city), stop_1), then Zyx · city (arrival · Book 1 - Chapter 2, The Gilded Eel · The Gilded Eel), numbered 1–6 ([screenshot](m5-data/journeys-panel.png)) |
+| A click on Harrow in the panel | Thettana opens with Harrow in view |
+| Engine tests | 117 pass, incl. a route written and valid with its stops and notes, the stop warning, the order across maps (part= first), and the numbered stops in SVG |
