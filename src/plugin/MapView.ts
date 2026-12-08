@@ -66,7 +66,7 @@ export class MapView extends TextFileView {
     this.mapEl = this.contentEl.createDiv("zyx-maps-map");
     this.sourceEl = this.contentEl.createDiv("zyx-maps-source");
     this.problemsEl = this.contentEl.createDiv("zyx-maps-problems");
-    this.emptyEl = this.mapEl.createDiv({ cls: "zyx-maps-empty", text: "Nothing is drawn on this map yet. Open the text with the </> button to add features; generation from the seed and intent comes with M2." });
+    this.emptyEl = this.mapEl.createDiv({ cls: "zyx-maps-empty", text: "Nothing on this map yet. Open the text with the </> button: describe the map in its intent lines and name what it should have; whatever you do not draw is generated." });
     this.emptyEl.toggle(false);
     this.progressEl = this.mapEl.createDiv({ cls: "zyx-maps-progress" }); this.progressEl.toggle(false);
     // The pane can be hidden or still sizing when the view opens (tabs restored at startup, splits).
@@ -216,7 +216,7 @@ export class MapView extends TextFileView {
    */
   createSubmap(area: Area) {
     const m = this.model; const file = this.file; if (!m || !file) return;
-    new SubmapModal(this.app, childLevel(m.level, area[2], m.width), (r) => { if (r) void this.writeSubmap(m, file.path, area, r.name, r.level); }).open();
+    new SubmapModal(this.app, childLevel(m.level, area[2], m.width), (r) => { if (r) void this.writeSubmap(m, file.path, area.map((v) => Math.round(v * 10) / 10) as Area, r.name, r.level); }).open();
   }
   private async writeSubmap(m: MapModel, parentPath: string, area: Area, name: string, level: SubLevel) {
     const dir = this.projectDir(); const folder = (dir ? dir + "/" : "") + LEVEL_FOLDER[level];
@@ -340,7 +340,7 @@ export class MapView extends TextFileView {
     const seed = Math.floor(Math.random() * 1_000_000);
     if (!/^seed:\s*\S+/m.test(this.data)) { new Notice("This map has no seed line in its frontmatter."); return; }
     const text = this.data.replace(/^seed:\s*\S+/m, `seed: ${seed}`);
-    this.setViewData(text, false); this.requestSave(); new Notice(`New seed: ${seed}`);
+    this.mapEditor.apply({ text }); new Notice(`New seed: ${seed} (Ctrl+Z goes back)`); // one undoable edit
   }
 
   private async ensureRenderer() {

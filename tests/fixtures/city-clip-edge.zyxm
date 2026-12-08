@@ -1,0 +1,18 @@
+---
+zyxm: 0.1
+name: T
+level: city
+seed: 5
+size: 2560 x 1600  # map units
+scale: 1 unit = 125 m
+parent: [[eldmoor]]
+area: "1034.8 1494.6 32 20"
+---
+
+# A sub-map of Eldmoor. The outlines below come from it: clipped to the area and scaled by 80.
+# They are read-only here; change them on the parent map, then refresh them here.
+inherited(from=[[eldmoor]], area="1034.8 1494.6 32 20", scale=80, parent-hash="0fcb271c159c1212"):
+  heartland is landmass(name="Eldmoor"):
+    0,0 2560,0 2560,1600 0,1600
+  river_26 is river(name="the Oakharre"):
+    1361.2,0 1291.5,516.2 1260.3,1007.4 1287.3,1523.3 1299.3,1600

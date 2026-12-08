@@ -97,6 +97,18 @@ Rules from the ADRs and the PRD:
   4. The agent trial of the guide: go ahead.
 - **`zyxm` reports a missing file** as `file: no such file` (exit 2) instead of a stack trace.
 
+- **The tutorial** (asked for by the owner, 2026-12-08): [ZyxMapsDocs/tutorial/](../tutorial/HOME.md) is written for someone who opens Zyx Maps for the first time.
+  - Chapters: first map; describe and generate (and what to do when you don't like it); change the map by hand; work with an AI assistant; cities and sub-maps; notes, journeys, styles and export. `tools.md` is the reference for every tool, key and command.
+  - [tools/bench/tutorial-check.mjs](../../tools/bench/tutorial-check.mjs) follows it in Obsidian and takes its screenshots.
+  - CLAUDE.md now has the rule: every user-visible change updates the tutorial and re-runs that check.
+- **Found by walking the tutorial, and fixed:**
+  - **A new project's world was a drawn seven-sided island.** It was big enough to switch land generation off, so describing the world changed nothing. New projects now start from intent: a named continent without points, a few islands, forests, rivers, villages and a capital, with comments that say what to change.
+  - **"New seed for this map" could not be undone.** It is now one undoable edit: Ctrl+Z brings the old seed back.
+  - **A new sub-map was out of date the moment it was made.** Its area was written to 0.1 unit, but its outlines were cut with the unrounded area of the drag. The area is now rounded first.
+  - **City generation crashed** ("Unable to complete output ring") on 5 of 603 trial cities, when polygon-clipping met a nearly degenerate cell. Every clipping step now retries on a 0.01 grid and, failing that, leaves out only that piece: 0 of 603 fail.
+  - **A new city map had nothing to generate:** no streets, no named districts. New child maps now start with an intent to fill in, and cities with `generate district(count=5)`, `wall is wall(gates=4)` and `generate road(kind=street, count=60)`.
+  - **The empty-map message** still said generation "comes with M2". It now says how to describe the map.
+
 ## Ideas for later
 
 - Lines thinner when zoomed out (an owner decision; it changes PRD Z1's "strokes scale with the map").

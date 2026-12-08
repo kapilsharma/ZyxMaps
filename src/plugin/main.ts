@@ -82,6 +82,7 @@ export default class ZyxMapsPlugin extends Plugin {
   }
 }
 
+/** A new project's world: generated from its intent and a few named features, nothing drawn yet. */
 const WORLD_TEMPLATE = (name: string) => `---
 zyxm: 0.1
 name: ${name}
@@ -91,15 +92,23 @@ size: 4096 x 2048
 scale: 1 unit = 10 km
 ---
 
+# Describe your world in the intent lines, change the names below, and save: whatever you do not
+# draw is generated. Not happy with it? Run "New seed for this map", or change a line and save again.
 intent:
-  "Describe your world here, one sentence per line."
+  "A large continent in the north, and a few islands around it."
 
 terrain is layer():
-  first_land is landmass(name="${name}", size=large):
-    1200,600 1900,450 2600,600 2900,1000 2500,1450 1700,1500 1150,1150
+  # Land you care about, by name. Without points, the generator places it; region says where.
+  heartland is landmass(name="${name}", size=large, region=north)
+  generate landmass(count=4, size=small)
+  generate forest(count=10)
+
+water is layer():
+  generate river(count=30)
 
 political is layer():
-  capital is settlement(name="Capital", kind=capital, x=2000, y=1000)
+  capital is settlement(name="Capital", kind=capital, on=heartland)
+  generate settlement(count=30, kind=village)
 `;
 
 class NameModal extends Modal {

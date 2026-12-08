@@ -1,0 +1,74 @@
+# The tools
+
+[← Tutorial home](HOME.md)
+
+Every tool, button, key and command of the map view. The tutorial chapters show them in use.
+
+## Moving around
+
+| Do | How |
+| --- | --- |
+| Pan | Drag the map (with the Select tool), or right-drag with any tool |
+| Zoom | Mouse wheel or trackpad pinch, toward the pointer |
+| See the whole map | Double-click an empty spot (Select tool), or **Fit map to view** |
+| Go up to the parent map | The breadcrumb at the top, or **Go up to the parent map** |
+| Into a sub-map | Zoom into its area, or hold **Ctrl** and click its outline |
+
+## The toolbar
+
+| Tool | Key | How it works | Options in its panel |
+| --- | --- | --- | --- |
+| Select and move | V | Click to select; drag to move; drag a point handle to move one point; **Alt-click** a handle to remove it; **Delete** deletes | — |
+| River | R | Drag to draw, or click points and press **Enter**; **Esc** cancels | *Flow downhill*: click the source only; the river runs downhill to the sea |
+| Road (Street on city maps) | O | As River | Kind: highway, road, path, sea route (city: street, alley, road, path) |
+| Border (Wall on city maps) | D | As River | Kind: national, regional, disputed |
+| Label | L | Click to place text; drag a curve for the text to follow; type, then **Enter** | — |
+| Brush | B | Drag to paint; **Alt** paints the opposite; **[** and **]** change the size | What: land, water, forest, clear forest, region, clear region (city: land, water, district, clear district, forest, clear forest); size |
+| Stamp | S | Click for one symbol, drag for a row; **Alt-drag** erases | Symbol (and your own, see below); size; *Scatter* spreads them over the brush's width |
+| Sub-map | M | Drag a rectangle; then name the new map and choose its level | — |
+| Journey | J | Click the places in order (an empty spot adds a marker); **Enter** finishes | Who: the traveller |
+
+**Esc** leaves a tool and goes back to Select. **Ctrl+Z** undoes and **Ctrl+Y** redoes (Cmd on a Mac). Click the map first so that it has the keyboard.
+
+**Your own stamps:** put SVG files in a folder `stamps/<set name>/` inside your project. They appear in the Stamp tool under *Your stamps*.
+
+## The inspector (Select, then click something)
+
+| Part | Does |
+| --- | --- |
+| Name | Rename; **Enter** to confirm |
+| Shown from rank | 1–5: from which zoom it is shown (1–2 always, 3 from 3×, 4 from 6×, 5 from 12×) |
+| Note | Link a note, open it (Ctrl-click: new tab), or unlink it |
+| Keep as hand-drawn | (Generated things) copy into your text; never changes again when generated |
+| Show in text | Jump to its line |
+| Delete | Remove (generated things: recorded as an override, kept on regeneration) |
+
+Things in a layer marked `locked=yes`, and outlines a sub-map copies from its parent, can be selected but not changed.
+
+## Buttons at the top right of the map
+
+| Button | Does |
+| --- | --- |
+| **</>** | Switch between the map and its text |
+| Download | Export as SVG or PNG |
+
+## Commands (Ctrl+P)
+
+| Command | Does |
+| --- | --- |
+| New map project | A folder with a project file and a world map, generated from a starting description |
+| New seed for this map | Another map from the same description (Ctrl+Z goes back) |
+| Regenerate map | Generate again from the same text and seed (the same map, freshly made) |
+| Switch between map and text | Same as **</>** |
+| Fit map to view | Show the whole map |
+| Copy problems of this map | Copy the problem list, to paste to an AI assistant |
+| Go up to the parent map | From a city to its world, and so on |
+| Refresh outlines inherited from the parent map | Copy the parent's coast and rivers again after the parent changed |
+| Show journeys | The panel with every character's journeys |
+| Export map as SVG or PNG | The export dialog |
+
+## Problems under the map
+
+Each problem shows its line and a message saying what to write instead. Click one to jump to the line. Some have buttons:
+- **Re-attach** or **Remove**: for an override that lost its feature.
+- **Refresh**: for outlines that are out of date with the parent map.

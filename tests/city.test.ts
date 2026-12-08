@@ -94,3 +94,10 @@ test("city: east and west bank hints put a district on that side of the river", 
     assert.ok(side === "west" ? x < riverX(y) : x > riverX(y), `${side} bank: market at ${Math.round(x)},${Math.round(y)}, river at x=${Math.round(riverX(y))}`);
   }
 });
+
+test("city: an area whose clipping trips polygon-clipping still generates (it used to throw)", () => {
+  // a city made from a generated world, where one cell edge nearly touches the coast
+  const t = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/city-clip-edge.zyxm"), "utf8");
+  const r = generateCity(buildModel(parse(t).doc));
+  assert.ok(r.features.some((f) => f.type === "district"));
+});

@@ -26,6 +26,7 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 - Tests and bench checks use `tests/fixtures/TestMaps/`, not the vault's `ZyxMapsDocs/TestMaps/` (the owner edits those). After an intended change to a test map, change the fixture and the committed vault copy. Never commit the owner's uncommitted vault edits.
 - In real Obsidian: `npm run build`, then `node tools/bench/m4-check.mjs` (drill-down and frame times), `m5-check.mjs` (links, export, embeds, journeys) and `m6-check.mjs` (city generation, styles). They drive a sandboxed Obsidian on a throwaway copy of the vault and write screenshots and JSON into `ZyxMapsDocs/milestones/mN-data/`.
 - Looking at an SVG: render it with the CLI, then screenshot it with headless Edge: `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --screenshot="C:/…/out.png" --window-size=1600,1000 "file:///C:/…/map.svg"`. Use forward slashes in both paths.
+- The tutorial: `node tools/bench/tutorial-check.mjs` follows `ZyxMapsDocs/tutorial/` step by step (new project, describe, new seed, rename, brush, city, outside edit, problems, export) and rewrites its screenshots. Run it after any change a user would see.
 - When a child map's parent changes, run `node tools/zyxm.ts refresh child.zyxm`, or check with `inheritedUpToDate` against the parent as shown (generated).
 
 ## Easy to get wrong

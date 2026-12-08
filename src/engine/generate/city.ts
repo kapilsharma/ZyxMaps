@@ -52,6 +52,17 @@ const KIND_NAME: Record<string, (w: string) => string> = {
   craft: (w) => `${w} Row`, residential: (w) => `${w} Ward`, farmland: (w) => `${w} Fields`, castle: (w) => `${w} Keep`,
 };
 
+/**
+ * polygon-clipping throws now and then on nearly degenerate input ("Unable to complete output ring"):
+ * try again with every coordinate on a 0.01 grid, and if that fails too, use `fallback` (the piece is
+ * left as it was, or left out), so one awkward cell never stops a whole city.
+ */
+const snap = (g: unknown): unknown => (Array.isArray(g) ? g.map(snap) : typeof g === "number" ? Math.round(g * 100) / 100 : g);
+function safePc(op: "union" | "intersection" | "difference", fallback: Ring[][], ...geoms: unknown[]): Ring[][] {
+  const run = (gs: unknown[]) => (pc[op] as unknown as (...a: unknown[]) => Ring[][])(...gs);
+  try { return run(geoms); } catch { try { return run(geoms.map(snap)); } catch { return fallback; } }
+}
+
 export function generateCity(m: MapModel): GenResult {
   const t0 = performance.now();
   const W = m.width, H = m.height, S = Math.min(W, H);
@@ -94,16 +105,16 @@ export function generateCity(m: MapModel): GenResult {
   // 3. patches: cells cut to the land, and away from the rivers
   const box: Ring = [[0, 0], [W, 0], [W, H], [0, H], [0, 0]];
   const landPolys = land.map((f) => [toRing(f.points)]);
-  const landUnion: Ring[][] = landPolys.length ? (pc.intersection([box] as never, pc.union(landPolys[0] as never, ...(landPolys.slice(1) as never[])) as never) as Ring[][]) : [[box]];
+  const landUnion: Ring[][] = landPolys.length ? safePc("intersection", landPolys, [box], safePc("union", landPolys, ...landPolys)) : [[box]];
   let waterCut: Ring[][] = [];
-  for (const f of water) waterCut = pc.union(waterCut as never, [toRing(f.points)] as never) as Ring[][];
-  for (const r of rivers) waterCut = pc.union(waterCut as never, strokeShape(r.points, townRiverWidth(m, r) / 2) as never) as Ring[][];
+  for (const f of water) waterCut = safePc("union", waterCut, waterCut, [toRing(f.points)]);
+  for (const r of rivers) waterCut = safePc("union", waterCut, waterCut, strokeShape(r.points, townRiverWidth(m, r) / 2));
   const patches: Patch[] = [];
   for (let i = 0; i < g.n; i++) {
     const cellPts: number[] = []; for (let k = g.cellStart[i]; k < g.cellStart[i + 1]; k++) cellPts.push(g.vx[g.cellVerts[k]], g.vy[g.cellVerts[k]]);
     const clipped = clipRing(cellPts, [0, 0, W, H]); if (clipped.length < 6) { patches.push({ cell: i, poly: [], inner: false, land: false, district: -1 }); continue; }
-    let poly = pc.intersection([toRing(clipped)], landUnion as never) as Ring[][];
-    if (waterCut.length && poly.length) poly = pc.difference(poly as never, waterCut as never) as Ring[][];
+    let poly = safePc("intersection", [], [toRing(clipped)], landUnion);
+    if (waterCut.length && poly.length) poly = safePc("difference", poly, poly, waterCut);
     const isLand = poly.length > 0 && poly.reduce((a, p) => a + ringArea(p[0]), 0) > ringArea(toRing(clipped)) * 0.25;
     patches.push({ cell: i, poly, inner: isLand && (Math.hypot(g.x[i] - center[0], g.y[i] - center[1]) < Rw || drawnD.some((f) => pointInPolygon(g.x[i], g.y[i], f.points))), land: isLand, district: -1 });
   }
@@ -185,7 +196,7 @@ export function generateCity(m: MapModel): GenResult {
 
   // 5. the wall: around the inner cells, broken where it meets water
   const innerPolys = patches.filter((p) => p.inner).map((p) => { const c: number[] = []; for (let k = g.cellStart[p.cell]; k < g.cellStart[p.cell + 1]; k++) c.push(g.vx[g.cellVerts[k]], g.vy[g.cellVerts[k]]); return [toRing(c)]; });
-  const innerUnion = innerPolys.length ? (pc.union(innerPolys[0] as never, ...(innerPolys.slice(1) as never[])) as Ring[][]) : [];
+  const innerUnion = innerPolys.length ? safePc("union", [], ...innerPolys) : [];
   const wallRing = largest(innerUnion);
   const wallPts = wallRing ? wallRing.slice(0, -1) : [];
   const wet = (x: number, y: number) => !onLand(x, y) || (waterCut.length > 0 && waterCut.some((poly) => pointInPolygon(x, y, poly[0].flat())));
@@ -275,8 +286,8 @@ export function generateCity(m: MapModel): GenResult {
     if (D.drawn) return;
     const polys = patches.filter((p) => p.district === d && p.poly.length).map((p) => p.poly);
     if (!polys.length) return;
-    let u = polys.length > 1 ? (pc.union(polys[0] as never, ...(polys.slice(1) as never[])) as Ring[][]) : polys[0];
-    if (drawnCut.length) u = pc.difference(u as never, drawnCut as never) as Ring[][]; // the author's districts stay as drawn
+    let u = polys.length > 1 ? safePc("union", polys[0], ...polys) : polys[0];
+    if (drawnCut.length) u = safePc("difference", u, u, drawnCut); // the author's districts stay as drawn
     const ring = largest(u); if (!ring || ring.length < 4) return;
     const pts2 = flat(ring);
     if (D.id) { filled.set(D.id, { kind: "area", points: pts2 }); const f = m.features.find((x) => x.id === D.id)!; if (!f.label) names.set(D.id, { name: name(D.kind), culture: sound.key }); return; }

@@ -9,6 +9,7 @@ Open-source (MIT), desktop-only Obsidian plugin that generates and hand-draws fa
 - `ZyxMapsDocs/spike/` — M0 spike brief, findings and draft `.zyxm` syntax.
 - `ZyxMapsDocs/working-notes.md` — where things are, how to check a change, what is easy to get wrong, and owner decisions not yet in an ADR. Read it before changing code.
 - `ZyxMapsDocs/zyxm-for-ai.md` — the `.zyxm` format reference (kept in step by `tests/guide.test.ts`).
+- `ZyxMapsDocs/tutorial/` — the user tutorial (start at `HOME.md`). Keep it in step with the plugin: see Rules.
 
 All docs live in `ZyxMapsDocs/`, never in a `docs/` folder.
 
@@ -16,7 +17,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M6 City generation and polish in progress** (6.1–6.4 done; 6.5 acceptance next, publishing waits for the owner). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
+**M6 City generation and polish in progress** (6.1–6.4 done; acceptance passed except the plugin review; the owner is following the tutorial for feedback; publishing waits for the owner). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
 
 ## Planned layout
 
@@ -53,4 +54,5 @@ tools/              bench harness, zyxm CLI
 - Dependencies must have MIT-compatible licenses. Never copy GPL code. Credit reused algorithms (for example, Azgaar's Fantasy Map Generator, which is MIT).
 - Keep `src/engine/` free of Obsidian imports.
 - Test maps for every milestone: Thettana (world) and Zoey Nyxx's city (city and district).
+- Every change to a feature, tool, command, key or default updates the tutorial (`ZyxMapsDocs/tutorial/`, and `tools.md`) in the same change; then run `node tools/bench/tutorial-check.mjs`, which walks it in Obsidian and refreshes its screenshots.
 - The project is AI-generated and human-guided, and shared that way on GitHub. Claude may commit its work without asking (end messages with the Co-Authored-By line). Ask before pushing, merging into `main` or anything else outward-facing.

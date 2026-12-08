@@ -110,7 +110,9 @@ export interface NewSubmap {
 }
 
 /** The text of a new child map. */
-export function newSubmapText(parent: Pick<MapModel, "features" | "scale" | "name" | "level">, area: Area, o: NewSubmap): string {
+export function newSubmapText(parent: Pick<MapModel, "features" | "scale" | "name" | "level">, areaIn: Area, o: NewSubmap): string {
+  // the area as it is written (to 0.1 unit): every later check clips with it, so the outlines must too
+  const area = areaIn.map(r1) as Area;
   const k = scaleFor(area);
   const statements = inheritedStatements(parent, area, k);
   const scale = childScaleText(parent.scale, k);
@@ -123,9 +125,21 @@ export function newSubmapText(parent: Pick<MapModel, "features" | "scale" | "nam
     `inherited(from=[[${o.parentLink}]], area="${fmtArea(area)}", scale=${k}, parent-hash="${inheritedHash(statements)}"):`,
     ...(statements.length ? statements : ["  # nothing from the parent in this area: open sea, or land with no outline here"]),
     "",
+    ...STARTER[o.level],
   ];
   return lines.join("\n");
 }
+
+/** What a new child map starts with: an intent to fill in, and what to generate (city maps generate districts, a wall and streets). */
+const STARTER: Record<SubLevel, string[]> = {
+  region: ["# Describe this region in the intent lines and save: whatever you do not draw is generated inside the land above.", "intent:", '  "Describe this region here, one sentence per line."', ""],
+  city: [
+    "# Describe the city, name districts with a hint (north bank, river mouth, centre…) and save: the rest is generated.", "intent:", '  "Describe this city here, one sentence per line."', "",
+    "districts is layer():", "  generate district(count=5)", "",
+    "streets is layer():", "  wall is wall(gates=4)", "  generate road(kind=street, count=60)", "",
+  ],
+  district: ["# A district map is drawn by hand on top of the city's outlines above.", "intent:", '  "Describe this district here, one sentence per line."', ""],
+};
 
 /** The parent's `submap(...)` line for a new child, added at the end of the top level (before `overrides:`). */
 export function addSubmapLine(parentText: string, childLink: string, area: Area, level: SubLevel): string {

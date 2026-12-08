@@ -1,0 +1,99 @@
+{
+ "steps": [
+  {
+   "name": "New map project 'Eldmoor': a folder, a project file and a generated world",
+   "files": [
+    "Eldmoor/eldmoor.zyxm",
+    "Eldmoor/Eldmoor.zyxmaps"
+   ],
+   "file": "Eldmoor/eldmoor.zyxm",
+   "seed": 86858,
+   "generated": 151,
+   "land": 5,
+   "problems": []
+  },
+  {
+   "name": "Describe the world: two continents, a range; saved and generated again",
+   "before": 151,
+   "file": "Eldmoor/eldmoor.zyxm",
+   "seed": 86858,
+   "generated": 182,
+   "land": 4,
+   "problems": [],
+   "saved": true
+  },
+  {
+   "name": "New seed for this map: same description, another map",
+   "seedBefore": 86858,
+   "file": "Eldmoor/eldmoor.zyxm",
+   "seed": 150291,
+   "generated": 174,
+   "land": 4,
+   "problems": [],
+   "inFile": "seed: 150291"
+  },
+  {
+   "name": "Ctrl+Z brings the previous seed back",
+   "seed": 86858,
+   "back": true
+  },
+  {
+   "name": "Click a generated village, rename it in the inspector: an override in the text",
+   "village": {
+    "id": "generated.settlement.41",
+    "x": 401.5156768068354,
+    "y": 926.2010976012323,
+    "name": "Sabqirat"
+   },
+   "selected": "generated.settlement.41",
+   "override": "edit generated.settlement.41(at=\"401.5,926.2\", name=\"Hollow Ferry\")"
+  },
+  {
+   "name": "Brush (B): paint a new island in open sea",
+   "at": [
+    2050,
+    1000
+   ],
+   "landBefore": 2,
+   "landAfter": 3,
+   "file": "Eldmoor/eldmoor.zyxm",
+   "seed": 86858,
+   "generated": 184,
+   "land": 5,
+   "problems": []
+  },
+  {
+   "name": "Sub-map (M) around the capital: a city map and a submap line",
+   "city": true
+  },
+  {
+   "name": "The city opens generated, inside the world's coast and rivers",
+   "file": "Eldmoor/cities/capital.zyxm",
+   "seed": 836122,
+   "generated": 74,
+   "land": 1,
+   "problems": []
+  },
+  {
+   "name": "The city's file changed on disk (an AI agent's edit): the view reloads",
+   "reloaded": true
+  },
+  {
+   "name": "A mistake in the text: listed under the map",
+   "problems": [
+    "ZYXM022 kind must be one of: house, inn, temple, shop, tower, palace"
+   ]
+  },
+  {
+   "name": "Export dialog",
+   "settings": [
+    "Area",
+    "Style",
+    "Format",
+    "Width",
+    "Pixel density",
+    ""
+   ]
+  }
+ ]
+}

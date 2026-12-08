@@ -127,3 +127,11 @@ test("a child written by hand, without inherited(...): check warns, and a refres
   assert.ok(lines.findIndex((l) => l.startsWith("inherited(")) < lines.findIndex((l) => l.startsWith("districts is layer")));
   assert.equal(check(r.text).problems.filter((p) => p.code === "ZYXM036").length, 0);
 });
+
+test("a sub-map of an area with fractions (as a drag gives) is in step the moment it is made", async () => {
+  const { newSubmapText, inheritedUpToDate } = await import("../src/engine/submap.ts");
+  const parent = model(THETTANA);
+  const t = newSubmapText(parent, [1180.4321, 603.987, 47.77, 29.81], { name: "Frac", level: "city", parentLink: "thettana", childLink: "cities/frac", seed: 1 });
+  assert.match(t, /area: "1180.4 604 47.8 29.8"/);
+  assert.equal(inheritedUpToDate(t, parent, model(t).width), true);
+});
