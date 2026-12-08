@@ -32,10 +32,13 @@ try {
   await c.eval(`app.commands.executeCommandById('zyx-maps:new-project')`);
   await waitFor(() => c.eval(`return !!document.querySelector('.modal input[type=text]')`), 4000);
   await shot("01-new-project-dialog.png");
-  await c.send("Input.insertText", { text: DIR }); await key("Enter", "Enter", 13);
+  await c.send("Input.insertText", { text: DIR });
+  // the seed field: a fixed seed makes the tutorial's world, and its screenshots, the same on every run
+  const seedField = await c.eval(`const i = document.querySelector('.modal input.zyx-maps-seed'); if (!i) return false; i.focus(); return true`);
+  await c.send("Input.insertText", { text: "48213" }); await key("Enter", "Enter", 13);
   await waitFor(() => read(MAP) !== null);
   await waitFor(() => c.eval(`const v = app.workspace.activeLeaf?.view; if (v?.getViewType?.() !== 'zyx-maps-map') return false; window.__v = v; return v.genInfo?.source !== 'none'`), 30000); await sleep(1200);
-  step("New map project 'Eldmoor': a folder, a project file and a generated world", { files: await c.eval(`return app.vault.getFiles().filter(f => f.path.startsWith('${DIR}/')).map(f => f.path)`), ...(await state()) });
+  step("New map project 'Eldmoor' with seed 48213: a folder, a project file and a generated world", { seedField, seedUsed: /^seed: 48213$/m.test(read(MAP) ?? ""), files: await c.eval(`return app.vault.getFiles().filter(f => f.path.startsWith('${DIR}/')).map(f => f.path)`), ...(await state()) });
   await shot("02-new-world.png");
 
   // ---- 2. the text
@@ -52,7 +55,7 @@ try {
   await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; e.dispatch({ changes: { from: 0, to: e.state.doc.length, insert: ${JSON.stringify(text)} } });`);
   await sleep(600); await c.eval(`window.__v.setMode('map')`);
   await waitFor(async () => (await state()).land >= 4, 20000); await sleep(1500);
-  step("Describe the world: two continents, a range; saved and generated again", { before, ...(await state()), saved: (read(MAP) ?? "").includes("Varra") });
+  step("Describe the world: two continents, a range; saved and generated again", { before, ...(await state()), saved: await waitFor(() => (read(MAP) ?? "").includes("Varra"), 8000) });
   await shot("04-described.png");
 
   // ---- 3b. only the intent changes: the generator cannot follow it, and a notice says what to do instead
@@ -66,9 +69,10 @@ try {
 
   // ---- 4. a new seed
   const seed0 = (await state()).seed;
-  await c.eval(`app.commands.executeCommandById('zyx-maps:new-seed')`); await sleep(500);
+  // the dice button at the top right of the tab (the same as the command "New seed for this map")
+  const dice = await c.eval(`const b = window.__v.containerEl.querySelector('.view-actions [aria-label^="Try another map"]'); if (!b) return false; b.click(); return true`); await sleep(500);
   await waitFor(async () => (await state()).seed !== seed0, 5000); await sleep(2500);
-  step("New seed for this map: same description, another map", { seedBefore: seed0, ...(await state()), inFile: /seed: \d+/.exec(read(MAP) ?? "")?.[0] });
+  step("Try another map (dice button): same description, another map", { dice, seedBefore: seed0, ...(await state()), inFile: /seed: \d+/.exec(read(MAP) ?? "")?.[0] });
   await shot("05-new-seed.png");
   await c.eval(`window.__v.mapEditor.undo()`); await sleep(2500);
   step("Ctrl+Z brings the previous seed back", { seed: (await state()).seed, back: (await state()).seed === seed0 });
@@ -222,7 +226,7 @@ try {
   await c.eval(`document.querySelector('.modal-close-button')?.click()`);
 } finally {
   // the checks that must hold: a false (or missing) one fails the run, so a regression cannot pass unseen
-  const MUST = ["saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city"];
+  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city"];
   const failed = [];
   for (const st of report.steps) {
     for (const k of MUST) if (k in st && st[k] === false && !(k === "line" && st.name.startsWith("Unlock"))) failed.push(`${st.name}: ${k}`);

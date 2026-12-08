@@ -49,6 +49,7 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 
 | Button | Does |
 | --- | --- |
+| Dice | Try another map: a new seed, same description (Ctrl+Z goes back) |
 | **</>** | Switch between the map and its text |
 | Download | Export as SVG or PNG |
 
@@ -56,8 +57,8 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 
 | Command | Does |
 | --- | --- |
-| New map project | A folder with a project file and a world map, generated from a starting description |
-| New seed for this map | Another map from the same description (Ctrl+Z goes back). Not on a locked map |
+| New map project | A folder with a project file and a world map, generated from a starting description. Asks for a name and, optionally, a seed (empty: random) |
+| New seed for this map | Another map from the same description (Ctrl+Z goes back). Not on a locked map. Also the **dice** button at the top right of a map |
 | Regenerate map | Generate again from the same text and seed (the same map, freshly made). A locked map reads its saved file again |
 | Lock generated map | Save what the generator made next to the map (`<map>.locked.json`); from then on it never changes. Hand edits still work |
 | Unlock generated map | Generate from the text again (Ctrl+Z locks it again as it was) |

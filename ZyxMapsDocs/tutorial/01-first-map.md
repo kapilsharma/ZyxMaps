@@ -16,7 +16,8 @@ A project is a folder for one world and all the maps inside it.
 
 1. Open the command palette: **Ctrl+P** (**Cmd+P** on a Mac).
 2. Type `new map project` and choose **Zyx Maps: New map project**.
-3. Type a name for your world, for example `Eldmoor`, and press **Enter**.
+3. Type a name for your world, for example `Eldmoor`.
+4. Leave **Seed** empty for a random world, or type a whole number. The seed picks which world the generator makes from your description: the same seed always makes the same world. To get the world shown in this tutorial, type `48213`. Press **Enter**.
 
    ![The New map project dialog](images/01-new-project-dialog.png)
 
@@ -34,7 +35,7 @@ The project is created next to the note you had open; with nothing open, at the 
 - **Zoom:** scroll the mouse wheel or pinch the trackpad. The map zooms toward the mouse pointer. Names of smaller places appear as you zoom in.
 - **See the whole map again:** double-click an empty spot, or run **Zyx Maps: Fit map to view**.
 
-On the left is the **toolbar**, with the tools for changing the map (chapter 3). At the top right of the tab are two buttons: **</>** shows the map's text, and the **download** button exports the map as a picture.
+On the left is the **toolbar**, with the tools for changing the map (chapter 3). At the top right of the tab are three buttons: the **dice** makes another map from the same description (chapter 2), **</>** shows the map's text, and the **download** button exports the map as a picture.
 
 ## Look at the text
 

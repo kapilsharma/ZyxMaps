@@ -76,6 +76,7 @@ export class MapView extends TextFileView {
     ro.observe(this.mapEl); this.register(() => ro.disconnect());
     this.addAction("download", "Export as SVG or PNG", () => this.exportMap());
     this.addAction("code-2", "Show the text (source mode)", () => this.setMode(this.mode === "map" ? "source" : "map"));
+    this.addAction("dices", "Try another map: a new seed (Ctrl+Z goes back)", () => this.newSeed());
     this.zoom = new ZoomInput(this.cam, () => (this.dirty = true));
     this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); this.mapEditor?.zoomed(); }, { passive: false } as AddEventListenerOptions);
     // select, move, rename, delete, undo; dragging on empty map pans (M3)

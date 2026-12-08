@@ -43,7 +43,7 @@ export default class ZyxMapsPlugin extends Plugin {
     // a map, or an area of it, in a note (M5, O2)
     this.registerMarkdownCodeBlockProcessor("zyxmap", (source, el, ctx) => { ctx.addChild(new MapEmbed(el, this, source, ctx.sourcePath)); });
 
-    this.addCommand({ id: "new-project", name: "New map project", callback: () => new NameModal(this.app, "New map project", "Project name", (n) => void this.newProject(n)).open() });
+    this.addCommand({ id: "new-project", name: "New map project", callback: () => new NewProjectModal(this.app, (n, seed) => void this.newProject(n, seed)).open() });
     const withMap = (fn: (v: MapView) => void) => (checking: boolean) => {
       const v = this.app.workspace.getActiveViewOfType(MapView); if (!v) return false; if (!checking) fn(v); return true;
     };
@@ -76,7 +76,7 @@ export default class ZyxMapsPlugin extends Plugin {
   }
 
   /** ADR 0007: a project is a folder with `<name>.zyxmaps` and a root world map. */
-  async newProject(name: string) {
+  async newProject(name: string, seed?: number) {
     const active = this.app.workspace.getActiveFile();
     const paths = this.app.vault.getFiles().map((f) => f.path);
     let base = active?.parent?.path ?? "";
@@ -87,23 +87,24 @@ export default class ZyxMapsPlugin extends Plugin {
     const rootName = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "world";
     const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
     await this.app.vault.create(`${dir}/${name}.zyxmaps`, JSON.stringify({ _: "Managed by Zyx Maps. Edit the .zyxm maps, not this file.", ...newProjectFile(name, `${rootName}.zyxm`, id) }, null, 2) + "\n");
-    const map = await this.app.vault.create(`${dir}/${rootName}.zyxm`, WORLD_TEMPLATE(name));
+    const map = await this.app.vault.create(`${dir}/${rootName}.zyxm`, WORLD_TEMPLATE(name, seed ?? Math.floor(Math.random() * 100000)));
     await this.app.workspace.getLeaf(true).openFile(map);
   }
 }
 
 /** A new project's world: generated from its intent and a few named features, nothing drawn yet. */
-const WORLD_TEMPLATE = (name: string) => `---
+const WORLD_TEMPLATE = (name: string, seed: number) => `---
 zyxm: 0.1
 name: ${name}
 level: world
-seed: ${Math.floor(Math.random() * 100000)}
+seed: ${seed}
 size: 4096 x 2048
 scale: 1 unit = 10 km
 ---
 
 # Describe your world in the intent lines, change the names below, and save: whatever you do not
-# draw is generated. Not happy with it? Run "New seed for this map", or change a line and save again.
+# draw is generated. Not happy with it? Press the dice button at the top right for another map (or run
+# "New seed for this map"), or change a line and save again.
 intent:
   "A large continent in the north, and a few islands around it."
 
@@ -121,12 +122,20 @@ political is layer():
   generate settlement(count=30, kind=village)
 `;
 
-class NameModal extends Modal {
-  constructor(app: App, private title: string, private label: string, private done: (v: string) => void) { super(app); }
+/** A project's name, and optionally its world's seed (blank: a random one). */
+class NewProjectModal extends Modal {
+  constructor(app: App, private done: (name: string, seed?: number) => void) { super(app); }
   onOpen() {
-    this.setTitle(this.title); let value = "";
-    new Setting(this.contentEl).setName(this.label).addText((t) => { t.onChange((v) => (value = v)); t.inputEl.focus(); t.inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); }); });
-    const submit = () => { const v = value.trim(); if (!v || /[\\/:*?"<>|]/.test(v)) { new Notice("Use a name without / \\ : * ? \" < > |"); return; } this.close(); this.done(v); };
+    this.setTitle("New map project"); let value = "", seedText = "";
+    const enter = (el: HTMLInputElement) => el.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    new Setting(this.contentEl).setName("Project name").addText((t) => { t.onChange((v) => (value = v)); t.inputEl.focus(); enter(t.inputEl); });
+    new Setting(this.contentEl).setName("Seed").setDesc("Any whole number. The same seed and description always make the same world. Leave it empty for a random one.")
+      .addText((t) => { t.setPlaceholder("random"); t.inputEl.addClass("zyx-maps-seed"); t.onChange((v) => (seedText = v)); enter(t.inputEl); });
+    const submit = () => {
+      const v = value.trim(); if (!v || /[\\/:*?"<>|]/.test(v)) { new Notice("Use a name without / \\ : * ? \" < > |"); return; }
+      const s = seedText.trim(); if (s && !/^\d{1,9}$/.test(s)) { new Notice("The seed is a whole number, like 48213, or empty for a random one."); return; }
+      this.close(); this.done(v, s ? Number(s) : undefined);
+    };
     new Setting(this.contentEl).addButton((b) => b.setButtonText("Create").setCta().onClick(submit));
   }
   onClose() { this.contentEl.empty(); }

@@ -64,11 +64,11 @@ There are three ways to get something different, from small to large.
 
 ### Same description, another world: a new seed
 
-Run **Zyx Maps: New seed for this map** (Ctrl+P, type `new seed`). The seed in the header changes, and the generator makes a different world from the same description. Your named places are still there, with the same names. Their shapes and positions change.
+Press the **dice** button at the top right of the tab, or run **Zyx Maps: New seed for this map** (Ctrl+P, type `new seed`). The seed in the header changes, and the generator makes a different world from the same description. Your named places are still there, with the same names. Their shapes and positions change.
 
 ![The same description with another seed](images/05-new-seed.png)
 
-Run it as many times as you like. When a world appears that you like, keep it; the seed is saved in the text. If you went one too far, press **Ctrl+Z** on the map to go back to the previous seed.
+Press it as many times as you like, for ideas. When a world appears that you like, keep it; the seed is saved in the text. If you went one too far, press **Ctrl+Z** on the map to go back to the previous seed.
 
 ### Change what you asked for
 
