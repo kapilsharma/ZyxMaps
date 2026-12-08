@@ -11,8 +11,15 @@
 <g id="river" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <polygon data-id="inherited.silverrun" points="401.77,0.3 991.28,640.81 1299.37,805.19 1300.63,802.81 992.72,639.19 402.43,-0.3" fill="#4f7fa3" stroke="none"/>
 </g>
+<g id="route" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<polyline data-id="zoey_arrives" points="560,180 1050,330" stroke="#b0306a" stroke-width="1.92" stroke-dasharray="9.6 4.8"/>
+</g>
 <g id="points" stroke="#f7f3e6" stroke-width="1.92">
 <circle data-id="arrival" cx="560" cy="180" r="4.8" fill="#b0306a"/>
+</g>
+<g id="journey-stops">
+<circle cx="577.6" cy="197.6" r="12" fill="#ffffff" stroke="#b0306a" stroke-width="2.4"/><text x="577.6" y="204" font-size="17.6" font-weight="bold" fill="#b0306a" text-anchor="middle" font-family="Georgia, serif">1</text>
+<circle cx="1067.6" cy="347.6" r="12" fill="#ffffff" stroke="#b0306a" stroke-width="2.4"/><text x="1067.6" y="354" font-size="17.6" font-weight="bold" fill="#b0306a" text-anchor="middle" font-family="Georgia, serif">2</text>
 </g>
 <g id="labels" font-family="Georgia, serif" text-anchor="middle" paint-order="stroke" stroke="#f7f3e6" stroke-width="4.8" stroke-linejoin="round">
 <text x="653.11" y="663.78" font-size="28.8" font-style="italic" letter-spacing="0.05em" fill="#2b2b2b">Aurelan</text>

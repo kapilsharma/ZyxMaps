@@ -118,7 +118,7 @@ test("deleting the last feature of a layer keeps the file valid, and the layer c
   const { deleteFeature, addToLayer } = await import("../src/engine/format/edit.ts");
   const t = deleteFeature(THETTANA, "wreck");
   assert.match(t, /\nstory is layer\(locked=yes\)\n/); valid(t);
-  const back = addToLayer(t, "story", ['wreck is marker(icon=skull, x=2580, y=690, text="Wreck of the Morrow", note=[[Chapter 3]])']);
+  const back = addToLayer(t, "story", ['wreck is marker(icon=skull, x=2580, y=690, text="Wreck of the Morrow", note=[[Book 1 - Chapter 3]])']);
   assert.equal(back, THETTANA);
 });
 

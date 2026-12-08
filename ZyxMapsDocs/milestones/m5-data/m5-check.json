@@ -3,6 +3,7 @@
   {
    "name": "Notes' backlinks list the maps that link to them",
    "aurelan": [
+    "TestMaps/Book 1/Book 1 - Chapter 1.md",
     "spike/examples/thettana.zyxm",
     "TestMaps/Thettana/thettana.zyxm"
    ],
@@ -11,14 +12,14 @@
     "TestMaps/Thettana/cities/zyx.zyxm"
    ],
    "chapter3": [
-    "spike/examples/thettana.zyxm",
     "TestMaps/Thettana/thettana.zyxm"
    ],
    "thettanaLinks": {
-    "Places/Aurelan.md": 1,
-    "Places/Silverrun.md": 1,
-    "Places/Zyx (city).md": 1,
-    "Book 1/Chapter 3.md": 1
+    "TestMaps/Places/Aurelan.md": 1,
+    "TestMaps/Places/Silverrun.md": 1,
+    "TestMaps/Book 1/Book 1 - Chapter 1.md": 1,
+    "TestMaps/Places/Zyx (city).md": 1,
+    "TestMaps/Book 1/Book 1 - Chapter 3.md": 1
    },
    "unresolved": {}
   },
@@ -28,11 +29,11 @@
     "Linked mentions",
     "Unlinked mentions",
     "Linked mentions",
+    "Book 1 - Chapter 11",
+    "Book 1 - Chapter 1",
     "thettana.zyxm1",
     "thettana.zyxm",
-    "thettana.zyxm1",
-    "thettana.zyxm",
-    "Unlinked mentions"
+    "thettana.zyxm1"
    ]
   },
   {
@@ -45,19 +46,21 @@
   {
    "name": "Ctrl-click on Zyx opens its note in a new tab",
    "noteTabs": [
-    "Places/Zyx (city).md"
+    "TestMaps/Places/Zyx (city).md"
    ]
   },
   {
    "name": "Rename the note Aurelan → Aurelan of the North: Thettana's link follows",
    "noteRenamed": true,
    "backlinks": [
+    "TestMaps/Book 1/Book 1 - Chapter 1.md",
     "spike/examples/thettana.zyxm",
     "TestMaps/Thettana/thettana.zyxm"
    ]
   },
   {
    "name": "Move the city zyx → zyx-city: Thettana's submap links and Old Town's parent follow",
+   "atlasFollowed": true,
    "mapRenamed": true,
    "thettana": [
     "zyx is settlement(name=\"Zyx\", kind=city, x=1211.5, y=622.1, on=silverrun, place=river-mouth, note=[[Zyx (city)]], submap",
@@ -73,31 +76,31 @@
   {
    "name": "PNG of the whole of Thettana, 1600 px wide",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 977,
+   "ms": 1098,
    "width": 1600,
    "height": 800,
-   "kb": 372
+   "kb": 374
   },
   {
    "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 3214,
+   "ms": 4164,
    "width": 8192,
    "height": 4096,
-   "kb": 3773
+   "kb": 3780
   },
   {
    "name": "PNG of the area in view (Zyx to Harrow), 2000 px at 2×",
    "file": "TestMaps/Thettana/thettana-area.png",
    "width": 2000,
    "height": 1418,
-   "kb": 954
+   "kb": 952
   },
   {
    "name": "SVG of the same area",
    "file": "TestMaps/Thettana/thettana-area.svg",
    "viewBox": "980.3 560 479.39 340",
-   "kb": 238,
+   "kb": 239,
    "names": [
     "Aurelan",
     "Mirror Lake",
@@ -122,7 +125,7 @@
    "saved": true,
    "width": 4096,
    "height": 2048,
-   "kb": 1218,
+   "kb": 1220,
    "error": null
   },
   {
@@ -134,7 +137,7 @@
      "error": null,
      "w": 700,
      "h": 300,
-     "viewBox": "0 0 4096 2048"
+     "viewBox": "-341.33 0 4778.67 2048"
     },
     {
      "caption": "Thettana · area",
@@ -148,7 +151,7 @@
      "error": null,
      "w": 700,
      "h": 120,
-     "viewBox": "0 0 4096 2048"
+     "viewBox": "-3925.33 0 11946.67 2048"
     },
     {
      "caption": "Zyx",
@@ -171,13 +174,13 @@
    "followed": true,
    "inFile": true,
    "drawn": [
-    "1796696306321",
-    "1796696306375",
-    "1796696304826",
-    "1796696303920",
+    "1796696922564",
+    "1796696922622",
+    "1796696920564",
+    "1796696919011",
     null
    ],
-   "now": 1796696306527,
+   "now": 1796696922798,
    "embedsWithIt": 4
   },
   {
@@ -210,7 +213,14 @@
     "Journeys · Thettana",
     "Zoey",
     "Thettana · world",
-    "Aurel",
+    "Aurel · Book 1 - Chapter 1",
+    "Harrow · Harrow",
+    "Zyx · Zyx (city)",
+    "Zyx · city",
+    "arrival · Book 1 - Chapter 2",
+    "The Gilded Eel · The Gilded Eel",
+    "Thettana · world",
+    "Aurel · Book 1 - Chapter 1",
     "Harrow · Harrow",
     "Zyx · Zyx (city)",
     "stop_1",
@@ -222,6 +232,30 @@
   {
    "name": "A click on Harrow in the panel shows it on Thettana",
    "shown": true
+  },
+  {
+   "name": "Atlas of Book 1 (TestMaps/Book 1/Atlas.md): the world, Zoey's way on it, the city and Old Town",
+   "atlasReady": true,
+   "embeds": [
+    "Thettana",
+    "Thettana · area",
+    "Zyx",
+    "Old Town"
+   ],
+   "badges": "1 2 3 1 2 3 4 1 2 3 1 2 3 4 1 2 1 2 1 2 3 1 2 3 4 1 2 3 1 2 3 4 1 2 1 2"
+  },
+  {
+   "name": "Chapter 1's backlinks include Thettana (Aurel's note)",
+   "backlinksCh1": [
+    "TestMaps/Thettana/thettana.zyxm"
+   ]
+  },
+  {
+   "name": "PNG of the city, 1600 px",
+   "file": "TestMaps/Thettana/cities/zyx-city.png",
+   "width": 1600,
+   "height": 1000,
+   "kb": 57
   }
  ]
 }

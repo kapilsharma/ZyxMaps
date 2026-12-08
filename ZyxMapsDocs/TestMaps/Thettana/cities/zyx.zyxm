@@ -38,5 +38,9 @@ story is layer(locked=yes):
 
 submap(map=[[old-town]], area="660 40 640 600", level=district)
 
+journeys is layer():
+  zoey_arrives is route(who="Zoey", stops="arrival, inn", part=2):
+    560,180 1050,330
+
 overrides:
   edit market(name="Saltmarket")

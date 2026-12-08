@@ -6,6 +6,7 @@
 //   maps that link to it (parent, submap, inherited from) are updated with project-relative links.
 import { App, TFile, type CachedMetadata, type LinkCache, type Plugin } from "obsidian";
 import { findLinks, noteTargets, rewriteLinks } from "../engine/links.ts";
+import { rewriteEmbedMaps } from "../engine/embed.ts";
 import { linkFor, projectOf, resolveMapLink } from "../engine/project.ts";
 
 const isMap = (f: { path: string }) => f.path.endsWith(".zyxm");
@@ -148,6 +149,21 @@ export class LinkIndex {
       const from = p === file.path ? oldPath : p; // where this map was, to read its links as they were meant
       const next = rewriteLinks(text, "map", (t) => (resolveMapLink(t, from, before).path === oldPath ? linkFor(p, file.path, now) : null));
       if (next !== text) await this.app.vault.process(map, () => next);
+    }
+    // notes that show the map in a zyxmap block (O2): Obsidian does not see links inside code blocks
+    const noExt = (x: string) => x.replace(/[.]zyxm$/, ""); const base = (x: string) => noExt(x.slice(x.lastIndexOf("/") + 1));
+    const oldName = base(oldPath), newName = base(file.path);
+    const uniqueBefore = before.filter((x) => x.endsWith(".zyxm") && base(x) === oldName).length === 1;
+    const uniqueNow = now.filter((x) => x.endsWith(".zyxm") && base(x) === newName).length === 1;
+    for (const md of this.app.vault.getMarkdownFiles()) {
+      const text = await this.app.vault.cachedRead(md); if (!text.includes("zyxmap")) continue;
+      const next = rewriteEmbedMaps(text, (t) => {
+        const n = noExt(t), ext = t.endsWith(".zyxm") ? ".zyxm" : "";
+        if (n === noExt(oldPath)) return noExt(file.path) + ext;
+        if (!n.includes("/") && n === oldName && uniqueBefore) return (uniqueNow ? newName : noExt(file.path)) + ext;
+        return null;
+      });
+      if (next !== text) await this.app.vault.process(md, () => next);
     }
   }
 }

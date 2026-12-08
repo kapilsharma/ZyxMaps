@@ -14,7 +14,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M4 Sub-maps and zoom done; M5 Obsidian links and export next.** Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
+**M5 Obsidian links and export done; M6 City generation and polish next.** Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
 
 ## Planned layout
 
@@ -31,7 +31,7 @@ src/                plugin code (from M1)
   renderer/         renderer interface + PixiJS backend; no Obsidian imports
   worker/           worker entry (generation, triangulation)
   plugin/           Obsidian views, commands, settings, file I/O
-tests/              Node tests; fixtures include Thettana and Zoey Nyxx's city
+tests/              Node tests; fixtures/TestMaps: the test maps as committed (copy changes there)
 tools/              bench harness, zyxm CLI
 spike/              M0 spike, throwaway
 ```
@@ -43,7 +43,7 @@ spike/              M0 spike, throwaway
 | Build (type-check, bundle, copy into the test vault) | `npm run build` |
 | Engine tests | `npm test` (`node --test`; set `UPDATE_SNAPSHOTS=1` to rewrite SVG snapshots after an intended change) |
 | Check or render a map | `node tools/zyxm.ts check <file>`, `node tools/zyxm.ts render <file> -o out.svg` |
-| Check the plugin in real Obsidian | `node tools/bench/m1-check.mjs` … `m4-check.mjs` (sandboxed Obsidian on a throwaway vault copy; write `ZyxMapsDocs/milestones/m1-data/` … `m4-data/`) |
+| Check the plugin in real Obsidian | `node tools/bench/m1-check.mjs` … `m5-check.mjs` (sandboxed Obsidian on a throwaway vault copy, with the test maps from `tests/fixtures`; write `ZyxMapsDocs/milestones/m1-data/` … `m5-data/`) |
 
 ## Rules
 

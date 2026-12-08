@@ -9,7 +9,7 @@ const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, "f
 const TH = read("thettana.zyxm"), ZYX = read("cities/zyx.zyxm");
 
 test("note links and map links in the test maps", () => {
-  assert.deepEqual([...noteTargets(TH).keys()].sort(), ["Aurelan", "Chapter 3", "Silverrun", "Zyx (city)"]);
+  assert.deepEqual([...noteTargets(TH).keys()].sort(), ["Aurelan", "Book 1 - Chapter 1", "Book 1 - Chapter 3", "Silverrun", "Zyx (city)"]);
   const maps = findLinks(TH).filter((l) => l.kind === "map").map((l) => l.target);
   assert.deepEqual(maps, ["cities/zyx", "cities/zyx"], "a settlement's submap= and the submap line");
   const z = findLinks(ZYX);
@@ -54,4 +54,11 @@ test("the zyxmap code block: a map, an area, a height; mistakes explained", asyn
   assert.match((parseEmbed("area: 1 2 3") as { error: string }).error, /area is "x y width height"/);
   assert.match((parseEmbed("area: 1 2 3 4") as { error: string }).error, /Say which map/);
   assert.match((parseEmbed("map: [[x]]\nzoom: 3") as { error: string }).error, /Unknown setting `zoom`/);
+});
+
+test("a map's move rewrites the map: lines of zyxmap blocks in notes, and nothing else", async () => {
+  const { rewriteEmbedMaps } = await import("../src/engine/embed.ts");
+  const note = "See [[TestMaps/Thettana/cities/zyx]] here.\n\n```zyxmap\nmap: [[TestMaps/Thettana/cities/zyx]]\narea: 1 2 3 4\n```\n\n```zyxmap\nmap: TestMaps/Thettana/cities/zyx.zyxm  # by path\n```\n\n```js\nmap: [[TestMaps/Thettana/cities/zyx]]\n```\n";
+  const out = rewriteEmbedMaps(note, (t) => (t.replace(/\.zyxm$/, "") === "TestMaps/Thettana/cities/zyx" ? "TestMaps/Thettana/cities/zyx-city" + (t.endsWith(".zyxm") ? ".zyxm" : "") : null));
+  assert.equal(out, note.replace("```zyxmap\nmap: [[TestMaps/Thettana/cities/zyx]]", "```zyxmap\nmap: [[TestMaps/Thettana/cities/zyx-city]]").replace("map: TestMaps/Thettana/cities/zyx.zyxm  # by path", "map: TestMaps/Thettana/cities/zyx-city.zyxm  # by path"));
 });

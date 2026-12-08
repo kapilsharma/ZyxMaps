@@ -12,7 +12,7 @@ test("thettana: header, layers, features and submaps", () => {
   const m = load("thettana.zyxm");
   assert.equal(m.name, "Thettana"); assert.equal(m.level, "world"); assert.equal(m.width, 4096); assert.equal(m.height, 2048);
   assert.equal(m.intent.length, 4);
-  assert.deepEqual(m.layers.map((l) => l.name), ["terrain", "water", "political", "labels", "story"]);
+  assert.deepEqual(m.layers.map((l) => l.name), ["terrain", "water", "political", "labels", "story", "journeys"]); // journeys: M5
   assert.equal(m.layers.find((l) => l.name === "story")!.locked, true);
   const aurelan = m.features.find((f) => f.id === "aurelan")!;
   assert.equal(aurelan.kind, "area"); assert.equal(aurelan.label, "Aurelan"); assert.equal(aurelan.note, "Aurelan"); assert.ok(aurelan.points.length > 400);

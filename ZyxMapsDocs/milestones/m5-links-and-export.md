@@ -1,6 +1,6 @@
 # M5: Obsidian links and export
 
-Status: in progress · started Dec 8, 2026
+Status: done · Dec 8, 2026
 
 Goal (PRD): note links, embeds, journey layer, SVG and PNG export (O2, O3, O4, E1, E2).
 
@@ -17,7 +17,7 @@ Rules from the ADRs:
 | 5.2 | Export | SVG and PNG of the whole map or the area in view; PNG at a chosen width and pixel density (E1, E2) | Done |
 | 5.3 | Embeds | A `zyxmap` code block shows a map, or one area of it, in a note; a click opens the map there; the embed follows changes to the map (O2) | Done |
 | 5.4 | Journey layer | Draw a character's route through its stops; the stops are numbered and link to chapter notes; one panel lists a character's journey across every map of the project (O4, Should) | Done |
-| 5.5 | Acceptance | Chapter notes of Book 1 linked from Thettana and Zoey Nyxx's city; Zoey's journey across both; a note that embeds both maps; exports of both | |
+| 5.5 | Acceptance | Chapter notes of Book 1 linked from Thettana and Zoey Nyxx's city; Zoey's journey across both; a note that embeds both maps; exports of both | Done |
 
 ## Decisions made during M5
 
@@ -38,6 +38,9 @@ Rules from the ADRs:
 - **The Journey tool** (J): a "Who" box, then clicks on the places the journey passes through, in order; a click away from any place adds a marker `stop_N` there. Enter or a double-click writes the route, and any new markers, into a `journeys` layer as one edit (routes no longer go to `story`, which the test maps lock). A generated village used as a stop is first kept as hand-drawn, so the journey does not depend on a generated id that can change. Routes show at every zoom (rank 1) and get no generated name.
 - **Numbered stops**: a white badge with the stop's number, below and to the right of the place's dot (its name is above it), in the editor and in SVG.
 - **The Journeys panel** ("Show journeys", right sidebar) follows the project of the map in front: every character, their routes in order with the map's name and level, and the stops numbered through the whole journey with their chapters. A stop opens its map there; a chapter opens the note. It updates when a map of the project changes.
+- **The test project gets its notes** (slice 5.5): `TestMaps/Book 1/` (Chapters 1–3 as "Book 1 - Chapter N", and an Atlas of Book 1 that embeds the world, Zoey's way on it, the city and Old Town) and `TestMaps/Places/` (Aurelan, Silverrun, Zyx (city), The Gilded Eel), so every note link in the test maps resolves. Thettana's and the city's links to chapters use those names; Aurel links Chapter 1. Zoey's journey of Book 1 is in both maps: `zoey_leaves` on Thettana (Aurel, Harrow, Zyx, `part=1`) and `zoey_arrives` in the city (the barge's arrival, the Gilded Eel, `part=2`). The additions were made with the engine's own edits (`tools/bench/m5-acceptance.ts`), so they apply to a map as committed and to a copy with other edits alike.
+- **A map's move also updates the notes that embed it:** Obsidian does not see links inside code blocks, so the `map:` lines of `zyxmap` blocks that pointed to the old place are rewritten too (a link by name only when the name was unique).
+- **An embed with a fixed height shows its area as a map view of that size would:** the area in the middle, with what is around it to fill the frame. Fitting a tall area into a wide frame by scaling the whole drawing first made its names tiny, then (laid out narrow) its lines thick.
 
 ## Results (slice 5.1)
 
@@ -89,3 +92,26 @@ Same check, continued.
 | "Show journeys" | Zoey: Thettana · world (Aurel, Harrow · Harrow, Zyx · Zyx (city), stop_1), then Zyx · city (arrival · Book 1 - Chapter 2, The Gilded Eel · The Gilded Eel), numbered 1–6 ([screenshot](m5-data/journeys-panel.png)) |
 | A click on Harrow in the panel | Thettana opens with Harrow in view |
 | Engine tests | 117 pass, incl. a route written and valid with its stops and notes, the stop warning, the order across maps (part= first), and the numbered stops in SVG |
+
+## Results (slice 5.5: acceptance)
+
+Same check, continued (21 steps in all, every one as expected; report [m5-data/m5-check.json](m5-data/m5-check.json)).
+
+| Step | Result |
+| --- | --- |
+| The test maps' note links | All resolve: Thettana links Aurelan, Silverrun, Zyx (city), Book 1 - Chapter 1 and Chapter 3; Chapter 1's backlinks list Thettana; Aurelan's list Thettana and Chapter 1 |
+| Atlas of Book 1 (`TestMaps/Book 1/Atlas.md`) in reading view | Four maps: the world with Zoey's numbered stops, her way from Aurel to Zyx (stops 1–4 on the world map, with a journey drawn by the check), the city, and Old Town ([screenshot](m5-data/atlas.png)) |
+| The Journeys panel | Zoey: Thettana (Aurel · Book 1 - Chapter 1, Harrow, Zyx · Zyx (city)), then the city (arrival · Book 1 - Chapter 2, The Gilded Eel), numbered through, followed by the journeys the check drew |
+| Exports | Thettana as PNG at 1600 px ([image](m5-data/export-thettana.png)) and 8192 px at 2×, an area of it as PNG ([image](m5-data/export-area.png)) and SVG, the city as PNG at 1600 px ([image](m5-data/export-zyx.png)) |
+| The city moved to zyx-city | The atlas's `map:` line follows, besides Thettana's and Old Town's links |
+| Engine tests | 119 pass |
+
+Open points:
+- Lines (rivers, roads, routes) scale with the map, as PRD Z1 asks of an SVG; in an embed or export of a small area of a world, the world's rivers and roads are wide. Names and dots keep their size.
+- The backlinks pane shows a map's links without the text around them (the pane renders Markdown context; a map is not Markdown).
+- A note that embeds a map is not a link to it in Obsidian's index (a code block is not a link), so the map's backlinks do not list the note.
+- The plugin uses three Obsidian internals for maps in the backlinks pane (the link updaters, the metadata cache's `getCache`, and the link index's maps of resolved and unresolved links); each is used defensively, but an Obsidian update could change them.
+
+## M5 summary
+
+O2, O3, O4, E1 and E2 are in: any feature links to a note (picked or created from the inspector; Ctrl-click and hover preview on the map), and notes' backlinks list the maps; note and map links follow renames and moves (ADR 0007); a map or an area of it exports to SVG or PNG (up to 16384 px, in tiles), looking as the editor does at that zoom; maps show in notes through `zyxmap` blocks, which open the map there and follow its changes; a character's journey runs through places across the maps of a project, numbered, with chapter notes, in a Journeys panel. The test project carries Book 1's notes, Zoey's journey and an atlas. Along the way, three fixes from maps edited in the vault: empty layers left by a delete, locked layers that could be edited, and brush strokes with far too many points.

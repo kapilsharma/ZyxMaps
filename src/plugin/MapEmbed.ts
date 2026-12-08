@@ -43,9 +43,14 @@ export class MapEmbed extends MarkdownRenderChild {
     this.file = file; const t0 = performance.now();
     const m = await this.host.maps.displayModel(file.path);
     if (!m) { this.fail(`could not read ${file.path}.`); return; }
-    const area = spec.area ?? [0, 0, m.width, m.height];
+    let area: [number, number, number, number] = spec.area ?? [0, 0, m.width, m.height];
     const width = Math.max(320, Math.round(this.containerEl.clientWidth || 700));
-    const svg = renderSvg(m, { area: spec.area, pxWidth: width, allRanks: spec.allNames, stamps: await this.host.maps.stampsFor(m, file.path), title: m.name });
+    if (spec.height) { // as a map view of that size shows it: the area in the middle, with what is around it to fill the frame
+      const frame = width / spec.height, own = area[2] / area[3];
+      if (own < frame) { const w = area[3] * frame; area = [area[0] - (w - area[2]) / 2, area[1], w, area[3]]; }
+      else { const h = area[2] / frame; area = [area[0], area[1] - (h - area[3]) / 2, area[2], h]; }
+    }
+    const svg = renderSvg(m, { area: spec.area || spec.height ? area : undefined, pxWidth: width, allRanks: spec.allNames, stamps: await this.host.maps.stampsFor(m, file.path), title: m.name });
     const el = this.containerEl; el.empty(); el.removeClass("is-error");
     const frame = el.createDiv({ cls: "zyx-maps-embed-frame", attr: { title: `Open ${m.name}${spec.area ? " at this area" : ""} (Ctrl-click: in a new tab)` } });
     if (spec.height) frame.style.height = `${spec.height}px`; else frame.style.aspectRatio = `${area[2]} / ${area[3]}`;

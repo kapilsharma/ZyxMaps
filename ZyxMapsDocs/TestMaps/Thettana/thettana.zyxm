@@ -155,7 +155,7 @@ water is layer():
   generate river(count=40)
 
 political is layer():
-  aurel is settlement(name="Aurel", kind=capital, x=1205.8, y=335.8)
+  aurel is settlement(name="Aurel", kind=capital, x=1205.8, y=335.8, note=[[Book 1 - Chapter 1]])
   zyx is settlement(name="Zyx", kind=city, x=1211.5, y=622.1, on=silverrun, place=river-mouth, note=[[Zyx (city)]], submap=[[cities/zyx]])
   harrow is settlement(name="Harrow", kind=town, x=1216.4, y=858.3)
   osk_port is settlement(name="Osk Haven", kind=port, x=679.6, y=1497.5)
@@ -170,7 +170,11 @@ labels is layer():
   label("The Long Ocean", x=1500, y=1420, size=22)
 
 story is layer(locked=yes):
-  wreck is marker(icon=skull, x=2580, y=690, text="Wreck of the Morrow", note=[[Chapter 3]])
+  wreck is marker(icon=skull, x=2580, y=690, text="Wreck of the Morrow", note=[[Book 1 - Chapter 3]])
 
 # Linked child maps: area is x y width height in this map's units.
 submap(map=[[cities/zyx]], area="1179 602 64 40", level=city)
+
+journeys is layer():
+  zoey_leaves is route(who="Zoey", stops="aurel, harrow, zyx", part=1):
+    1205.8,335.8 1216.4,858.3 1211.5,622.1

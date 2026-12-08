@@ -34,3 +34,21 @@ export function parseEmbed(source: string): EmbedResult {
   if (!spec.map) return { error: `Say which map to show, like:\n${EXAMPLE}` };
   return { spec: spec as EmbedSpec };
 }
+
+/**
+ * Rewrite the `map:` lines of a note's `zyxmap` blocks: `to(target)` gives the new target or null.
+ * A `[[link]]` stays a link and a path stays a path. Returns the text unchanged when nothing changes.
+ */
+export function rewriteEmbedMaps(note: string, to: (target: string) => string | null): string {
+  const lines = note.split("\n"); let inBlock = false, changed = false;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*(```+|~~~+)\s*zyxmap\s*$/.test(l)) { inBlock = true; continue; }
+    if (inBlock && /^\s*(```+|~~~+)\s*$/.test(l)) { inBlock = false; continue; }
+    if (!inBlock) continue;
+    const m = /^(\s*map\s*:\s*)(\[\[)?([^\]|#]+?)((?:[#|][^\]]*)?\]\])?(\s*(#.*)?)$/.exec(l); if (!m) continue;
+    const next = to(m[3].trim()); if (next === null || next === m[3].trim()) continue;
+    lines[i] = m[1] + (m[2] ?? "") + next + (m[4] ?? "") + (m[5] ?? ""); changed = true;
+  }
+  return changed ? lines.join("\n") : note;
+}
