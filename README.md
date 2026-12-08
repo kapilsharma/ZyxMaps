@@ -117,8 +117,8 @@ Open `ZyxMapsDocs/` as a vault in Obsidian to try the plugin. Code layout and ru
 
 ## Credits and license
 
-MIT. Uses [PixiJS](https://pixijs.com/) (MIT), [Delaunator](https://github.com/mapbox/delaunator) (ISC) and [polygon-clipping](https://github.com/mfogel/polygon-clipping) (MIT).
+MIT. Uses [PixiJS](https://pixijs.com/) (MIT), [Delaunator](https://github.com/mapbox/delaunator) (ISC) and [polygon-clipping](https://github.com/mfogel/polygon-clipping) (MIT). Their licenses, and those of the packages they bring, are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-World generation follows the approach of [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT): a Voronoi cell graph, heightmap templates, climate, rivers by flow, biomes, cultures and settlements. Reused ideas are credited in the code where they are used.
+World generation is adapted from [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) by Max Haniyeu (Azgaar), MIT ([ADR 0009](ZyxMapsDocs/adr/0009-azgaar-based-world-generation.md)). Its code is in `src/engine/generate/world/`; each file names the file it comes from and what was changed, and Azgaar's license is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and in the built plugin. So far: the grid and the heightmap, with all fourteen of its world types. The other world steps follow Azgaar's approach and are being replaced by adapted code step by step.
 
 The city generator was written for Zyx Maps. It uses no code from other city generators, several of which are GPL-licensed.

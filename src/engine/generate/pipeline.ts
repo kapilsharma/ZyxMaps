@@ -20,8 +20,9 @@ import { biomes as computeBiomes, BIOMES, BIOME, FOREST_KIND, forestKindOf, type
 import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
+import { worldHeights } from "./world/index.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.4.0";
+export const GENERATOR_VERSION = "zyx-gen 0.5.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -33,6 +34,8 @@ export interface Generated {
   filled: Map<string, Filled>;
   terrain: Terrain;
   timings: Record<string, number>;
+  /** The world type of a random world (ADR 0009: Azgaar's heightmap templates), e.g. "archipelago". */
+  worldType?: string;
   graph: CellGraph;
   h: Float32Array;
   climate: Climate;
@@ -46,7 +49,12 @@ export interface Generated {
 /** Geometry made for an authored feature that had none (a landmass, range or river asked for by name). */
 export interface Filled { kind: "area" | "line" | "point"; points: number[]; widths?: number[]; }
 
-export interface GenerateOptions { cells?: number; onProgress?: (step: string, done: number, total: number) => void; }
+export interface GenerateOptions {
+  cells?: number;
+  onProgress?: (step: string, done: number, total: number) => void;
+  /** The world type of a random world (one of WORLD_TYPES); by default one is picked from the seed. */
+  worldType?: string;
+}
 
 const REGION: Record<string, [number, number]> = {
   north: [50, 22], south: [50, 78], east: [78, 50], west: [22, 50], center: [50, 50],
@@ -64,6 +72,14 @@ export const INTENT_WORDS = "archipelago, islands, isles, one continent, pangea,
 export const readsIntent = (m: MapModel) => (m.level === "world" || m.level === "region") && !m.parent;
 
 /** Which template the intent asks for, from words in the intent lines. */
+/**
+ * A random world (ADR 0009): a world or region map without a parent that asks for no land of its own,
+ * by drawing it, naming it or a `generate landmass` line. Its land comes from Azgaar's world types.
+ */
+export function isRandomWorld(m: MapModel): boolean {
+  return !m.parent && (m.level === "world" || m.level === "region") && !m.features.some((f) => f.type === "landmass") && !m.generate.some((x) => x.type === "landmass");
+}
+
 export function templateFor(m: MapModel, hasRequests: boolean): string {
   const text = m.intent.join(" ").toLowerCase();
   if (/archipelago|islands|isles/.test(text) && !/continent/.test(text)) return "archipelago";
@@ -218,11 +234,16 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const lap = (name: string, i: number) => { const now = performance.now(); timings[name] = now - t; t = now; opts.onProgress?.(name, i + 1, steps.length); };
   const seed = m.seed;
   const cells = opts.cells ?? (m.level === "world" ? 10000 : m.level === "region" ? 8000 : 4000);
-  const g = buildGraph(m.width, m.height, cells, randomFor(seed, "graph"));
+  // a map that asks for no land of its own is a random world (ADR 0009): Azgaar's grid and heightmap,
+  // with a world type picked from the seed
+  const world = isRandomWorld(m) ? worldHeights(m.width, m.height, cells, seed, opts.worldType) : null;
+  const g = world ? world.grid.graph : buildGraph(m.width, m.height, cells, randomFor(seed, "graph"));
   lap("graph", 0);
   const h = new Float32Array(g.n);
-  const { inside, seeds, handDrawn } = generateTerrain(m, g, seed, randomFor(seed, "terrain"), h);
-  for (let i = 0; i < g.n; i++) if (g.border[i] && !inside[i]) h[i] = Math.min(h[i], SEA_LEVEL - 5); // no land at the map edge
+  const { inside, seeds, handDrawn } = world ? { inside: new Uint8Array(g.n), seeds: new Map<string, number>(), handDrawn: false } : generateTerrain(m, g, seed, randomFor(seed, "terrain"), h);
+  if (world) h.set(world.heights);
+  // no land at the map edge, except in a random world, whose types (an inland sea, a desert) need land there, as in Azgaar's
+  if (!world) for (let i = 0; i < g.n; i++) if (g.border[i] && !inside[i]) h[i] = Math.min(h[i], SEA_LEVEL - 5);
   separateRequests(g, h, seeds, inside);
   lap("terrain", 1);
   // coasts: generated land (not drawn), with enclosed water filled; lakes separately
@@ -504,7 +525,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   }
   lap("relief", 10);
   void handDrawn;
-  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
+  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, ...(world ? { worldType: world.type } : {}), graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
 }
 
 /**

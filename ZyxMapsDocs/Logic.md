@@ -24,9 +24,10 @@ The text is parsed, checked, and turned into a list of features: what you drew (
 
 `generate()` in [pipeline.ts](../src/engine/generate/pipeline.ts) runs these steps in order.
 
-1. **The grid.** The map is cut into a few thousand irregular cells (a Voronoi diagram). Every later step works on these cells. The approach follows Azgaar's Fantasy Map Generator (MIT). → [graph.ts](../src/engine/generate/graph.ts)
+1. **The grid.** The map is cut into about 10,000 irregular cells (a Voronoi diagram of jittered points, row by row). Every later step works on these cells. → [graph.ts](../src/engine/generate/graph.ts); for a random world, Azgaar's grid → [world/grid.ts](../src/engine/generate/world/grid.ts), [world/lattice.ts](../src/engine/generate/world/lattice.ts)
 2. **Height.** Each cell gets a height.
-   - A starting pattern is chosen from the intent words: continents, an archipelago, or one continent.
+   - **A random world** (a map that asks for no land of its own): the seed picks one of Azgaar's fourteen world types (volcano, high island, low island, continents, archipelago, atoll, mediterranean, peninsula, pangea, isthmus, shattered, taklamakan, old world, fractious), weighted as Azgaar does. Each type is a short script of steps: hills, pits, mountain ranges, troughs, straits, masks, smoothing. Land may reach the map edge. Adapted from Azgaar's Fantasy Map Generator (ADR 0009). → [world/index.ts](../src/engine/generate/world/index.ts) (`worldTypeFor`, `worldHeights`), [world/heightmap.ts](../src/engine/generate/world/heightmap.ts), [world/templates.ts](../src/engine/generate/world/templates.ts)
+   - Otherwise, a starting pattern is chosen from the intent words: continents, an archipelago, or one continent.
    - Each landmass you asked for is raised as a group of hills at its `region`, with its `size` and `shape`: a stretched core at a random angle with lobes around it and a bay or two cut in, unless the shape says otherwise (a chain, an arc, a cluster). Its size varies a little, and `generate landmass` without a size mixes sizes. Where two of them meet, or join through the starting pattern's land, a strait is cut, so each keeps its own outline.
    - Land you drew is kept exactly as drawn. A world drawn mostly by hand gets no land of its own.
    → [heightmap.ts](../src/engine/generate/heightmap.ts), and `generateTerrain` in pipeline.ts
