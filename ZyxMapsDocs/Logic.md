@@ -1,0 +1,88 @@
+# How a map is generated
+
+What Zyx Maps does between the text of a map and the picture on screen, step by step, and where each step is in the code. For the reasons behind it, see [ADR 0005](adr/0005-generation-pipeline.md). For what each attribute asks of the generator, see [the .zyxm reference, section 6](zyxm-for-ai.md#6-generation-leave-it-open).
+
+## The idea
+
+A map's text says what the map must have: land you drew, places you named, and `generate` lines that ask for more. The generator makes everything else, working around what you wrote and never changing it.
+
+- **Deterministic:** the same text and seed always give the same map. Another seed gives another map from the same text.
+- **No AI at runtime:** the generator reads the lines, not the meaning of your sentences. Of the intent, it reads only a few words: *archipelago*, *islands*, *isles*, *one continent*, *pangea*, *supercontinent*. An AI assistant can turn sentences into lines (tutorial, chapter 4).
+- **Your changes come last:** renames, moves and deletions of generated things are applied on top of the result (overrides, [ADR 0006](adr/0006-overrides.md)).
+
+## 1. Read the file
+
+The text is parsed, checked, and turned into a list of features: what you drew (with points), what you named without points (the generator places these), and the `generate` lines.
+
+| What | Where |
+| --- | --- |
+| Parse the text | [parser.ts](../src/engine/format/parser.ts) |
+| Check it: types, attributes, problem codes | [validator.ts](../src/engine/format/validator.ts) |
+| Build the list of features | `buildModel` in [map.ts](../src/engine/model/map.ts) |
+
+## 2. World and region maps
+
+`generate()` in [pipeline.ts](../src/engine/generate/pipeline.ts) runs these steps in order.
+
+1. **The grid.** The map is cut into a few thousand irregular cells (a Voronoi diagram). Every later step works on these cells. The approach follows Azgaar's Fantasy Map Generator (MIT). → [graph.ts](../src/engine/generate/graph.ts)
+2. **Height.** Each cell gets a height.
+   - A starting pattern is chosen from the intent words: continents, an archipelago, or one continent.
+   - Each landmass you asked for is raised as a group of hills at its `region`, with its `size` and `shape`. Where two of them meet, a strait is cut, so they stay separate.
+   - Land you drew is kept exactly as drawn. A world drawn mostly by hand gets no land of its own.
+   → [heightmap.ts](../src/engine/generate/heightmap.ts), and `generateTerrain` in pipeline.ts
+3. **Coasts and lakes.** Cells above sea level become the land's outlines. Water enclosed by land becomes a lake. → [coast.ts](../src/engine/generate/coast.ts)
+4. **Mountain ranges** you asked for (`mountain-range(on=...)`) are raised as ridges along their land, kept inland.
+5. **Climate.** Temperature follows the latitude: cold at the top and bottom of the map, hot in the middle. Rain comes from the winds and falls on the mountains' windward side. → [climate.ts](../src/engine/generate/climate.ts)
+6. **Rivers** flow downhill from wet high ground to the sea, growing as they gather water. Rivers you drew are carved in first, so generated ones join them. A river named without points takes the best matching generated one. → [rivers.ts](../src/engine/generate/rivers.ts)
+7. **Biomes and forests.** Each cell gets a biome (taiga, grassland, desert and so on) from its temperature, rain and height. Connected forest cells become forests. Forests you drew are kept and set the biome under them. → [biomes.ts](../src/engine/generate/biomes.ts)
+8. **Cultures.** Each region of land gets a culture, chosen by the climate of its homeland: *aurelic*, *northern*, *steppe*, *isles*, *desert* or *sylvan*. → [cultures.ts](../src/engine/generate/cultures.ts)
+9. **Settlements.** Your named places go first, where their hints say (`on=`, `near=`, `place=river-mouth`, `region=`). The rest go on the best cells (by rivers, coasts and flat ground), spaced apart, with a capital for each culture. → [settlements.ts](../src/engine/generate/settlements.ts)
+10. **Roads** join the settlements by the cheapest way over land. Slopes, river crossings, forests and wetland cost more; ground that already has a road is cheap, so roads merge into networks. Roads you named with `from=` and `to=` are then laid the same way. → [roads.ts](../src/engine/generate/roads.ts)
+11. **Names.** Everything you did not name gets a name made up in the sound of the culture whose land it is on. → [names.ts](../src/engine/generate/names.ts)
+
+The result also keeps the height and biome of every land cell, for the relief shading.
+
+## 3. City maps
+
+`generateCity()` in [city.ts](../src/engine/generate/city.ts) works inside the coast and rivers the city inherits from its parent map. The numbered comments in that file match these steps.
+
+1. **The centre:** on the river crossing if there is one, toward the districts you drew; else on land, a little away from water.
+2. **Cells:** small inside the wall's radius, larger outside. They are cut to the land and kept off the rivers.
+3. **Districts:**
+   - those you drew keep their shape;
+   - those you named without points are placed by their hint (north bank, river mouth, harbour, between the bridges, centre, edge);
+   - `generate district(count=N)` adds more (market, temple, craft, residential, noble), which spread out and grow a ring of cells at a time;
+   - a district never crosses a river; inner cells no district reaches become wards of their own;
+   - outside the wall come slums near it and farmland beyond.
+4. **The wall:** around the inner cells, with gates, broken where it meets the sea.
+5. **Streets:** main roads from the centre out through the gates, and streets along the edges between cells.
+6. **Outlines and names** for the districts.
+
+District maps are not generated yet: they show what they inherit, and you draw the rest.
+
+## 4. Your changes on top
+
+`withGenerated()` in [pipeline.ts](../src/engine/generate/pipeline.ts) merges the generated result with the file.
+
+1. Places you named without points get their generated position and shape.
+2. **Overrides** are applied. Each one finds its generated feature by where it was (`at=`), not by its id, because ids change when the map is generated again. An override whose feature is gone is kept and reported. → `matchOverride` in pipeline.ts, `applyEdit` in [map.ts](../src/engine/model/map.ts)
+3. **Moved land** (`shift="dx,dy"` on a landmass) is applied last. The land, its relief and everything generated on it move together. → [shift.ts](../src/engine/generate/shift.ts)
+
+## 5. Running, caching and locking
+
+- **In the background:** generation runs in a worker, so Obsidian does not freeze. [run.ts](../src/worker/run.ts) sends city maps to `generateCity` and the rest to `generate`.
+- **Cache:** each result is saved in the project's hidden `.zyxmaps-cache` folder, under a key made of the text and the generator version. A map opens at once the next time. Changes that do not affect generation reuse the saved result: overrides, stamps, layer headers, `shift=`. → `generationText` in [result.ts](../src/engine/generate/result.ts), and [MapService.ts](../src/plugin/MapService.ts)
+- **Locked maps** do not generate at all: they read the snapshot saved next to them, `<map>.locked.json` ([ADR 0008](adr/0008-locked-maps.md)). → [lock.ts](../src/engine/lock.ts)
+- **Generator version:** `GENERATOR_VERSION` in pipeline.ts. A change to what the generator makes must raise it, so that old saved results are not reused. Unlocked maps then change; locked maps do not.
+
+## 6. Drawing
+
+The merged map is drawn by [pixi.ts](../src/renderer/pixi.ts) in the editor, and by [svg.ts](../src/engine/export/svg.ts) for export, embeds in notes, and the command-line tool. Colours, line widths and the relief shading come from the style, atlas or parchment: [style.ts](../src/engine/style.ts).
+
+## Trying it outside Obsidian
+
+```sh
+node tools/zyxm.ts render path/to/map.zyxm -o map.svg   # generates, then draws, as the plugin does
+```
+
+Tests that pin the behaviour down: [generate.test.ts](../tests/generate.test.ts) (worlds), [city.test.ts](../tests/city.test.ts) (cities), [shift.test.ts](../tests/shift.test.ts) (moved land), [lock.test.ts](../tests/lock.test.ts) (locked maps).

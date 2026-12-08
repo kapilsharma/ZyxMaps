@@ -1,6 +1,6 @@
 # Working notes
 
-For whoever picks up the code next, a person or a new Claude session. It covers where things are, how to check a change, and what is easy to get wrong. The why behind decisions is in the [ADRs](adr/), and the state of each milestone in [milestones/](milestones/). Keep this page short and current.
+For whoever picks up the code next, a person or a new Claude session. It covers where things are, how to check a change, and what is easy to get wrong. How generation works, step by step: [Logic.md](Logic.md). The why behind decisions is in the [ADRs](adr/), and the state of each milestone in [milestones/](milestones/). Keep this page short and current.
 
 ## Where things are
 
