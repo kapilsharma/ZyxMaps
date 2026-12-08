@@ -7,7 +7,7 @@ Open-source (MIT), desktop-only Obsidian plugin that generates and hand-draws fa
 - `ZyxMapsDocs/prd.md` — product requirements. Read it before any non-trivial work.
 - `ZyxMapsDocs/adr/` — architecture decisions, one file each as `NNNN-short-title.md`. Once an ADR is accepted, follow it; propose a new ADR rather than silently going against one.
 - `ZyxMapsDocs/spike/` — M0 spike brief, findings and draft `.zyxm` syntax.
-- `ZyxMapsDocs/working-notes.md` — where things are, how to check a change, what is easy to get wrong, and owner decisions not yet in an ADR. Read it before changing code.
+- `ZyxMapsDocs/working-notes.md` — where things are, how to check a change, what is easy to get wrong, and decisions from review not yet in an ADR. Read it before changing code.
 - `ZyxMapsDocs/Logic.md` — how a map is generated, step by step, with where each step is in the code. Keep it in step when generation changes.
 - `ZyxMapsDocs/zyxm-for-ai.md` — the `.zyxm` format reference (kept in step by `tests/guide.test.ts`).
 - `ZyxMapsDocs/tutorial/` — the user tutorial (start at `HOME.md`). Keep it in step with the plugin: see Rules.
@@ -18,7 +18,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M6 City generation and polish in progress** (6.1–6.4 done; acceptance passed except the plugin review; the owner is following the tutorial for feedback; publishing waits for the owner). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0008 are accepted. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
+**M6 City generation and polish in progress** (6.1–6.4 done; acceptance passed except the plugin review; the tutorial is being walked through for feedback; publishing waits for human review). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0009 are accepted; 0009 (generate, then lock and edit; world generation adapted from Azgaar's MIT code) is being implemented through GitHub issues #2–#13. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
 
 ## Planned layout
 
@@ -56,4 +56,4 @@ tools/              bench harness, zyxm CLI
 - Keep `src/engine/` free of Obsidian imports.
 - Test maps for every milestone: Thettana (world) and Zoey Nyxx's city (city and district).
 - Every change to a feature, tool, command, key or default updates the tutorial (`ZyxMapsDocs/tutorial/`, and `tools.md`) in the same change; then run `node tools/bench/tutorial-check.mjs`, which walks it in Obsidian and refreshes its screenshots.
-- The project is AI-generated and human-guided, and shared that way on GitHub. Claude does not commit: it leaves its changes in the working tree, and the owner tests them and commits when they work. Claude never creates git tags. Ask before pushing, merging into `main` or anything else outward-facing. Updates to the tutorial, docs and memory still come with every change.
+- The project is AI-generated and human-guided, and shared that way on GitHub. Claude does not commit: it leaves its changes in the working tree, and the human reviewer tests them and commits when they work. Claude never creates git tags. Ask before pushing, merging into `main` or anything else outward-facing. Updates to the tutorial, docs and memory still come with every change.

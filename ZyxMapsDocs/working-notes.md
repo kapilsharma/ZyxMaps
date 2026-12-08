@@ -24,7 +24,7 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 
 - `npx tsc --noEmit -p .` then `npm test`. Engine and renderer code that tests import must use erasable TypeScript only (no parameter properties, no enums), because Node runs it directly.
 - SVG snapshots: `UPDATE_SNAPSHOTS=1 npm test` after an intended change. Look at the diff before accepting it.
-- Tests and bench checks use `tests/fixtures/TestMaps/`, not the vault's `ZyxMapsDocs/TestMaps/` (the owner edits those). After an intended change to a test map, change the fixture and the committed vault copy. Never commit the owner's uncommitted vault edits.
+- Tests and bench checks use `tests/fixtures/TestMaps/`, not the vault's `ZyxMapsDocs/TestMaps/` (those are edited by hand during review). After an intended change to a test map, change the fixture and the committed vault copy. Never commit uncommitted review edits in the vault.
 - In real Obsidian: `npm run build`, then `node tools/bench/m4-check.mjs` (drill-down and frame times), `m5-check.mjs` (links, export, embeds, journeys) and `m6-check.mjs` (city generation, styles). They drive a sandboxed Obsidian on a throwaway copy of the vault and write screenshots and JSON into `ZyxMapsDocs/milestones/mN-data/`.
 - Looking at an SVG: render it with the CLI, then screenshot it with headless Edge: `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --screenshot="C:/…/out.png" --window-size=1600,1000 "file:///C:/…/map.svg"`. Use forward slashes in both paths.
 - The tutorial: `node tools/bench/tutorial-check.mjs` follows `ZyxMapsDocs/tutorial/` step by step (new project, describe, intent notice, new seed, lock, rename, brush, move an island, city, outside edit, problems, unlock, export) and rewrites its screenshots. Run it after any change a user would see. It ends with `PASSED: n steps` or `FAILED:` and the checks that failed (exit code 1): moving land (generated, after a coast edit, hand-drawn), coast handles, lock, the intent notice.
@@ -39,7 +39,7 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 - **Inherited sections are hashed:** changing what a parent shows (generation, clipping, types inherited) makes children stale (ZYXM036). Refresh the test children (Zyx, Old Town) and check them with the bench.
 - **Pixi:** bitmap fonts are global, so they are named per renderer and per style. `addChild()` with no arguments throws. Canvases are transparent outside the map; the sea behind them is the view's CSS variable `--zyx-maps-sea`.
 - **Overrides** match generated features by `at=` (ADR 0006), never by id alone: ids change when the map regenerates.
-- **Never change the authored model in a merge:** the view merges the same authored model more than once (at once with the last result, again when generation is done). `withGenerated` copies every feature before `applyShifts` moves it; anything new that moves or edits features there must do the same, or it is applied twice (owner-found: a hand-drawn island's outline moved twice and left rivers behind).
+- **Never change the authored model in a merge:** the view merges the same authored model more than once (at once with the last result, again when generation is done). `withGenerated` copies every feature before `applyShifts` moves it; anything new that moves or edits features there must do the same, or it is applied twice (found while walking the tutorial: a hand-drawn island's outline moved twice and left rivers behind).
 - **Shifted features** (on land with `shift=`) are shown moved, but overrides are matched and applied before the shift. Any edit that writes a generated feature's position or points must subtract `f.shift` (`unshifted`); `overrideAnchor` already does.
 - **Locked maps** never call the generator while their snapshot is there. Code that shows a map must go through `MapService.displayModel` (or read the snapshot like `MapView.generateFor` and the CLI), not generate on its own.
 - **Plugin review rules:** no `innerHTML`, no direct `element.style` (use `setCssStyles`/`setCssProps`), no `console.log`, no default hotkeys.
@@ -47,9 +47,9 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 
 - **A change to terrain changes every unlocked map**, the tutorial's Eldmoor (seed 48213) included. Bump `GENERATOR_VERSION`, run the tests over several seeds rather than one (a test that passed by the luck of one seed, like a lake being there, will break), and look at a few renders.
 
-## Owner decisions not yet in an ADR
+## Decisions from review not yet in an ADR
 
 - **Line widths and scale:** lines should get thinner as you zoom out. A river or road that is a line on the world should gain real width and shape at city level, such as a rounded delta where a river meets the sea. These are for later (2026-12-08).
 - **Many child maps:** a dropped frame when a neighbour map loads during a switch is acceptable. A project with 100+ child maps must never freeze or crash (2026-12-08).
 - **Test maps are temporary:** a new, generated Thettana will be made for the actual story (2026-12-08).
-- **Outward-facing steps wait for the owner:** pushing, tags, releases, and the pull request to `obsidianmd/obsidian-releases`.
+- **Outward-facing steps wait for human review:** pushing, tags, releases, and the pull request to `obsidianmd/obsidian-releases`.

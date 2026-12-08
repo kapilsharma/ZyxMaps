@@ -1,4 +1,4 @@
-// Stress check: a world with 120 child city maps (owner's requirement: 100+ child maps must never freeze).
+// Stress check: a world with 120 child city maps (requirement: 100+ child maps must never freeze).
 // Writes the children into a throwaway copy of the test vault, then in a sandboxed Obsidian: opens the
 // world, shows the Ctrl outlines, and wheels into and out of several children, recording every frame.
 // Writes ZyxMapsDocs/milestones/m6-data/many-maps.json. Usage: npm run build && node tools/bench/many-maps.mjs

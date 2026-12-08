@@ -24,7 +24,7 @@ Dec 7, 2026. Branch `spike/m0`. Brief: [spike-brief.md](spike-brief.md). Draft f
 | Obsidian | 1.15.1 (Electron 43.8.3, Chromium 150) |
 | Map view | 1600 × 922 CSS px (2000 × 1153 device px) |
 
-All measurements were taken inside Obsidian desktop. A script (`spike/bench/obsidian.mjs`) starts a separate Obsidian with its own settings folder and remote debugging. It opens this vault, enables the plugin and drives it over the Chrome DevTools Protocol, so the owner's running Obsidian was never touched. Each renderer ran after a fresh window reload, twice.
+All measurements were taken inside Obsidian desktop. A script (`spike/bench/obsidian.mjs`) starts a separate Obsidian with its own settings folder and remote debugging. It opens this vault, enables the plugin and drives it over the Chrome DevTools Protocol, so an Obsidian already running was never touched. Each renderer ran after a fresh window reload, twice.
 
 **Synthetic world** (`spike/src/world/synth.ts`, seed 4821): 200,544 coastline and lake vertices in 2,193 rings, 500 rivers (27k vertices), 5,000 markers (villages, mountains, trees) and 1,000 labels, on a 4096 × 2048 map.
 
@@ -158,7 +158,7 @@ No code was ported in the spike. Coupling for the rows marked "not read" is unve
 | Pixi fill triangulation breaks on real coastlines (holes, touching rings) | Slivers with `cut()` | Paint lakes over land; clean polygons in the engine (no self-intersections); a visual snapshot test |
 | GPU memory blow-up from text | 3.7 GB with dynamic bitmap fonts | Explicit font install; a memory check in the perf harness |
 | Main-thread hitches from geometry builds and child loads | 50–250 ms first-crossing frames; 33 ms child load | Worker-built buffers, idle prewarm, preloading |
-| Label clutter | Owner feedback during the spike; 1,000 labels overlap at the overview | `rank` tiers (done in the spike); label collision (not done) |
+| Label clutter | Review feedback during the spike; 1,000 labels overlap at the overview | `rank` tiers (done in the spike); label collision (not done) |
 | Stable IDs for overrides | Not tested | ADR 6 experiment in M3 |
 | Generated geometry in the text file | 3.2 MB | Cache outside the file (ADR 2) |
 | Bundle size | Plugin `main.js` is 1.8 MB with PixiJS | Acceptable for a desktop plugin; import only the Pixi parts used |
@@ -170,7 +170,7 @@ No code was ported in the spike. Coupling for the rows marked "not read" is unve
 - **Risks table:** "Spike Canvas/WebGL against SVG; keep SVG for export only" is now answered: WebGL, with SVG for export only.
 - **Core concepts, sub-map:** add that a child inherits the parent's *full-detail* outlines, and that the switch zoom lies in the parent's full-detail band.
 - **Core concepts, seed and overrides:** say that generated geometry is cached, not stored in the `.zyxm` file.
-- **Functional:** add a rank (zoom priority) to features and a label-size limit (from owner feedback), and label collision as a Should.
+- **Functional:** add a rank (zoom priority) to features and a label-size limit (from review feedback), and label collision as a Should.
 - **Paths:** `ZyxMapsDocs/` is both the docs folder and the test vault (done: the brief and `CLAUDE.md` now say so).
 
 ## Spike code worth keeping for M1

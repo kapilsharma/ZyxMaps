@@ -1,6 +1,6 @@
 # ADR 0008: Locked maps keep a snapshot of what was generated
 
-Status: Accepted · Dec 8, 2026. The owner chose the snapshot lock over a frontmatter-only flag (tutorial feedback, Dec 8, 2026).
+Status: Accepted · Dec 8, 2026; narrowed by [ADR 0009](0009-azgaar-based-world-generation.md): locking is the step from generating to editing, and there is no unlock. The snapshot lock was chosen over a frontmatter-only flag in review (observations from walking the tutorial, Dec 8, 2026).
 
 ## Context
 
@@ -32,6 +32,6 @@ ADR 0002 keeps bulk generated geometry out of the `.zyxm` file. [ADR 0006](0006-
 
 ## Alternatives considered
 
-- **A frontmatter flag that freezes the cache key:** no new file, but deleting the cache or updating the plugin still changes the map. Rejected by the owner: the lock must be a guarantee.
+- **A frontmatter flag that freezes the cache key:** no new file, but deleting the cache or updating the plugin still changes the map. Rejected in review: the lock must be a guarantee.
 - **Writing every generated feature into the `.zyxm` file ("keep all as hand-drawn"):** the map would be fully hand-drawn and readable, but tens of thousands of coordinates would make the file hard to read and edit for people and AI agents, contrary to ADR 0002. The relief would also be lost. Rejected.
 - **The snapshot in a hidden folder:** hidden files may not be synced between devices (see ADR 0007), and would be lost easily. Rejected.

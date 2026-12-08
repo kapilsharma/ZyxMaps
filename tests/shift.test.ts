@@ -110,7 +110,7 @@ test("shift must be one dx,dy pair", () => {
   valid(WORLD.replace("region=west)", 'region=west, shift="-12.5,40"'.concat(")")));
 });
 
-// ---- regressions found by the owner: moving land and editing its coast must keep working together
+// ---- regressions found while walking the tutorial: moving land and editing its coast must keep working together
 
 /** Every generated feature that started on the land is on it after the move (by the same rule), and has moved by d. */
 function carried(before: MapModel, after: MapModel, landId: string, d: [number, number]) {

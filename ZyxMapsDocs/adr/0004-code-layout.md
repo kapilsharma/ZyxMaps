@@ -6,7 +6,7 @@ Status: Accepted · Dec 7, 2026
 
 The PRD chooses one plugin repo for speed, with the engine kept apart so it can become a library later. `CLAUDE.md` plans `src/engine/` (no Obsidian imports) and `src/plugin/`.
 
-The spike showed that the parser, serializer, validator, clipping and simplification run in plain Node with no build step, using Node's built-in TypeScript type stripping. It also showed that a sandboxed Obsidian, driven over the DevTools protocol, gives repeatable performance numbers without touching the owner's Obsidian.
+The spike showed that the parser, serializer, validator, clipping and simplification run in plain Node with no build step, using Node's built-in TypeScript type stripping. It also showed that a sandboxed Obsidian, driven over the DevTools protocol, gives repeatable performance numbers without touching an Obsidian already in use.
 
 ## Decision
 

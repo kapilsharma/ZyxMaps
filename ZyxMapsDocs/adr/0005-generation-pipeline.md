@@ -1,6 +1,6 @@
 # ADR 0005: Generation pipeline and the AI constraint layer
 
-Status: Accepted · Dec 7, 2026
+Status: Accepted · Dec 7, 2026. Decisions 4–7 superseded by [ADR 0009](0009-azgaar-based-world-generation.md) (Dec 8, 2026): generate, then lock and edit; world steps adapted from Azgaar's code.
 
 ## Context
 

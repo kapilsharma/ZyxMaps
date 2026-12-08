@@ -1,4 +1,4 @@
-// Launch a sandboxed Obsidian (own user-data dir, so the owner's running Obsidian is untouched) on a
+// Launch a sandboxed Obsidian (own user-data dir, so an Obsidian already running is untouched) on a
 // throwaway copy of the ZyxMapsDocs vault (ADR 0004), and drive it over the Chrome DevTools Protocol.
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";

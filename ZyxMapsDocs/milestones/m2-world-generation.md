@@ -1,6 +1,6 @@
 # M2: World generation
 
-Status: done, waiting for the owner's manual check in Obsidian · Dec 7, 2026
+Status: done, waiting for a manual check in Obsidian · Dec 7, 2026
 
 Goal (PRD): generate Thettana from a seed and written intent: terrain, rivers, climate, settlements, roads (G1, G2, G3, G6, G7), deterministic, in seconds, off the main thread.
 

@@ -1,6 +1,6 @@
 # ADR 0007: Map projects in the vault: one folder per project
 
-Status: Accepted · Dec 7, 2026. Owner: "each Zyx Maps project will be a folder" with a machine-readable project file; this ADR works out the details.
+Status: Accepted · Dec 7, 2026. From review: "each Zyx Maps project will be a folder" with a machine-readable project file; this ADR works out the details.
 
 ## Context
 

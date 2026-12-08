@@ -1,6 +1,6 @@
 # M1: Format and render
 
-Status: done, waiting for the owner's manual check in Obsidian · Dec 7, 2026
+Status: done, waiting for a manual check in Obsidian · Dec 7, 2026
 
 Goal (PRD): parse `.zyxm`, validate it, and show a hand-written Thettana outline in an Obsidian view drawn with PixiJS, with export to SVG.
 
@@ -26,7 +26,7 @@ Generation (M2), drawing tools (M3), sub-maps and zoom between levels (M4), note
 ## Decisions made while starting M1
 
 - **Test runner:** `node --test`, with no extra dependency. Engine code is erasable TypeScript, so Node runs it directly (ADR 0004).
-- **The view draws with PixiJS from the start**, not SVG (owner decision, Dec 7, 2026; PRD M1 line updated).
+- **The view draws with PixiJS from the start**, not SVG (decided in review, Dec 7, 2026; PRD M1 line updated).
 - **Ranks shown at the overview:** ranks 1 and 2 (was 1 only in the spike). Thresholds are now 1 and 2 always, 3 from 3×, 4 from 6×, 5 from 12×. Labels placed by hand default to rank 1, story markers to 2, and river, range and forest names to 3 (their lines always show).
 - **Labels of areas** go at a point well inside the shape (approximate pole of inaccessibility), not at the centroid, which fell in the sea for the crescent continent.
 - **Coast lines skip the map border**, so a child map's clipped outline does not draw a fake coast along its edge.

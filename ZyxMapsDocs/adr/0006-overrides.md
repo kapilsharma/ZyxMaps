@@ -1,6 +1,6 @@
 # ADR 0006: Overrides: hand edits as ID-keyed edits that survive regeneration
 
-Status: Accepted · Dec 7, 2026. The matching rule (decision 3) was tuned by the M3 experiment below (Dec 7, 2026).
+Status: Accepted · Dec 7, 2026. The matching rule (decision 3) was tuned by the M3 experiment below (Dec 7, 2026). Narrowed by [ADR 0009](0009-azgaar-based-world-generation.md) (Dec 8, 2026): maps are no longer generated again after editing, so overrides always apply to a locked snapshot; matching by position is kept only for reading older files.
 
 ## Context
 

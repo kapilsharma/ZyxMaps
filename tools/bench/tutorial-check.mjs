@@ -151,7 +151,7 @@ try {
   step("A coastline of hundreds of points: zoomed in, its handles show; dragging one moves that point", coast);
 
   // ---- 6d. moving land, again and again: a generated island after its coast was edited, and the island
-  // painted with the brush (hand-drawn, like the owner's Lokahonoa). Each time the outline moves exactly
+  // painted with the brush (hand-drawn, like Lokahonoa in the tutorial walk-through). Each time the outline moves exactly
   // by the drag (once, not twice), and everything that was on it moves with it.
   const moveAndCheck = async (id) => {
     const snap = await c.eval(`const v = window.__v, fs = v.model.features; const l = fs.find(f => f.id === '${id}'); const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };

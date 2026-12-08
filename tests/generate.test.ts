@@ -264,7 +264,7 @@ test("worker: runGeneration reports progress for every step, then the result", a
   assert.equal(msgs.at(-1)!.type, "done");
 });
 
-// owner feedback (2026-12-08): "the islands are mostly circular, and nearly equal"
+// observed while walking the tutorial (2026-12-08): "the islands are mostly circular, and nearly equal"
 test("generated islands differ in size and are not round", () => {
   const world = (seed: number) => `---\nzyxm: 0.1\nname: Isles\nlevel: world\nseed: ${seed}\nsize: 4096 x 2048\n---\nterrain is layer():\n  heartland is landmass(name="Heart", size=large, region=north)\n  generate landmass(count=6)\n`; // as a new project starts
   for (const seed of [3, 48213]) {

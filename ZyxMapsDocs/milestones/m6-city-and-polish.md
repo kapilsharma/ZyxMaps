@@ -8,7 +8,7 @@ Rules from the ADRs and the PRD:
 - Generation is deterministic from the seed and the file, runs in the worker, and its result is cached (ADR 0002, 0005). What the author wrote is kept; generation fills in around it.
 - A city map generates inside the coast and rivers it inherits from its parent (ADR 0001).
 - No GPL code. Watabou's Medieval Fantasy City Generator (TownGeneratorOS) is GPL-3: none of its code is used, ported or paraphrased. The city generator is written for Zyx Maps from the general idea of such generators (Voronoi cells, small in the middle).
-- Publishing a release, or a pull request to Obsidian's plugin directory, is outward-facing: it waits for the owner's go-ahead.
+- Publishing a release, or a pull request to Obsidian's plugin directory, is outward-facing: it waits for human review.
 
 ## Slices
 
@@ -17,7 +17,7 @@ Rules from the ADRs and the PRD:
 | 6.1 | City generator | Districts, a wall with gates, main roads and streets on city maps, inside the inherited land and around its rivers; the author's districts kept as drawn, named ones placed by their hint (G5) | Done |
 | 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | Done |
 | 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | Done; the agent trial passed |
-| 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | Done locally; publishing waits for the owner |
+| 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | Done locally; publishing waits for human review |
 | 6.5 | Acceptance | The PRD's success criteria for v1, checked on Thettana and Zoey Nyxx's city | |
 
 ## Decisions made during M6
@@ -86,18 +86,18 @@ Rules from the ADRs and the PRD:
   - **Already fine:** no `console.log`, no default hotkeys, command names without the plugin's name, no settings tab (none needed), `this.app` everywhere.
   - **`minAppVersion` 1.7.2** (was 1.5.0): the plugin awaits `revealLeaf`, which returns a promise from 1.7.2. `versions.json` matches.
   - **The README** is rewritten for v1. It has a section for the plugin's reviewers: desktop only, no network, the disk cache through `vault.adapter` (a dot-folder the vault API does not see), and the two internal APIs for backlinks, which are used defensively and undone on unload.
-  - **A release workflow** ([.github/workflows/release.yml](../../.github/workflows/release.yml)). A pushed version tag runs the tests, checks the tag against `manifest.json` and drafts a GitHub release with `main.js`, `manifest.json` and `styles.css`. Nothing is published until the owner pushes a tag and publishes the draft.
+  - **A release workflow** ([.github/workflows/release.yml](../../.github/workflows/release.yml)). A pushed version tag runs the tests, checks the tag against `manifest.json` and drafts a GitHub release with `main.js`, `manifest.json` and `styles.css`. Nothing is published until a maintainer pushes a tag and publishes the draft.
   - **The M0 spike code is removed** (`spike/`, 31 files; it stays in the git history), as CLAUDE.md asked once its parts were ported. Its findings stay in `ZyxMapsDocs/spike/`.
-  - **Still the owner's:** pushing, tagging the release, and the pull request to `obsidianmd/obsidian-releases`. Also check `authorUrl` in `manifest.json` (`https://github.com/kapilsharma`): it must be the owner's real GitHub page.
+  - **Still waiting for human review:** pushing, tagging the release, and the pull request to `obsidianmd/obsidian-releases`. Also check `authorUrl` in `manifest.json` (`https://github.com/kapilsharma`): it must be the maintainer's real GitHub page.
 
-- **The owner's answers (2026-12-08):**
+- **Answers from review (2026-12-08):**
   1. Line widths should get thinner as you zoom out. A river or road that is a line on the world needs real width and shape at city level, such as a rounded delta where a river meets the sea. Both are important, and both are for later (see Ideas for later).
   2. A dropped frame when a neighbour loads during a switch is acceptable (ADR 0001, decision 5, stays open). A project with 100+ child maps must never freeze.
   3. The error in the vault's working copy of Thettana (an empty `story is layer(locked=yes):`) is fixed and left uncommitted. The test maps are temporary; a new, generated Thettana will be made for the story.
   4. The agent trial of the guide: go ahead.
 - **`zyxm` reports a missing file** as `file: no such file` (exit 2) instead of a stack trace.
 
-- **The tutorial** (asked for by the owner, 2026-12-08): [ZyxMapsDocs/tutorial/](../tutorial/HOME.md) is written for someone who opens Zyx Maps for the first time.
+- **The tutorial** (asked for in review, 2026-12-08): [ZyxMapsDocs/tutorial/](../tutorial/HOME.md) is written for someone who opens Zyx Maps for the first time.
   - Chapters: first map; describe and generate (and what to do when you don't like it); change the map by hand; work with an AI assistant; cities and sub-maps; notes, journeys, styles and export. `tools.md` is the reference for every tool, key and command.
   - [tools/bench/tutorial-check.mjs](../../tools/bench/tutorial-check.mjs) follows it in Obsidian and takes its screenshots.
   - CLAUDE.md now has the rule: every user-visible change updates the tutorial and re-runs that check.
@@ -108,25 +108,26 @@ Rules from the ADRs and the PRD:
   - **City generation crashed** ("Unable to complete output ring") on 5 of 603 trial cities, when polygon-clipping met a nearly degenerate cell. Every clipping step now retries on a 0.01 grid and, failing that, leaves out only that piece: 0 of 603 fail.
   - **A new city map had nothing to generate:** no streets, no named districts. New child maps now start with an intent to fill in, and cities with `generate district(count=5)`, `wall is wall(gates=4)` and `generate road(kind=street, count=60)`.
   - **The empty-map message** still said generation "comes with M2". It now says how to describe the map.
-- **The owner's tutorial feedback, chapter 2** (2026-12-08). The owner wrote "no islands in between" and "a wide sea" in the intent and expected the map to change; moved an island and saw only its coastline move; and asked for a way to stop the map changing once it is right. The owner chose the snapshot lock and "land carries its contents" (asked as two questions).
+- **Observations from walking the tutorial, chapter 2** (2026-12-08). The tester wrote "no islands in between" and "a wide sea" in the intent and expected the map to change; moved an island and saw only its coastline move; and asked for a way to stop the map changing once it is right. Review chose the snapshot lock and "land carries its contents" (asked as two questions).
   - **The intent:** the generator reads only a few intent words (ADR 0005: no AI at runtime). When the intent changes and the map cannot follow, a notice says so after the typing stops, and how to change the map instead. **Copy map for an AI assistant** copies the map with a request to make its lines match its intent. The tutorial explains sentences and lines, with this example.
   - **Moving land:** a landmass gets `shift="dx,dy"` (on its line, or its override for a generated one). After generation and overrides, `applyShifts` (`src/engine/generate/shift.ts`) moves the outline, the relief cells inside it, and every feature the generator placed on it (most of its points inside). The author's own features with coordinates on it are moved in the text by `moveLand`. Alt-drag moves the outline only, as before. `shift=` is left out of the generation text, so a move never regenerates. Edits to a shifted feature are written as before the shift (`unshifted`, and `overrideAnchor` subtracts it), so they stay attached. Sub-maps of moved land are not moved with it; their outlines show as out of date (ZYXM036).
   - **Locking:** [ADR 0008](../adr/0008-locked-maps.md). `generation: locked`, and the snapshot in `<map>.locked.json` next to the map (`src/engine/lock.ts`). Commands **Lock generated map** and **Unlock generated map**; ZYXM039 (snapshot missing), ZYXM040 (asked for after locking). Read by the view, `displayModel` (embeds, neighbours, child maps) and the CLI.
   - **Coastlines of more than 400 points had no handles** (every generated continent and island has 400–1500), so their points could not be dragged. Handles now show on outlines of any length once their points are 10 px apart, and only those in view are drawn. The inspector says to zoom in when they are not shown yet.
-  - **Moving a hand-drawn island left rivers and colour behind** (owner, Lokahonoa). The view merges the same authored model twice; the merge moved the authored land's outline in place, so the second merge moved it again and chose what to carry from the moved outline. Every feature is now copied before it is moved. Rivers that start on the land but run on past the coast (fewer than half their points on it) now move with it too. Tests: `tests/shift.test.ts` (twice-merged, move → coast edit → move, hand-drawn, rivers past the coast; the twice-merged test fails on the old code), and `tutorial-check.mjs` moves an island again after a coast edit and moves the brush-painted island (it fails on the old code), and now reports PASSED/FAILED.
+  - **Moving a hand-drawn island left rivers and colour behind** (found while walking the tutorial, Lokahonoa). The view merges the same authored model twice; the merge moved the authored land's outline in place, so the second merge moved it again and chose what to carry from the moved outline. Every feature is now copied before it is moved. Rivers that start on the land but run on past the coast (fewer than half their points on it) now move with it too. Tests: `tests/shift.test.ts` (twice-merged, move → coast edit → move, hand-drawn, rivers past the coast; the twice-merged test fails on the old code), and `tutorial-check.mjs` moves an island again after a coast edit and moves the brush-painted island (it fails on the old code), and now reports PASSED/FAILED.
   - **The inspector took the keyboard with it:** after an edit redrew the inspector while its name box had focus, keys stopped reaching the map. Focus now goes back to the map.
-- **Seeds** (owner, 2026-12-08, after Azgaar's "New Map!" button). A seed was always random: a new project's world 0–99,999, a new sub-map 0–999,999, and "New seed" 0–999,999, all from `Math.random`. The **New map project** dialog now has an optional **Seed** field (empty: random; a whole number of up to 9 digits). A **dice** button at the top right of every map does what "New seed for this map" does (one undoable edit; refused while locked). `tutorial-check.mjs` now creates Eldmoor with seed 48213, so the tutorial's world and screenshots are the same on every run, and presses the dice button.
-- **Island shapes and sizes** (owner, 2026-12-08: "islands are mostly circular, and nearly equal"). A round island was one big hill with four small ones near its middle, and `generate landmass(count=4, size=small)` made four islands of one size. Now (generator 0.4.0):
+- **Seeds** (observations from walking the tutorial, 2026-12-08, after Azgaar's "New Map!" button). A seed was always random: a new project's world 0–99,999, a new sub-map 0–999,999, and "New seed" 0–999,999, all from `Math.random`. The **New map project** dialog now has an optional **Seed** field (empty: random; a whole number of up to 9 digits). A **dice** button at the top right of every map does what "New seed for this map" does (one undoable edit; refused while locked). `tutorial-check.mjs` now creates Eldmoor with seed 48213, so the tutorial's world and screenshots are the same on every run, and presses the dice button.
+- **Island shapes and sizes** (observations from walking the tutorial, 2026-12-08: "islands are mostly circular, and nearly equal"). A round island was one big hill with four small ones near its middle, and `generate landmass(count=4, size=small)` made four islands of one size. Now (generator 0.4.0):
   - Every requested landmass is 0.9–1.12 times (so a medium island never outgrows a large continent) its size's radius, and `generate landmass` without `size=` mixes sizes (tiny, small, a few medium). New projects start with `generate landmass(count=4)`.
   - `round` and `island` are a core stretched 1.3–2.3 times at a random angle, with 4–6 lobes and up to 2 bays; `ragged` has 8–11 smaller lobes and 3–5 bays; `long` is tilted up to about 35°; `peninsula` narrows from a broad base to a point. `ragged`, `peninsula` and `island` were accepted before but drawn as `round`.
   - Measured as the ratio of an outline's principal axes (1 for a circle): the mean was 1.08–1.12 before, 1.26–1.54 now (test `generated islands differ in size and are not round`).
   - Side effect found by the tests: a `place=lake-shore` town had a lake only when the relief happened to hold one (the Intent map lost its lake with the new shapes). A basin is now dug in the lowlands of its named land before water is traced; it stood by a lake for 24 of 24 seeds tried.
   - Two more found by the tests: a tilted `long` land at `far-south` could be raised off the map (its hills are now kept inside it), and two named lands joined through the starting pattern's land shared one outline, so one of them got none (they are now cut apart by a strait: `separateRequests`). Every named land of the Intent map got land for 16 of 16 seeds.
   - Maps that are not locked look different after this update; locked maps do not change.
+- **Generation as good as Azgaar's** (observations from comparing with Azgaar's generator, 2026-12-08). Every new world should be a different kind of world, and as good as Azgaar's Fantasy Map Generator, with states, provinces, religions, routes and markers. Generation options go in a right-hand panel; the left edit toolbar stays as it is; the panel is hidden on a locked map. From now on, work is tracked as GitHub issues (#1–#13), and commit messages carry the issue number. [ADR 0009](../adr/0009-azgaar-based-world-generation.md) (accepted, issue #1): every map has two steps, generate (as often as wanted, from options and a seed) then lock and edit (never generated again, no unlock), and world generation is adapted from Azgaar's MIT code. The PRD was updated to match (G1–G4, G7 removed, A3, determinism, success criteria, risks). Issue #11 was closed as no longer needed.
 
 ## Ideas for later
 
-- Lines thinner when zoomed out (an owner decision; it changes PRD Z1's "strokes scale with the map").
+- Lines thinner when zoomed out (decided in review; it changes PRD Z1's "strokes scale with the map").
 - Features carried across levels gain the detail of the closer level: a world river that becomes a wide river with a delta at city scale, roads that become streets with width, rounded mouths and junctions.
 - Scale to 100+ child maps: keep the link index, the Ctrl outlines and the neighbour pool bounded, and add a many-maps stress check to the bench.
 - Building a neighbour's geometry off the main thread (ADR 0001, decision 5).
@@ -156,7 +157,7 @@ The guide's own workflow, followed from the terminal on a new project (Saltreach
 | Write `cities/brine.zyxm` with `parent:` and `area:` only; `check` | Warning ZYXM036: run `zyxm refresh` |
 | `refresh`, `check`, `render` | Section added (Kesh, Long River and a tributary, clipped and scaled by 40); no problems; districts, a wall with 3 gates and streets on both banks |
 
-**The agent trial** (with the owner's go-ahead, 2026-12-08). The test:
+**The agent trial** (approved in review, 2026-12-08). The test:
 - A separate agent got only the guide and the `zyxm` commands. It was barred from the code, the other docs and the test maps.
 - It had a novelist's brief: a cold northern sea; the island Harrowmere with the river Ashwater from northern mountains to the capital Kelmouth at its mouth; the Gull Rocks to the east and the Southern Reach along the south; towns, fishing villages, pine forests; a city map of Kelmouth (a walled old town on the west bank, a harbour at the river mouth, a market, a temple quarter on a hill); and Wren's voyage from the Gull Rocks to Kelmouth.
 
@@ -171,7 +172,7 @@ The guide's own workflow, followed from the terminal on a new project (Saltreach
 | "west bank", "hill" and a wall's hint did nothing | Generator: east and west bank hints. Guide: the full hint list, no relief on city maps (use a hill stamp), the wall's placement, unknown words are ignored |
 | Which point of an area `at=` wants | Guide: any point inside; the middle is safest |
 | `count=6` villages gave 40 settlements | Guide: counts add to the default capitals, cities and towns, and how to turn those off |
-| Desert-sounding names on a cold northern sea | Guide: names follow each culture's homeland climate, from latitude down the map; intent does not steer them yet. **Open, for the owner:** a way to set a map's latitude or climate |
+| Desert-sounding names on a cold northern sea | Guide: names follow each culture's homeland climate, from latitude down the map; intent does not steer them yet. **Open, for review:** a way to set a map's latitude or climate |
 | Whether a named sea works on a hand-drawn world, and what changes need a `refresh` | Guide: both answered |
 
 Also found:
@@ -181,7 +182,7 @@ Also found:
 
 ### Many child maps
 
-[tools/bench/many-maps.mjs](../../tools/bench/many-maps.mjs) checks the owner's requirement that 100+ child maps never freeze. It adds 120 city maps under Thettana, created through the vault as the sub-map tool does. The data is in [m6-data/many-maps.json](m6-data/many-maps.json).
+[tools/bench/many-maps.mjs](../../tools/bench/many-maps.mjs) checks the requirement that 100+ child maps never freeze. It adds 120 city maps under Thettana, created through the vault as the sub-map tool does. The data is in [m6-data/many-maps.json](m6-data/many-maps.json).
 
 | Step | Result |
 | --- | --- |
@@ -190,7 +191,7 @@ Also found:
 | Ctrl | All 121 outlines |
 | Wheel into six children across the map and back out | All six open and return. 3655 frames: median 16.7 ms, p95 17.0 ms, p99 17.6 ms. 3 frames over 100 ms (250 ms once, on the first child's first load). The renderer pool stays at 3; the JS heap 45 → 40 MB |
 
-There is no freeze, and memory stays flat. The slow frames are neighbour loads, which the owner accepts during a switch. Each stress child has no land of its own, so the generator builds a whole map of city, more than a real one. Written from outside Obsidian all at once, 120 files were not all picked up by Obsidian's file watcher (a first version of the check). That is Obsidian's behaviour, not the plugin's.
+There is no freeze, and memory stays flat. The slow frames are neighbour loads, which were accepted in review during a switch. Each stress child has no land of its own, so the generator builds a whole map of city, more than a real one. Written from outside Obsidian all at once, 120 files were not all picked up by Obsidian's file watcher (a first version of the check). That is Obsidian's behaviour, not the plugin's.
 
 ### 6.2 Parchment style
 

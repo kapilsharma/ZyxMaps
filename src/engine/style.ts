@@ -12,7 +12,7 @@ export interface Style {
   areaLabelPx: number;
   /** Zoom (relative to the whole map fitting the view) from which each rank is shown (ranks 1..5). */
   rankZoom: number[];
-  /** Labels grow with zoom by 1 + k·log2(zoom), clamped to [1, maxLabelScale] (owner feedback, M0). */
+  /** Labels grow with zoom by 1 + k·log2(zoom), clamped to [1, maxLabelScale] (review feedback, M0). */
   labelGrowth: number; maxLabelScale: number;
   /** Land shading: "biome" colours (atlas), or "sepia" by height only (parchment). */
   relief: "biome" | "sepia";
