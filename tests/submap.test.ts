@@ -104,3 +104,26 @@ test("outlines that differ only by rounding are the same; a moved point is not",
   assert.ok(!sameOutlines(a, ["  aurelan is landmass(name=\"Aurelan\"):", "    0,0 100,79 200,0"]));
   assert.ok(!sameOutlines(a, ["  aurelan_2 is landmass(name=\"Aurelan\"):", "    0,0 100,77.8 200,0"]));
 });
+
+test("a child written by hand, without inherited(...): check warns, and a refresh adds the section", async () => {
+  const { refreshInherited, inheritedUpToDate, inheritedInfo } = await import("../src/engine/submap.ts");
+  const { check } = await import("../src/engine/format/validator.ts");
+  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
+  const ls = ZYXT.split("\n"); const a = ls.findIndex((l) => l.startsWith("inherited(")); let b = a + 1; while (ls[b].startsWith("  ")) b++;
+  const bare = [...ls.slice(0, a - 1), ...ls.slice(b)].join("\n"); // without the section and its comment
+  assert.ok(!bare.includes("inherited("));
+  assert.deepEqual(check(bare).problems.filter((p) => p.code === "ZYXM036").map((p) => p.severity), ["warning"]);
+  assert.equal(inheritedInfo(bare)?.missing, true);
+  const parent = model(THETTANA);
+  assert.equal(inheritedUpToDate(bare, parent, 2560), false);
+  const r = refreshInherited(bare, parent, 2560)!;
+  assert.ok(r.changed); assert.deepEqual(errors(r.text), []);
+  assert.equal(inheritedUpToDate(r.text, parent, 2560), true);
+  // the same outlines as the committed map, after its intent and before its own layers
+  const section = (t: string) => { const l = t.split("\n"); const i = l.findIndex((x) => x.startsWith("inherited(")); let j = i + 1; while (l[j]?.startsWith("  ")) j++; return l.slice(i + 1, j).join("\n"); };
+  assert.equal(section(r.text), section(ZYXT));
+  const lines = r.text.split("\n");
+  assert.ok(lines.findIndex((l) => l.startsWith("inherited(")) > lines.findIndex((l) => l.startsWith("intent:")));
+  assert.ok(lines.findIndex((l) => l.startsWith("inherited(")) < lines.findIndex((l) => l.startsWith("districts is layer")));
+  assert.equal(check(r.text).problems.filter((p) => p.code === "ZYXM036").length, 0);
+});

@@ -124,7 +124,8 @@ test("overrides of generated features: at= is checked and suggested", () => {
 
 test("map links are resolved inside the project", () => {
   const t = "---\nzyxm: 0.1\nname: C\nlevel: city\nseed: 1\nsize: 100 x 100\nparent: [[world]]\narea: \"0 0 10 10\"\n---\n";
-  assert.equal(check(t, { resolveMap: () => "ok" }).problems.length, 0);
+  // no inherited(...) section yet: only the warning that says how to add it
+  assert.deepEqual(check(t, { resolveMap: () => "ok" }).problems.map((p) => [p.code, p.severity]), [["ZYXM036", "warning"]]);
   assert.match(formatProblems("c", check(t, { resolveMap: () => "missing" }).problems), /ZYXM034.*no such map/);
   assert.match(formatProblems("c", check(t, { resolveMap: () => "ambiguous" }).problems), /ZYXM034.*more than one map/);
 });

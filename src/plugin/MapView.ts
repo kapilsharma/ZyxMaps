@@ -271,7 +271,7 @@ export class MapView extends TextFileView {
     const parent = await this.loadModel(po.path); if (!parent || text !== this.data || !this.model) return;
     const ok = inheritedUpToDate(text, parent, this.model.width);
     this.stale = ok === false ? { line: po.info.line, col: 1, severity: "warning", code: "ZYXM036",
-      message: `The outlines inherited from ${parent.name} are out of date: ${parent.name} has changed in this area${po.info.hash ? "" : " (or they were never stamped with parent-hash)"}. Refresh them; your own features are not touched.` } : null;
+      message: po.info.missing ? `This map has no outlines from ${parent.name} yet (its coasts, water and rivers in this area). Refresh to copy them in; your own features are not touched.` : `The outlines inherited from ${parent.name} are out of date: ${parent.name} has changed in this area${po.info.hash ? "" : " (or they were never stamped with parent-hash)"}. Refresh them; your own features are not touched.` } : null;
     this.problems = this.withStale(this.problems); this.renderProblems();
   }
   /** Replace the inherited outlines with the parent's as they are now (one undoable edit). */

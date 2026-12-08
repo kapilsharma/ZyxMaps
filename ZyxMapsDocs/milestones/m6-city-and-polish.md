@@ -16,7 +16,7 @@ Rules from the ADRs and the PRD:
 | --- | --- | --- | --- |
 | 6.1 | City generator | Districts, a wall with gates, main roads and streets on city maps, inside the inherited land and around its rivers; the author's districts kept as drawn, named ones placed by their hint (G5) | Done |
 | 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | Done |
-| 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | |
+| 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | Done (the trial by a separate agent waits for the owner) |
 | 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | |
 | 6.5 | Acceptance | The PRD's success criteria for v1, checked on Thettana and Zoey Nyxx's city | |
 
@@ -59,6 +59,27 @@ Rules from the ADRs and the PRD:
   The style is not part of generation, so changing it never regenerates. More styles (ink, a user's own) can come later; the PRD asks for one parchment style in v1.
 - **City and district rivers as water:** on city and district maps a river is drawn as water with inked banks, in the colour of the sea it runs into. On world and region maps it is still a tapered line.
 
+- **The guide** (slice 6.3): [ZyxMapsDocs/zyxm-for-ai.md](../zyxm-for-ai.md) replaces the spike's draft syntax. It is one page that covers:
+  - the workflow and the syntax;
+  - frontmatter, sections and layers, geometry;
+  - what generation does at each level, and which attributes and hint words it reads;
+  - every feature type with its attributes and values;
+  - overrides, child maps, links and journeys, styles;
+  - every problem code;
+  - two complete examples and rules of thumb.
+
+  The type tables are generated from the validator's own tables. A test ([tests/guide.test.ts](../../tests/guide.test.ts)) keeps the guide in step: its complete examples must check without errors, and it must name every feature type and every problem code in the source. The README points agents at it.
+- **The command line does what the plugin does** (A4):
+  - `zyxm render` now generates (world, region and city maps) and draws in the map's or the project's style, so an agent sees what a person sees in Obsidian. `--no-generate` draws the file alone; `--style` overrides the style. Overrides left without a feature are reported (ZYXM033).
+  - New: `zyxm refresh child.zyxm` writes or refreshes a child map's `inherited(...)` section from its parent as shown, generated content included.
+- **A child map written by hand** (`parent:` and `area:` but no `inherited(...)` yet) was silently left without its parent's coasts and rivers. Now:
+  - `zyxm check` warns (ZYXM036, "run `zyxm refresh`"), and the plugin shows the same warning with its Refresh button;
+  - the refresh adds the section after the intent, before the map's own layers.
+- **Seas named without points are placed** (found by trying the guide): `inner_sea is sea(name="Inner Sea", hint="inside the crescent")` was never drawn or named, in the M2 Intent world too.
+  - Such a sea now gets an area of open water at the place its hint, region or neighbours suggest. "between orvane and kesh" puts it between the two. "inside the crescent" or "enclosed by aurelan" puts it at that landmass's middle. A hint word matches a feature's id, its name, or a landmass's shape. With none of these, it goes to the open water farthest from land.
+  - The area keeps two cells off the coast, so it never covers land. `size=` sets how far it reaches.
+- **No slivers in inherited sections:** pieces of an area that clipping leaves along the edge of a child's area, under 0.1 % of it, are no longer copied into the child. Old Town lost one (a second piece of Luceravia Close), and Thettana's new Inner Sea area left Zyx unchanged.
+
 ## Results
 
 ### 6.1 City generator
@@ -72,6 +93,19 @@ Zoey Nyxx's city ([tests/city.test.ts](../../tests/city.test.ts), and in Obsidia
 | Wall | The author's `wall` filled in round both banks and the Old Town, 4 gates, broken only by the sea |
 | Roads | 4 main roads from the centre through the gates; 80 streets, as asked, none in the sea or the river |
 | In Obsidian | Generated in the worker (141 ms) and cached like a world; Old Town in step with it (no ZYXM036); the drill-down from Thettana through Zyx into Old Town and back, and every M5 step, still pass |
+
+### 6.3 Docs for AI agents
+
+The guide's own workflow, followed from the terminal on a new project (Saltreach, written for the trial, not kept). Two continents across a salt sea, a river, a port with a city map under it:
+
+| Step | Result |
+| --- | --- |
+| Write the world from intent, names and hints only; `check` | No errors |
+| `render` | Two continents, the Teeth on Kesh, the Long River from them to the coast, Brine at its mouth (rank 3: shown from zoom 3), villages, forests. "Salt Reach" was missing until named seas were placed; now between the continents |
+| Write `cities/brine.zyxm` with `parent:` and `area:` only; `check` | Warning ZYXM036: run `zyxm refresh` |
+| `refresh`, `check`, `render` | Section added (Kesh, Long River and a tributary, clipped and scaled by 40); no problems; districts, a wall with 3 gates and streets on both banks |
+
+The success criterion, an AI agent that writes a valid map from the docs alone, needs an agent that has not seen the code. Running one is left for the owner to start.
 
 ### 6.2 Parchment style
 

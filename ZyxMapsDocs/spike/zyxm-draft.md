@@ -1,6 +1,6 @@
 # `.zyxm` draft syntax 0.1
 
-Status: DRAFT from the M0 spike. Not final: the ADR on the source format decides. The parser, serializer and validator for this draft are in `spike/src/zyxm/`, and the tests in `spike/test/zyxm.test.ts`.
+Status: SUPERSEDED by [../zyxm-for-ai.md](../zyxm-for-ai.md), the reference for the format as built. This was the DRAFT from the M0 spike. Not final: the ADR on the source format decides. The parser, serializer and validator for this draft are in `spike/src/zyxm/`, and the tests in `spike/test/zyxm.test.ts`.
 
 A `.zyxm` file describes one map at one level (world, region, city or district) as plain UTF-8 text. It stores **what the map is meant to be** (intent, named features, hand-drawn shapes, links), not pixels. Anything the file does not pin down is generated from the seed.
 

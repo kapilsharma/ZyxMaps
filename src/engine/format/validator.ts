@@ -140,6 +140,8 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
   for (const [k, s] of Object.entries(FRONT)) if (s.req && doc.front && !fm.has(k)) err({ line: 1, col: 1 }, "ZYXM002", `The frontmatter needs \`${k}:\`.${k === "seed" ? " Any whole number; the same seed always gives the same map." : k === "level" ? ` One of: ${LEVELS.join(", ")}.` : ""}`);
   const level = fm.get("level")?.value ?? "world";
   if (fm.has("parent") !== fm.has("area")) err((fm.get("parent") ?? fm.get("area"))!.pos, "ZYXM030", "A child map needs both `parent: [[Parent map]]` and `area: \"x y width height\"` (its area on the parent map).");
+  if (fm.has("parent") && fm.has("area") && !doc.body.some((n) => n.kind === "stmt" && n.type === "inherited"))
+    err(fm.get("parent")!.pos, "ZYXM036", "This child map has no `inherited(...)` section: its parent's coasts, water and rivers in the area are missing. Run `zyxm refresh` on this file, or open it in Obsidian and press Refresh.", undefined, "warning");
   if (fm.has("parent") && level === "world") err(fm.get("level")!.pos, "ZYXM030", "A map with a parent cannot be level world. Use region, city or district.");
   const size = /^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/.exec(fm.get("size")?.value ?? "");
   const W = size ? +size[1] : Infinity, H = size ? +size[2] : Infinity;

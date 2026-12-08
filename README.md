@@ -32,7 +32,7 @@ political is layer():
   generate settlement(count=60, kind=village)
 ```
 
-Draft syntax: [ZyxMapsDocs/spike/zyxm-draft.md](ZyxMapsDocs/spike/zyxm-draft.md). Test maps: [ZyxMapsDocs/TestMaps/](ZyxMapsDocs/TestMaps/).
+The format: [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md), a complete reference written for AI agents and people alike. Test maps: [ZyxMapsDocs/TestMaps/](ZyxMapsDocs/TestMaps/).
 
 ## In Obsidian
 
@@ -47,9 +47,12 @@ Desktop only. No network access and no telemetry: everything stays in your vault
 
 ## For AI agents and scripts
 
+Give your agent [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md): with it and these commands, it can write maps without Obsidian.
+
 ```sh
 node tools/zyxm.ts check maps/world.zyxm      # problems as file:line:column: severity code: message
-node tools/zyxm.ts render maps/world.zyxm -o world.svg
+node tools/zyxm.ts render maps/world.zyxm -o world.svg   # as the plugin shows it, generated content included
+node tools/zyxm.ts refresh maps/cities/port.zyxm         # a child map: copy its parent's coasts and rivers in
 ```
 
 `check` exits with 1 when there are errors, so an agent can loop until its map is valid. Requires Node 22.18 or later; Node runs the TypeScript directly.

@@ -261,6 +261,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     const rings = maskRings(g, mask, 2); if (!rings.length) continue;
     features.push(genFeature("sea", features.filter((x) => x.type === "sea").length + 1, rings[0], { kind: "lake" }));
   }
+  placeNamedSeas(m, g, h, w, filled);
   lap("rivers", 5);
 
   // biomes; hand-drawn forests are kept and set the biome under them (kind=conifer is taiga, and so on)
@@ -436,6 +437,51 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   lap("relief", 10);
   void handDrawn;
   return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
+}
+
+/**
+ * Seas asked for by name without points (`inner_sea is sea(name="Inner Sea", hint="inside the crescent")`):
+ * an area of open water where their hint, region or neighbours put them, so their name is shown there.
+ * The hint is read for the names of other features: two of them ("between orvane and kesh") put the sea
+ * between them, one ("inside aurelan") at its middle. Else the region, else the open water farthest
+ * from land. The area keeps off the cells along the coast, so it never covers land.
+ */
+function placeNamedSeas(m: MapModel, g: CellGraph, h: Float32Array, w: Water, filled: Map<string, Filled>) {
+  const named = m.features.filter((x) => x.type === "sea" && x.kind === "none" && x.attrs.kind !== "lake");
+  if (!named.length) return;
+  const wet = (i: number) => h[i] < SEA_LEVEL && !w.lake[i];
+  // steps from the nearest land, by breadth-first search from every land cell
+  const toLand = new Int32Array(g.n).fill(-1); let q: number[] = [];
+  for (let i = 0; i < g.n; i++) if (!wet(i)) { toLand[i] = 0; q.push(i); }
+  for (let d = 1; q.length; d++) { const next: number[] = []; for (const c of q) for (const n of neighbours(g, c)) if (toLand[n] < 0) { toLand[n] = d; next.push(n); } q = next; }
+  const centre = (id: string): [number, number] | null => {
+    const p = filled.get(id)?.points ?? m.features.find((f) => f.id === id && f.points.length)?.points; if (!p?.length) return null;
+    let sx = 0, sy = 0; for (let i = 0; i < p.length; i += 2) { sx += p[i]; sy += p[i + 1]; } return [sx / (p.length / 2), sy / (p.length / 2)];
+  };
+  const taken = new Uint8Array(g.n); const S = Math.min(g.width, g.height);
+  for (const f of named) {
+    // a word of the hint names a feature by its id, its name, or a landmass by its shape ("the crescent")
+    const byWord = (word: string) => m.features.find((x) => x.id !== f.id && (x.id === word || x.label.toLowerCase() === word || (x.type === "landmass" && x.attrs.shape === word)))?.id;
+    const ids = [...new Set([...(f.attrs.hint ?? "").toLowerCase().matchAll(/[a-z_][\w-]*/g)].map((x) => byWord(x[0])).filter((id): id is string => !!id))];
+    const refs = ids.map(centre).filter((c): c is [number, number] => !!c);
+    const region = REGION[f.attrs.region ?? ""];
+    const at: [number, number] | null = refs.length >= 2 ? [(refs[0][0] + refs[1][0]) / 2, (refs[0][1] + refs[1][1]) / 2] : refs.length === 1 ? refs[0] : region ? [(region[0] / 100) * g.width, (region[1] / 100) * g.height] : null;
+    // the start: open water (two cells or more from land) near that point, or the open water farthest from land
+    let start = -1, best = Infinity;
+    for (let i = 0; i < g.n; i++) {
+      if (!wet(i) || toLand[i] < 2 || taken[i]) continue;
+      const s = at ? Math.hypot(g.x[i] - at[0], g.y[i] - at[1]) : -toLand[i];
+      if (s < best) { best = s; start = i; }
+    }
+    if (start < 0) continue;
+    const R = S * ({ tiny: 0.04, small: 0.07, medium: 0.11, large: 0.16, huge: 0.22 }[f.attrs.size ?? ""] ?? 0.11);
+    const mask = new Uint8Array(g.n); const grow = [start]; mask[start] = 1;
+    while (grow.length) { const c = grow.pop()!; for (const n of neighbours(g, c)) if (!mask[n] && !taken[n] && wet(n) && toLand[n] >= 2 && Math.hypot(g.x[n] - g.x[start], g.y[n] - g.y[start]) < R) { mask[n] = 1; grow.push(n); } }
+    const ring = maskRings(g, mask, 2).sort((a, b) => b.length - a.length)[0];
+    if (!ring) continue;
+    for (let i = 0; i < g.n; i++) if (mask[i]) taken[i] = 1;
+    filled.set(f.id, { kind: "area", points: ring });
+  }
 }
 
 function largestLand(g: CellGraph, h: Float32Array): number[] {

@@ -79,6 +79,9 @@ export function inheritedStatements(parent: Pick<MapModel, "features"> & { level
         for (let i = 0; i < f.points.length; i += 2) { x0 = Math.min(x0, f.points[i]); x1 = Math.max(x1, f.points[i]); y0 = Math.min(y0, f.points[i + 1]); y1 = Math.max(y1, f.points[i + 1]); }
         if (x1 < R[0] || x0 > R[2] || y1 < R[1] || y0 > R[3]) continue;
         try { pieces = (pc.intersection([ring(f.points)], box) as [number, number][][][]).map((poly) => flat(poly[0])); } catch { continue; }
+        // slivers that clipping leaves along the edge (under 0.1 % of the area) are noise, not outlines
+        const minArea = area[2] * area[3] * 0.001;
+        pieces = pieces.filter((p) => { let s = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; s += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(s / 2) >= minArea; });
       } else if (f.kind === "line") pieces = clipPolyline(f.points, R);
       else continue;
       const id = childId(f);
@@ -146,11 +149,17 @@ export function slug(name: string): string {
 export const LEVEL_FOLDER: Record<SubLevel, string> = { region: "regions", city: "cities", district: "districts" };
 
 /** What a child's `inherited(...)` section says: where it comes from, and the hash of what it holds. */
-export interface InheritedInfo { from: string; area: Area; scale: number; hash: string | null; line: number }
+export interface InheritedInfo { from: string; area: Area; scale: number; hash: string | null; line: number; /** No section yet: from the frontmatter's parent: and area:. */ missing?: boolean }
 
 export function inheritedInfo(text: string): InheritedInfo | null {
-  const s = parse(text).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited");
-  if (!s) return null;
+  const doc = parse(text).doc;
+  const s = doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited");
+  if (!s) { // a child written by hand: parent: and area: in the frontmatter, the section still to come
+    const fm = new Map<string, { value: string; line: number }>(); for (const f of doc.front ?? []) if (f.kind === "entry") fm.set(f.key, { value: f.value, line: f.pos.line });
+    const from = linkTarget(fm.get("parent")?.value ?? ""); const area = (fm.get("area")?.value ?? "").replace(/^"|"$/g, "").trim().split(/[\s,]+/).map(Number);
+    if (!from || area.length !== 4 || area.some((v) => !Number.isFinite(v)) || area[2] <= 0) return null;
+    return { from, area: area as Area, scale: NaN, hash: null, line: fm.get("parent")!.line, missing: true };
+  }
   const a = (k: string) => s.attrs.find((x) => x.key === k)?.raw.replace(/^"|"$/g, "");
   const from = linkTarget(s.attrs.find((x) => x.key === "from")?.raw ?? ""); const area = (a("area") ?? "").split(/\s+/).map(Number);
   if (!from || area.length !== 4 || area.some((v) => !Number.isFinite(v))) return null;
@@ -185,9 +194,28 @@ export function sameOutlines(a: string[], b: string[]): boolean {
   return A.every((f, i) => f.head === B[i].head && f.pts.length === B[i].pts.length && f.pts.every((v, j) => Math.abs(v - B[i].pts[j]) <= 0.2));
 }
 
+/** A first inherited section for a child written by hand: after its intent (or its frontmatter), before its own layers. */
+function insertInherited(childText: string, parent: Pick<MapModel, "features" | "level" | "name">, info: InheritedInfo, childWidth: number): string {
+  const k = Math.round((childWidth / info.area[2]) * 1000) / 1000;
+  const statements = inheritedStatements(parent, info.area, k);
+  const block = [
+    `# Copied from ${parent.name}: clipped to the area and scaled by ${k}. Read-only here; change them on the parent map.`,
+    `inherited(from=[[${info.from}]], area="${fmtArea(info.area)}", scale=${k}, parent-hash="${inheritedHash(statements)}"):`,
+    ...(statements.length ? statements : ["  # nothing from the parent in this area: open sea, or land with no outline here"]),
+  ];
+  const ls = childText.split("\n"); const doc = parse(childText).doc;
+  const intent = doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "intent");
+  let at: number; // index of the line to insert before
+  if (intent) at = stmtLines(childText, intent)[1];
+  else { let fmEnd = -1, seen = 0; for (let i = 0; i < ls.length; i++) if (ls[i].trim() === "---" && ++seen === 2) { fmEnd = i; break; } at = fmEnd + 1; }
+  const before = at > 0 && ls[at - 1].trim() !== "" ? [""] : [], after = at < ls.length && ls[at].trim() !== "" ? [""] : [];
+  return [...ls.slice(0, at), ...before, ...block, ...after, ...ls.slice(at)].join("\n");
+}
+
 /** Whether a child's inherited outlines match its parent now: true, false, or null when it cannot tell. */
 export function inheritedUpToDate(childText: string, parent: Pick<MapModel, "features" | "level">, childWidth: number): boolean | null {
   const info = inheritedInfo(childText); if (!info) return null;
+  if (info.missing) return false;
   const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
   const now = inheritedStatements(parent, info.area, k);
   if (info.hash === inheritedHash(now)) return true;
@@ -198,8 +226,9 @@ export function inheritedUpToDate(childText: string, parent: Pick<MapModel, "fea
  * Replace a child's inherited section with the parent's outlines as they are now (ADR 0001): only that
  * section changes, with its new `parent-hash`; the child's own layers, overrides and comments stay.
  */
-export function refreshInherited(childText: string, parent: Pick<MapModel, "features" | "level">, childWidth: number): { text: string; changed: boolean } | null {
+export function refreshInherited(childText: string, parent: Pick<MapModel, "features" | "level" | "name">, childWidth: number): { text: string; changed: boolean } | null {
   const info = inheritedInfo(childText); if (!info) return null;
+  if (info.missing) return { text: insertInherited(childText, parent, info, childWidth), changed: true };
   const s = parse(childText).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited")!;
   const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
   const statements = inheritedStatements(parent, info.area, k); const hash = inheritedHash(statements);

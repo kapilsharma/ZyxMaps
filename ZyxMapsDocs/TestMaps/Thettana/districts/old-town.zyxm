@@ -11,7 +11,7 @@ area: "660 40 640 600"
 
 # A sub-map of Zyx. The outlines below come from it: clipped to the area and scaled by 4.
 # They are read-only here; change them on the parent map, then refresh them here.
-inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="7dd90d379a882f21"):
+inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="3b334916f960687e"):
   aurelan is landmass(name="Aurelan"):
     0,0 2560,0 2560,2400 0,2400
   silverrun is river(name="Silverrun"):
@@ -26,8 +26,6 @@ inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="7dd90d379a8
     281.2,2028 268.4,2017.2 132,2032.8 0,1926.1
   district_1 is district(name="Luceravia Close", kind=temple):
     0,1926.1 132,2032.8 0,2238.5
-  district_1_2 is district(name="Luceravia Close", kind=temple):
-    0,2343.2 3.6,2357.2 79.1,2400 0,2400
   district_3 is district(name="Novana Ward", kind=residential):
     0,1071.5 293.2,1389.2 238,1439.6 0,1399.6
   district_4 is district(name="Sane Row", kind=craft):

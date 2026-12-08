@@ -1,16 +1,40 @@
 // zyxm: check and render .zyxm maps without Obsidian (A4), for people and AI agents.
 //   node tools/zyxm.ts check <file.zyxm>... [--json]
-//   node tools/zyxm.ts render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area "x y w h"]
-// Problems print as `file:line:column: severity code: message`, like `zyxd check`.
+//   node tools/zyxm.ts refresh <child.zyxm>   (copy the parent's outlines into a child map's inherited section)
+//   node tools/zyxm.ts render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area "x y w h"] [--style parchment] [--no-generate]
+// render shows the map as the plugin does: generated (world, region and city maps), in its style or its
+// project's. Problems print as `file:line:column: severity code: message`, like `zyxd check`.
 // Exit code: 0 when there are no errors, 1 when any file has an error, 2 for wrong usage.
 import fs from "node:fs";
 import path from "node:path";
 import { check, formatProblems } from "../src/engine/format/validator.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
-import { resolveMapLink, PROJECT_EXT } from "../src/engine/project.ts";
+import { resolveMapLink, checkProjectFile, PROJECT_EXT } from "../src/engine/project.ts";
+import { generate, generatesAt, withGenerated } from "../src/engine/generate/pipeline.ts";
+import { generateCity } from "../src/engine/generate/city.ts";
+import { toResult } from "../src/engine/generate/result.ts";
+import { parse } from "../src/engine/format/parser.ts";
+import { inheritedInfo, refreshInherited } from "../src/engine/submap.ts";
+import { STYLE_NAMES, styleNamed } from "../src/engine/style.ts";
 
-const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area \"x y w h\"]";
+const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm refresh <child.zyxm>\n       zyxm render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area \"x y w h\"] [--style atlas|parchment] [--no-generate]";
+
+/** A map as the plugin shows it: the file, with its generated content for the levels that generate. */
+function shownModel(file: string, text = fs.readFileSync(file, "utf8")) {
+  const m = buildModel(parse(text).doc);
+  if (!generatesAt(m.level)) return m;
+  return withGenerated(m, m.level === "city" ? generateCity(m) : toResult(generate(m)));
+}
+
+/** The project's default style, from the .zyxmaps file in the nearest folder above `file` that has one. */
+function projectStyle(file: string): string | undefined {
+  for (let d = path.dirname(path.resolve(file)); ; d = path.dirname(d)) {
+    const pf = fs.readdirSync(d).find((f) => f.endsWith("." + PROJECT_EXT));
+    if (pf) return checkProjectFile(fs.readFileSync(path.join(d, pf), "utf8")).file?.style;
+    if (path.dirname(d) === d) return undefined;
+  }
+}
 
 /** Every file path in the project around `file` (the nearest folder with a .zyxmaps file), relative to its parent. */
 function projectPaths(file: string): { paths: string[]; rel: string } {
@@ -46,14 +70,34 @@ if (cmd === "check") {
   }
   if (json) console.log(JSON.stringify(all, null, 1)); else if (!errors) console.error(`no errors in ${args.length} file${args.length === 1 ? "" : "s"}`);
   process.exit(errors ? 1 : 0);
+} else if (cmd === "refresh") {
+  if (args.length !== 1) { console.error(USAGE); process.exit(2); }
+  const file = args[0]; const text = fs.readFileSync(file, "utf8");
+  const info = inheritedInfo(text);
+  if (!info) { console.error(`${file}: not a child map: it needs parent: [[Parent map]] and area: "x y width height" in its frontmatter.`); process.exit(1); }
+  const { paths, rel } = projectPaths(file); const res = resolveMapLink(info.from, rel, paths);
+  if (!res.path) { console.error(`${file}: the parent [[${info.from}]] is ${res.result} in this project.`); process.exit(1); }
+  const parentFile = path.join(path.dirname(path.resolve(file)), path.relative(path.dirname(rel), res.path));
+  const r = refreshInherited(text, shownModel(parentFile), buildModel(parse(text).doc).width)!;
+  if (r.changed) { fs.writeFileSync(file, r.text); console.error(`${file}: inherited outlines ${info.missing ? "added" : "refreshed"} from ${res.path}`); }
+  else console.error(`${file}: already in step with ${res.path}`);
+  process.exit(0);
 } else if (cmd === "render") {
   const out = flag("-o"); const width = Number(flag("--width") ?? 1600); const allRanks = bool("--all-ranks");
+  const style = flag("--style"); const noGenerate = bool("--no-generate");
+  if (style !== undefined && !STYLE_NAMES.includes(style)) { console.error(`--style is one of: ${STYLE_NAMES.join(", ")}`); process.exit(2); }
   const areaText = flag("--area"); const area = areaText ? areaText.trim().split(/[\s,]+/).map(Number) : undefined;
   if (area && (area.length !== 4 || area.some((v) => !Number.isFinite(v)) || area[2] <= 0 || area[3] <= 0)) { console.error('--area is "x y width height" in map units, like --area "1179 602 64 40"'); process.exit(2); }
   if (args.length !== 1) { console.error(USAGE); process.exit(2); }
   const r = checkFile(args[0]);
   if (r.problems.length) console.error(formatProblems(args[0], r.problems));
-  const svg = renderSvg(buildModel(r.doc), { pxWidth: width, allRanks, area: area as [number, number, number, number] | undefined });
+  let m = buildModel(r.doc);
+  if (!noGenerate) { // as the plugin shows it: the file with its generated content
+    m = shownModel(args[0]);
+    for (const o of m.orphanOverrides ?? []) console.error(`${args[0]}:${o.pos.line}:${o.pos.col}: warning ZYXM033: \`${o.form} ${o.name}\` no longer matches a generated feature (none of that type near its at=). The override is kept; point it at another feature or delete it.`);
+  }
+  if (!m.style) m.style = projectStyle(args[0]);
+  const svg = renderSvg(m, { pxWidth: width, allRanks, style: style ? styleNamed(style) : undefined, area: area as [number, number, number, number] | undefined });
   const target = out ?? args[0].replace(/\.zyxm$/, "") + ".svg";
   fs.writeFileSync(target, svg);
   console.error(`wrote ${target}`);
