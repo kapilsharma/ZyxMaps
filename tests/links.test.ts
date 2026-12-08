@@ -1,0 +1,48 @@
+// Links in a map's text (M5): found by kind and position, rewritten on renames.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { findLinks, noteTargets, rewriteLinks } from "../src/engine/links.ts";
+
+const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana", p), "utf8").replace(/\r\n/g, "\n");
+const TH = read("thettana.zyxm"), ZYX = read("cities/zyx.zyxm");
+
+test("note links and map links in the test maps", () => {
+  assert.deepEqual([...noteTargets(TH).keys()].sort(), ["Aurelan", "Chapter 3", "Silverrun", "Zyx (city)"]);
+  const maps = findLinks(TH).filter((l) => l.kind === "map").map((l) => l.target);
+  assert.deepEqual(maps, ["cities/zyx", "cities/zyx"], "a settlement's submap= and the submap line");
+  const z = findLinks(ZYX);
+  assert.deepEqual(z.filter((l) => l.kind === "map").map((l) => l.target), ["thettana", "thettana", "old-town"]);
+  assert.deepEqual(z.filter((l) => l.kind === "note").map((l) => l.target), ["The Gilded Eel", "Book 1 - Chapter 2"]);
+});
+
+test("rewriting keeps headings and aliases, and only the kind asked for", () => {
+  const t = 'a is settlement(note=[[Chapter 3#The storm|storm]], submap=[[Chapter 3]])\nb is marker(note=[[Chapter 3]], x=1, y=2)';
+  const r = rewriteLinks(t, "note", (x) => (x === "Chapter 3" ? "Book 1/Chapter 3" : null));
+  assert.equal(r, 'a is settlement(note=[[Book 1/Chapter 3#The storm|storm]], submap=[[Chapter 3]])\nb is marker(note=[[Book 1/Chapter 3]], x=1, y=2)');
+  assert.equal(rewriteLinks(t, "note", () => null), t);
+  const m = rewriteLinks(ZYX, "map", (x) => (x === "thettana" ? "worlds/thettana" : null));
+  assert.match(m, /\nparent: \[\[worlds\/thettana\]\]\n/); assert.match(m, /inherited\(from=\[\[worlds\/thettana\]\]/);
+  assert.equal(m.length, ZYX.length + 2 * "worlds/".length);
+});
+
+test("linking a feature to a note, and unlinking it", async () => {
+  const { setNote } = await import("../src/engine/format/featureEdit.ts");
+  const { buildModel } = await import("../src/engine/model/map.ts");
+  const { parse } = await import("../src/engine/format/parser.ts");
+  const { check } = await import("../src/engine/format/validator.ts");
+  const m = buildModel(parse(TH).doc);
+  const harrow = m.features.find((f) => f.id === "harrow")!;
+  let t = (setNote(TH, harrow, "Book 1/Chapter 5") as { text: string }).text;
+  assert.match(t, /harrow is settlement\([^)]*note=\[\[Book 1\/Chapter 5\]\]/);
+  assert.deepEqual(check(t).problems.filter((p) => p.severity === "error"), []);
+  t = (setNote(t, buildModel(parse(t).doc).features.find((f) => f.id === "harrow")!, null) as { text: string }).text;
+  assert.equal(t, TH);
+  // a generated village: the note goes in its override, and comes out of it again
+  const village = { id: "generated.settlement.4", type: "settlement", label: "Elm", section: "generated" as const, layer: null, kind: "point" as const, points: [900, 800], rank: 4, hidden: false, attrs: {}, line: 0 };
+  const g = (setNote(TH, village, "Elm") as { text: string }).text;
+  assert.match(g, /edit generated\.settlement\.4\(at="900,800", note=\[\[Elm\]\]\)/);
+  const back = (setNote(g, { ...village, appliedEdits: [{ name: "generated.settlement.4", at: "900,800" }] }, null) as { text: string }).text;
+  assert.match(back, /edit generated\.settlement\.4\(at="900,800"\)/);
+});

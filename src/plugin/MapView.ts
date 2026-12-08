@@ -1,6 +1,6 @@
 // The Zyx Maps view for .zyxm files (O1): the map drawn with PixiJS, a source mode for the text,
 // and the list of problems. Every change is a change to the text (ADR 0002, 0006).
-import { Notice, TextFileView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { Notice, TextFileView, TFile, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -17,6 +17,9 @@ import { renderSvg } from "../engine/export/svg.ts";
 import { linkFor, resolveMapLink } from "../engine/project.ts";
 import { LEVEL_FOLDER, addSubmapLine, childLevel, inheritedInfo, inheritedUpToDate, newSubmapText, refreshInherited, slug, type Area, type InheritedInfo, type SubLevel } from "../engine/submap.ts";
 import { SubmapModal } from "./SubmapModal.ts";
+import { NotePicker } from "./NotePicker.ts";
+import { setNote } from "../engine/format/featureEdit.ts";
+import type { Feature } from "../engine/model/map.ts";
 import { LevelLink, type Neighbour } from "./LevelLink.ts";
 import { LevelNav } from "./LevelNav.ts";
 import { parse } from "../engine/format/parser.ts";
@@ -74,6 +77,10 @@ export class MapView extends TextFileView {
     this.mapEditor = new MapEditor({
       get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; },
       model: () => view.model, text: () => view.data, customStamps: () => view.customStamps(), createSubmap: (area) => view.createSubmap(area),
+      openNote: (link, newTab) => { void view.app.workspace.openLinkText(link, view.file?.path ?? "", newTab ? "tab" : "split"); },
+      hoverNote: (e, link) => view.app.workspace.trigger("hover-link", { event: e, source: "zyx-maps", hoverParent: view, targetEl: view.mapEl, linktext: link, sourcePath: view.file?.path ?? "" }),
+      noteExists: (link) => !!view.app.metadataCache.getFirstLinkpathDest(link, view.file?.path ?? ""),
+      pickNote: (f) => view.pickNote(f),
       setText: (next) => { view.setViewData(next, false); view.requestSave(); },
       redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
@@ -289,6 +296,22 @@ export class MapView extends TextFileView {
     this.leaf.openFile(f).catch((e) => { console.error("Zyx Maps: could not open the other level", e); this.lastSwitchError = String((e as Error)?.stack ?? e); });
   }
   lastSwitchError: string | null = null;
+
+  /** Link a feature to a note chosen in the vault, or to a new note made for it (M5, O3). */
+  pickNote(f: Feature) {
+    const here = this.file?.path ?? "";
+    new NotePicker(this.app, async (c) => {
+      let file: TFile;
+      if ("file" in c) file = c.file;
+      else {
+        const parent = this.app.fileManager.getNewFileParent(here); const name = c.create.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() || "Untitled"; // characters a note name cannot have
+        const path = normalizePath(`${parent.path === "/" ? "" : parent.path + "/"}${name}.md`);
+        file = (this.app.vault.getAbstractFileByPath(path) as TFile | null) ?? (await this.app.vault.create(path, ""));
+      }
+      const fresh = this.model?.features.find((x) => x.id === f.id) ?? f;
+      this.mapEditor.apply(setNote(this.data, fresh, this.app.metadataCache.fileToLinktext(file, here, true)));
+    }).open();
+  }
 
   /** `<project>/stamps/`: custom stamp sets, one folder of SVG files per set (D8). */
   private stampsDir() { const d = this.projectDir(); return (d ? d + "/" : "") + "stamps/"; }

@@ -3,12 +3,14 @@ import { MapView, MAP_VIEW } from "./MapView.ts";
 import { ProjectView, PROJECT_VIEW } from "./ProjectView.ts";
 import { newProjectFile, projectOf } from "../engine/project.ts";
 import { Generator } from "./generator.ts";
+import { LinkIndex } from "./LinkIndex.ts";
 import type { GenResult } from "../engine/generate/result.ts";
 
 export default class ZyxMapsPlugin extends Plugin {
   generator!: Generator;
   /** Generated results by cache key, shared by all open views. */
   memCache = new Map<string, GenResult>();
+  links!: LinkIndex;
 
   async onload() {
     this.generator = new Generator();
@@ -17,6 +19,9 @@ export default class ZyxMapsPlugin extends Plugin {
     this.registerView(PROJECT_VIEW, (leaf) => new ProjectView(leaf));
     this.registerExtensions(["zyxm"], MAP_VIEW);
     this.registerExtensions(["zyxmaps"], PROJECT_VIEW);
+    // maps in Obsidian's link index (backlinks, graph), and links kept through renames (M5, O3, ADR 0007)
+    this.links = new LinkIndex(this); this.links.start();
+    this.registerHoverLinkSource("zyx-maps", { display: "Zyx Maps", defaultMod: true });
 
     this.addCommand({ id: "new-project", name: "New map project", callback: () => new NameModal(this.app, "New map project", "Project name", (n) => void this.newProject(n)).open() });
     const withMap = (fn: (v: MapView) => void) => (checking: boolean) => {

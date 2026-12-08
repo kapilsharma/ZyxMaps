@@ -1,0 +1,8 @@
+{
+  "zyxmaps": 1,
+  "id": "thettana-test-0001",
+  "name": "Thettana",
+  "root": "thettana.zyxm",
+  "units": "1 unit = 10 km",
+  "style": "atlas"
+}

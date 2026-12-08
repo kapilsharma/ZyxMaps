@@ -1,0 +1,75 @@
+// M5 check in a sandboxed Obsidian: links to notes, renames, export, embeds and journeys, with real mouse
+// and keyboard events (DevTools Input domain) on a throwaway copy of the test vault.
+// Writes ZyxMapsDocs/milestones/m5-data/. Usage: npm run build && node tools/bench/m5-check.mjs
+import fs from "node:fs";
+import path from "node:path";
+import { launch, killSandbox, VAULT } from "./obsidian.mjs";
+
+const OUT = path.resolve(import.meta.dirname, "../../ZyxMapsDocs/milestones/m5-data");
+fs.mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TH = "TestMaps/Thettana/thettana.zyxm", ZYX = "TestMaps/Thettana/cities/zyx.zyxm";
+const report = { steps: [] };
+await killSandbox();
+const c = await launch();
+const shot = async (name) => fs.writeFileSync(path.join(OUT, name), Buffer.from((await c.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+const mouse = (type, x, y, buttons = 0, modifiers = 0) => c.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !buttons ? "none" : "left", buttons, clickCount: 1, modifiers });
+const click = async (x, y, modifiers = 0) => { await mouse("mousePressed", x, y, 1, modifiers); await mouse("mouseReleased", x, y, 0, modifiers); };
+const key = (k, code, vk, modifiers = 0) => c.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers }).then(() => c.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers }));
+const read = (p) => { try { return fs.readFileSync(path.join(VAULT, p), "utf8"); } catch { return null; } };
+const write = (p, t) => { fs.mkdirSync(path.dirname(path.join(VAULT, p)), { recursive: true }); fs.writeFileSync(path.join(VAULT, p), t); };
+const waitFor = async (pred, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await pred()) return true; await sleep(100); } return false; };
+const step = (name, data) => { report.steps.push({ name, ...data }); console.log(name, JSON.stringify(data)); };
+const open = (p) => c.eval(`let f = null; for (let i = 0; i < 60 && !f; i++) { f = app.vault.getAbstractFileByPath(${JSON.stringify(p)}); if (!f) await new Promise(r => setTimeout(r, 50)); } const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); app.workspace.setActiveLeaf(leaf, { focus: true }); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo?.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit?.(); window.__v.mapEl?.focus(); return leaf.view.file.path;`);
+const screen = (x, y) => c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(${x}, ${y}); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
+const backlinks = (note) => c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(note)}); if (!f) return null; const b = app.metadataCache.getBacklinksForFile(f); return [...(b.data?.keys?.() ?? Object.keys(b.data ?? {}))];`);
+try {
+  // the chapter notes of Book 1 and the place notes the test maps link to
+  for (const [p, t] of [["Book 1/Chapter 2.md", "# Chapter 2\n\nZoey arrives in Zyx by river barge.\n"], ["Book 1/Chapter 3.md", "# Chapter 3\n\nThe wreck of the Morrow.\n"],
+    ["Places/Aurelan.md", "# Aurelan\n\nThe crescent continent.\n"], ["Places/Silverrun.md", "# Silverrun\n"], ["Places/Zyx (city).md", "# Zyx\n\nA walled river-mouth city.\n"], ["Places/The Gilded Eel.md", "# The Gilded Eel\n\nAn inn on the north bank.\n"]]) write(p, t);
+  await c.enablePlugin(); await sleep(1500);
+  await c.eval(`app.vault.setConfig('alwaysUpdateLinks', true)`); // Obsidian's "Automatically update internal links"
+
+  // ---- 5.1: maps in Obsidian's link index
+  step("Notes' backlinks list the maps that link to them", {
+    aurelan: await backlinks("Places/Aurelan.md"), eel: await backlinks("Places/The Gilded Eel.md"), chapter3: await backlinks("Book 1/Chapter 3.md"),
+    thettanaLinks: await c.eval(`return app.metadataCache.resolvedLinks[${JSON.stringify(TH)}]`), unresolved: await c.eval(`return app.metadataCache.unresolvedLinks[${JSON.stringify(TH)}]`),
+  });
+  // the backlinks pane of a note shows the map
+  await c.eval(`const f = app.vault.getAbstractFileByPath('Places/Aurelan.md'); await app.workspace.getLeaf(false).openFile(f); app.workspace.rightSplit?.expand?.(); const leaf = app.workspace.getRightLeaf(false); await leaf.setViewState({ type: 'backlink', state: { file: 'Places/Aurelan.md' } }); app.workspace.revealLeaf(leaf);`);
+  await sleep(1500);
+  step("The backlinks pane of Aurelan's note", { text: await c.eval(`return [...document.querySelectorAll('.workspace-leaf-content[data-type=backlink] .tree-item-inner, .backlink-pane .search-result-file-title')].map(e => e.textContent).slice(0, 8)`) });
+  await shot("backlinks.png");
+
+  // ---- link a note from the inspector: Harrow, to a new note
+  await open(TH); await sleep(800);
+  let [hx, hy] = await screen(1216.4, 858.3);
+  await click(hx, hy); await sleep(300);
+  const sel = await c.eval(`return window.__v.mapEditor.selected`);
+  const btn = await c.eval(`const b = [...window.__v.contentEl.querySelectorAll('.zyx-maps-note-row button')][0]; if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  if (btn) await click(btn[0], btn[1]);
+  await waitFor(() => c.eval(`return !!document.querySelector('.prompt input')`), 3000);
+  await c.send("Input.insertText", { text: "Harrow" }); await sleep(300); await key("Enter", "Enter", 13);
+  const linked = await waitFor(() => /harrow is settlement\([^)]*note=\[\[Harrow\]\]/.test(read(TH) ?? ""), 6000);
+  step("Inspector: Link a note… on Harrow, a new note \"Harrow\"", { selected: sel, linked, noteCreated: await waitFor(() => c.eval(`return !!app.vault.getMarkdownFiles().find(f => f.basename === 'Harrow')`), 3000), row: await c.eval(`return window.__v.contentEl.querySelector('.zyx-maps-note-row')?.textContent`) });
+  await shot("note-linked.png");
+
+  // ---- Ctrl-click on Zyx opens its note in a new tab
+  await c.eval(`window.__v.mapEditor.select(null)`);
+  const [zx, zy] = await screen(1211.5, 622.1);
+  await click(zx, zy, 2); await sleep(800);
+  step("Ctrl-click on Zyx opens its note in a new tab", { noteTabs: await c.eval(`const out = []; app.workspace.iterateAllLeaves(l => { if (l.view?.getViewType() === 'markdown') out.push(l.view.file?.path); }); return out;`) });
+
+  // ---- renames: a note, then a map
+  await c.eval(`await app.fileManager.renameFile(app.vault.getAbstractFileByPath('Places/Aurelan.md'), 'Places/Aurelan of the North.md')`);
+  const noteRenamed = await waitFor(() => (read(TH) ?? "").includes("note=[[Aurelan of the North]]"), 6000);
+  step("Rename the note Aurelan → Aurelan of the North: Thettana's link follows", { noteRenamed, backlinks: await backlinks("Places/Aurelan of the North.md") });
+  await c.eval(`await app.fileManager.renameFile(app.vault.getAbstractFileByPath(${JSON.stringify(ZYX)}), 'TestMaps/Thettana/cities/zyx-city.zyxm')`);
+  const mapRenamed = await waitFor(() => { const t = read(TH) ?? ""; return (t.includes("[[cities/zyx-city]]") || t.includes("[[zyx-city]]")) && (read("TestMaps/Thettana/districts/old-town.zyxm") ?? "").includes("[[zyx-city]]"); }, 8000);
+  const oldTown = read("TestMaps/Thettana/districts/old-town.zyxm") ?? "";
+  step("Move the city zyx → zyx-city: Thettana's submap links and Old Town's parent follow", { mapRenamed, thettana: (read(TH) ?? "").split("\n").filter((l) => /zyx-city/.test(l)).map((l) => l.trim().slice(0, 120)), oldTown: oldTown.split("\n").filter((l) => /zyx/.test(l)).map((l) => l.trim().slice(0, 100)), problems: await c.eval(`return window.__v.problems?.map(p => p.code + " " + p.line + " " + p.message)`) });
+} finally {
+  fs.writeFileSync(path.join(OUT, "m5-check.json"), JSON.stringify(report, null, 1));
+  c.close(); c.proc.kill(); await killSandbox();
+  fs.rmSync(VAULT, { recursive: true, force: true });
+}

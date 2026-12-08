@@ -9,7 +9,7 @@ import { check } from "../src/engine/format/validator.ts";
 import { parse } from "../src/engine/format/parser.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 
-const ZYX = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const ZYX = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 const errors = (t: string) => check(t).problems.filter((p) => p.severity === "error");
 

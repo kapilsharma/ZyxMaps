@@ -9,7 +9,7 @@ import { parse } from "../src/engine/format/parser.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
 
-const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 const errors = (t: string) => check(t).problems.filter((p) => p.severity === "error");
 const ZYX: Area = [1179, 602, 64, 40];
@@ -68,7 +68,7 @@ test("the parent gets one submap line, next to the others", () => {
 
 test("refreshing Zoey Nyxx's city: only the inherited section changes, and then it is up to date", async () => {
   const { refreshInherited, inheritedUpToDate, inheritedInfo } = await import("../src/engine/submap.ts");
-  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
+  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
   const parent = model(THETTANA);
   assert.deepEqual(inheritedInfo(ZYXT)?.area, [1179, 602, 64, 40]);
   assert.equal(inheritedUpToDate(ZYXT, parent, 2560), true, "the test map was brought in step in slice 4.5");

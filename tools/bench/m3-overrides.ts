@@ -17,7 +17,7 @@ import { distanceToLine } from "../../src/engine/geometry/line.ts";
 import type { Stmt } from "../../src/engine/format/ast.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const BASE = fs.readFileSync(path.join(ROOT, "ZyxMapsDocs/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const BASE = fs.readFileSync(path.join(ROOT, "tests/fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 const ok = (r: EditResult) => { if ("refused" in r) throw new Error(r.refused); return r.text; };
 

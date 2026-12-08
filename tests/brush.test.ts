@@ -11,7 +11,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
 
 const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, p), "utf8").replace(/\r\n/g, "\n");
-const THETTANA = read("../ZyxMapsDocs/TestMaps/Thettana/thettana.zyxm");
+const THETTANA = read("fixtures/TestMaps/Thettana/thettana.zyxm");
 const valid = (t: string) => assert.deepEqual(check(t).problems.filter((p) => p.severity === "error"), []);
 const square = (x: number, y: number, s: number) => [x, y, x + s, y, x + s, y + s, x, y + s];
 const model = (t: string) => buildModel(parse(t).doc);
@@ -79,7 +79,7 @@ test("painting land from a coast out to sea grows that landmass; only its block 
 
 test("erasing a generated landmass writes an override; nothing to erase is refused", async () => {
   const { generate, withGenerated } = await import("../src/engine/generate/pipeline.ts");
-  const INTENT = read("../ZyxMapsDocs/TestMaps/Intent/intent-world.zyxm");
+  const INTENT = read("fixtures/TestMaps/Intent/intent-world.zyxm");
   const m = model(INTENT); const mm = withGenerated(m, generate(m));
   const gl = mm.features.filter((f) => f.type === "landmass" && f.section === "generated").sort((a, b) => outlineArea(b.points) - outlineArea(a.points))[0];
   const [x, y] = [gl.points[0], gl.points[1]];
@@ -99,9 +99,32 @@ test("forest brush joins forests; clearing cuts them", () => {
 
 test("a small drawn island keeps the generated world around it", async () => {
   const { generate } = await import("../src/engine/generate/pipeline.ts");
-  const INTENT = read("../ZyxMapsDocs/TestMaps/Intent/intent-world.zyxm");
+  const INTENT = read("fixtures/TestMaps/Intent/intent-world.zyxm");
   const before = generate(model(INTENT)).features.filter((f) => f.type === "landmass").length;
   const t = ok(paintFeatures(INTENT, model(INTENT).features, "land", [200, 200], 30));
   const after = generate(model(t)).features.filter((f) => f.type === "landmass").length;
   assert.ok(after >= before - 1, `${before} generated landmasses, then ${after}`);
+});
+
+test("a long wiggly stroke writes few points, none repeated (a forest painted in the vault had 100, 0.2 apart)", () => {
+  const stroke: number[] = []; for (let i = 0; i <= 200; i++) stroke.push(1000 + i * 0.5, 1000 + 3 * Math.sin(i / 8));
+  const t = ok(paintFeatures(THETTANA, model(THETTANA).features, "forest", stroke, 6, [4096, 2048]));
+  const f = model(t).features.find((x) => x.id === "forest_1")!;
+  assert.ok(f.points.length / 2 < 60, `${f.points.length / 2} points`);
+  for (let i = 2; i < f.points.length; i += 2) assert.ok(f.points[i] !== f.points[i - 2] || f.points[i + 1] !== f.points[i - 1], "no repeated point");
+});
+
+test("deleting the last feature of a layer keeps the file valid, and the layer can be used again", async () => {
+  const { deleteFeature, addToLayer } = await import("../src/engine/format/edit.ts");
+  const t = deleteFeature(THETTANA, "wreck");
+  assert.match(t, /\nstory is layer\(locked=yes\)\n/); valid(t);
+  const back = addToLayer(t, "story", ['wreck is marker(icon=skull, x=2580, y=690, text="Wreck of the Morrow", note=[[Chapter 3]])']);
+  assert.equal(back, THETTANA);
+});
+
+test("features in a locked layer are never changed on the map", async () => {
+  const { deleteFeatureOnMap, moveFeature } = await import("../src/engine/format/featureEdit.ts");
+  const wreck = model(THETTANA).features.find((f) => f.id === "wreck")!;
+  assert.equal(wreck.locked, true);
+  assert.ok("refused" in deleteFeatureOnMap(THETTANA, wreck)); assert.ok("refused" in moveFeature(THETTANA, wreck, 5, 5));
 });

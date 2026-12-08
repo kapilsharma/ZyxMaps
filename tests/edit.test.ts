@@ -10,7 +10,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { hitTest, anchorOf } from "../src/engine/geometry/hit.ts";
 import { generationText, cacheKey } from "../src/engine/generate/result.ts";
 
-const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const diff = (a: string, b: string) => {
   const x = a.split("\n"), y = b.split("\n");
   const dp = Array.from({ length: x.length + 1 }, () => new Int32Array(y.length + 1));
@@ -109,7 +109,7 @@ test("hit-testing: points before lines before areas; the smallest area wins", ()
 test("map edits on generated features become overrides that re-attach after regeneration (ADR 0006)", async () => {
   const { renameFeature, moveFeature, deleteFeatureOnMap } = await import("../src/engine/format/featureEdit.ts");
   const { generate, withGenerated } = await import("../src/engine/generate/pipeline.ts");
-  const INTENT = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Intent/intent-world.zyxm"), "utf8").replace(/\r\n/g, "\n");
+  const INTENT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Intent/intent-world.zyxm"), "utf8").replace(/\r\n/g, "\n");
   const m = buildModel(parse(INTENT).doc); const gen = generate(m); const mm = withGenerated(m, gen);
   const forest = mm.features.find((f) => f.id === "generated.forest.2")!;
   const town = mm.features.find((f) => f.type === "settlement" && f.section === "generated")!;
@@ -141,7 +141,7 @@ test("map edits on the author's own features change the file in place; inherited
   assert.ok(!/cape_vell is landmass/.test(t3));
   // vell_port still says near=cape_vell: the problems list shows the broken reference
   assert.ok(check(t3).problems.some((p) => p.code === "ZYXM025" && /cape_vell/.test(p.message)));
-  const CITY = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/cities/zyx.zyxm"), "utf8");
+  const CITY = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8");
   const coast = buildModel(parse(CITY).doc).features.find((f) => f.section === "inherited")!;
   assert.ok("refused" in moveFeature(CITY, coast, 1, 1));
 });
@@ -156,7 +156,7 @@ test("freehand strokes are simplified; straight runs collapse, corners stay", as
 test("flow downhill: from high ground the path runs down to the sea", async () => {
   const { heightGrid, downhillPath } = await import("../src/engine/geometry/downhill.ts");
   const { generate } = await import("../src/engine/generate/pipeline.ts");
-  const INTENT = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Intent/intent-world.zyxm"), "utf8");
+  const INTENT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Intent/intent-world.zyxm"), "utf8");
   const m = buildModel(parse(INTENT).doc); const t = generate(m).terrain;
   const grid = heightGrid(t, m.width, m.height);
   // start at the highest land cell

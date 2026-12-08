@@ -40,3 +40,9 @@
 .zyx-maps-crumb:hover { text-decoration: underline; }
 .zyx-maps-crumb.is-current { color: var(--text-normal); cursor: default; text-decoration: none; font-weight: 600; }
 .zyx-maps-crumb-sep { margin: 0 6px; color: var(--text-faint); }
+/* M5: a feature's note in the inspector, and the cursor over a feature that has one */
+.zyx-maps-note-row { align-items: center; gap: 6px; }
+.zyx-maps-note-row a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+.zyx-maps-note-unlink { cursor: pointer; color: var(--text-faint); display: inline-flex; }
+.zyx-maps-note-unlink:hover { color: var(--text-error); }
+.zyx-maps-map.zyx-maps-over-note { cursor: pointer; }

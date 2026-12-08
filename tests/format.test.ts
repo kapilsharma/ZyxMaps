@@ -1,3 +1,5 @@
+// Test maps: copies of ZyxMapsDocs/TestMaps as committed. The vault copies are for trying the plugin and may be edited freely;
+// after an intended change to a test map, copy it here too (tests/fixtures/TestMaps/...).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,7 +9,7 @@ import { serialize } from "../src/engine/format/serializer.ts";
 import { check, formatProblems } from "../src/engine/format/validator.ts";
 import type { Node, Stmt } from "../src/engine/format/ast.ts";
 
-const EX = path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana");
+const EX = path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana");
 const files = ["thettana.zyxm", "cities/zyx.zyxm"];
 
 /** Lines changed between two texts (simple LCS diff): removed + added. */

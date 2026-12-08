@@ -11,7 +11,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { hitTest } from "../src/engine/geometry/hit.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
 
-const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 const errors = (t: string) => check(t).problems.filter((p) => p.severity === "error");
 

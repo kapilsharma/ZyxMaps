@@ -1,0 +1,74 @@
+{
+ "steps": [
+  {
+   "name": "Notes' backlinks list the maps that link to them",
+   "aurelan": [
+    "spike/examples/thettana.zyxm",
+    "TestMaps/Thettana/thettana.zyxm"
+   ],
+   "eel": [
+    "spike/examples/zoey-city.zyxm",
+    "TestMaps/Thettana/cities/zyx.zyxm"
+   ],
+   "chapter3": [
+    "spike/examples/thettana.zyxm",
+    "TestMaps/Thettana/thettana.zyxm"
+   ],
+   "thettanaLinks": {
+    "Places/Aurelan.md": 1,
+    "Places/Silverrun.md": 1,
+    "Places/Zyx (city).md": 1,
+    "Book 1/Chapter 3.md": 1
+   },
+   "unresolved": {}
+  },
+  {
+   "name": "The backlinks pane of Aurelan's note",
+   "text": [
+    "Linked mentions",
+    "Unlinked mentions",
+    "Linked mentions",
+    "thettana.zyxm1",
+    "thettana.zyxm",
+    "thettana.zyxm1",
+    "thettana.zyxm",
+    "Unlinked mentions"
+   ]
+  },
+  {
+   "name": "Inspector: Link a note… on Harrow, a new note \"Harrow\"",
+   "selected": "harrow",
+   "linked": true,
+   "noteCreated": true,
+   "row": "NoteHarrow"
+  },
+  {
+   "name": "Ctrl-click on Zyx opens its note in a new tab",
+   "noteTabs": [
+    "Places/Zyx (city).md"
+   ]
+  },
+  {
+   "name": "Rename the note Aurelan → Aurelan of the North: Thettana's link follows",
+   "noteRenamed": true,
+   "backlinks": [
+    "spike/examples/thettana.zyxm",
+    "TestMaps/Thettana/thettana.zyxm"
+   ]
+  },
+  {
+   "name": "Move the city zyx → zyx-city: Thettana's submap links and Old Town's parent follow",
+   "mapRenamed": true,
+   "thettana": [
+    "zyx is settlement(name=\"Zyx\", kind=city, x=1211.5, y=622.1, on=silverrun, place=river-mouth, note=[[Zyx (city)]], submap",
+    "submap(map=[[zyx-city]], area=\"1179 602 64 40\", level=city)"
+   ],
+   "oldTown": [
+    "zyxm: 0.1",
+    "parent: [[zyx-city]]",
+    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"a6a3cbae831334a8\"):"
+   ],
+   "problems": []
+  }
+ ]
+}

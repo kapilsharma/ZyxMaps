@@ -1,0 +1,35 @@
+---
+zyxm: 0.1
+name: Intent world
+level: world
+seed: 90210
+size: 4096 x 2048  # map units
+scale: 1 unit = 10 km
+description: M2 test map. No coordinates at all; the generator makes everything from intent and hints.
+---
+
+intent:
+  "A large crescent continent in the north, its open side facing east."
+  "An archipelago along the equator."
+  "A long cold landmass in the far south."
+
+terrain is layer():
+  aurelan is landmass(name="Aurelan", shape=crescent, size=large, region=north)
+  embers is landmass(name="Ember Isles", shape=archipelago, size=medium, region=equator)
+  varn is landmass(name="Varn", shape=long, size=large, region=far-south)
+  generate landmass(count=2, size=small)
+  spine is mountain-range(name="The Spine", on=aurelan, height=high)
+  inner_sea is sea(name="Inner Sea", kind=sea, hint="inside the crescent")
+  deepwood is forest(name="Deepwood", on=aurelan, kind=conifer)
+  generate forest(count=8)
+
+political is layer():
+  zyx is settlement(name="Zyx", kind=city, on=silverrun, place=river-mouth)
+  haven is settlement(kind=port, place=coast, near=embers)  # name generated
+  harrow is settlement(name="Harrow", kind=town, on=aurelan, place=lake-shore)
+  kings_road is road(name="King's Road", from=zyx, to=harrow, kind=highway)
+  generate settlement(count=30, kind=village)
+
+water is layer():
+  silverrun is river(name="Silverrun", from=spine, to=inner_sea)
+  generate river(count=40)

@@ -28,6 +28,8 @@ export interface Feature {
   /** Width factor per point, for rivers that taper (1 = a normal river). */
   widths?: number[];
   line: number;
+  /** In a layer with locked=yes: shown and selectable, never changed on the map. */
+  locked?: boolean;
   /**
    * The `edit` overrides that apply to this generated feature, by target name and at= text. Edits on the
    * map change these statements: after a regeneration an override's target name may no longer be the
@@ -128,7 +130,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
       rank: attrs.rank && /^\d$/.test(attrs.rank) ? +attrs.rank : defaultRank(type, type === "landmass" && !attrs.name ? attrs.size : attrs.kind), // islands named in the file stay rank 1
       minZoom: attrs["min-zoom"] !== undefined ? +attrs["min-zoom"] : undefined,
       note: attrs.note ? linkTarget(`${attrs.note}`) ?? undefined : undefined,
-      hidden: attrs.display === "none" || !!layer?.hidden, attrs, line: s.pos.line,
+      hidden: attrs.display === "none" || !!layer?.hidden, attrs, line: s.pos.line, ...(layer?.locked ? { locked: true } : {}),
     };
     if (s.form === "generate") { m.generate.push({ type, attrs, line: s.pos.line }); return; } // made by the generator
     m.features.push(f); byId.set(f.id, f);

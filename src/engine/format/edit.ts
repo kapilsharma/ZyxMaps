@@ -123,7 +123,11 @@ export function setPoints(text: string, id: string, points: number[]): string {
 /** Remove a statement with its block. */
 export function deleteFeature(text: string, id: string): string {
   const s = findStmt(text, id); if (!s) return text;
-  const [a, b] = stmtLines(text, s); return replaceLines(text, a, b, []);
+  const [a, b] = stmtLines(text, s); const t = replaceLines(text, a, b, []);
+  // the layer's last feature gone: `story is layer():` with nothing under it is an error, so its colon goes too
+  const layer = parse(t).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "layer" && n.form === "feature" && n.pos.line < a && stmtLines(t, n)[1] === n.pos.line && /:\s*(#.*)?$/.test(lines(t)[n.pos.line - 1]));
+  if (!layer) return t;
+  const ls = lines(t); ls[layer.pos.line - 1] = ls[layer.pos.line - 1].replace(/:(\s*(#.*)?)$/, "$1"); return ls.join("\n");
 }
 
 /** Add a statement at the end of a layer (created at the end of the file, before `overrides:`, if missing). */
@@ -131,8 +135,9 @@ export function addToLayer(text: string, layer: string, statement: string[]): st
   const { doc } = parse(text);
   const l = doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "layer" && n.name === layer);
   if (l) {
-    const [, end] = stmtLines(text, l); const ind = indentOf(lines(text)[l.pos.line - 1]) + 2;
-    const ls = lines(text); ls.splice(end, 0, ...statement.map((x) => " ".repeat(ind) + x)); return ls.join("\n");
+    const [, end] = stmtLines(text, l); const ls = lines(text); const head = ls[l.pos.line - 1]; const ind = indentOf(head) + 2;
+    if (!/:\s*(#.*)?$/.test(head)) ls[l.pos.line - 1] = head.replace(/(\s*(#.*)?)$/, ":$1"); // an empty layer gets its block again
+    ls.splice(end, 0, ...statement.map((x) => " ".repeat(ind) + x)); return ls.join("\n");
   }
   const block = [`${layer} is layer():`, ...statement.map((x) => "  " + x)];
   return insertBeforeOverrides(text, block);
@@ -243,4 +248,10 @@ export function retargetOverride(text: string, line: number, target: string, at:
 export function removeOverride(text: string, key: OverrideKey): string {
   const s = findOverride(text, key.name, "edit", key.at); if (!s) return text;
   return removeOverrideAt(text, s.pos.line);
+}
+
+/** Remove one attribute from an edit override, found by target name and at= text. */
+export function removeOverrideAttr(text: string, key: OverrideKey, attr: string): string {
+  const s = findOverride(text, key.name, "edit", key.at); if (!s) return text;
+  return setAttrOn(text, s, attr, null);
 }

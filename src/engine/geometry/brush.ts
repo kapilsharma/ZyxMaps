@@ -23,7 +23,25 @@ export interface PaintResult {
 }
 
 const toRing = (p: number[]): Ring => { const r: Ring = []; for (let i = 0; i + 1 < p.length; i += 2) r.push([p[i], p[i + 1]]); if (r.length) r.push([r[0][0], r[0][1]]); return r; };
-const fromRing = (r: Ring): number[] => { const out: number[] = []; const n = r.length > 1 && r[0][0] === r.at(-1)![0] && r[0][1] === r.at(-1)![1] ? r.length - 1 : r.length; for (let i = 0; i < n; i++) out.push(Math.round(r[i][0] * 10) / 10, Math.round(r[i][1] * 10) / 10); return out; };
+const fromRing = (r: Ring): number[] => {
+  const out: number[] = []; const n = r.length > 1 && r[0][0] === r.at(-1)![0] && r[0][1] === r.at(-1)![1] ? r.length - 1 : r.length;
+  for (let i = 0; i < n; i++) { // rounded as the file writes them, without repeats
+    const x = Math.round(r[i][0] * 10) / 10, y = Math.round(r[i][1] * 10) / 10;
+    if (out.length && out[out.length - 2] === x && out[out.length - 1] === y) continue; out.push(x, y);
+  }
+  if (out.length > 2 && out[0] === out[out.length - 2] && out[1] === out[out.length - 1]) out.splice(-2, 2);
+  return out;
+};
+
+/** A closed ring with Douglas–Peucker: the brush's own outline, which is full of tiny facets from its discs. */
+function simplifyRing(r: Ring, tol: number): Ring {
+  const flat: number[] = []; for (const [x, y] of r) flat.push(x, y);
+  const s = simplifyOpen(flat, tol); const out: Ring = [];
+  for (let i = 0; i + 1 < s.length; i += 2) out.push([s[i], s[i + 1]]);
+  if (out.length < 4) return r;
+  if (out[0][0] !== out[out.length - 1][0] || out[0][1] !== out[out.length - 1][1]) out.push([out[0][0], out[0][1]]);
+  return out;
+}
 
 function circle(x: number, y: number, r: number, n = 20): Ring {
   const ring: Ring = [];
@@ -33,7 +51,9 @@ function circle(x: number, y: number, r: number, n = 20): Ring {
 
 /** A stroke of round brush of the given radius along points (flat x,y, map units), as a polygon set. */
 export function strokeShape(points: number[], radius: number, bounds?: [number, number]): Multi {
-  const shape = strokeOnly(points, radius);
+  // the stroke's outline is simplified before it is joined with anything, so the coasts it touches keep every
+  // point away from the stroke, and the file gets a few points along it, not hundreds
+  const shape = strokeOnly(points, radius).map((poly) => poly.map((r) => simplifyRing(r, radius * 0.06)));
   if (!bounds) return shape;
   const [w, h] = bounds; // nothing is painted past the edge of the map
   return pc.intersection(shape, [[[0, 0], [w, 0], [w, h], [0, h], [0, 0]]]) as Multi;

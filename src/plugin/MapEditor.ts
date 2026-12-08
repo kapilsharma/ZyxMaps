@@ -11,7 +11,7 @@ import { pointInPolygon } from "../engine/geometry/polygon.ts";
 import { simplifyOpen } from "../engine/geometry/simplify.ts";
 import { chaikinOpen } from "../engine/geometry/line.ts";
 import { heightGrid, downhillPath, type HeightGrid } from "../engine/geometry/downhill.ts";
-import { keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
+import { setNote, keepAsDrawn, addLabel, addLine, addStamps, eraseStamps, deleteFeatureOnMap, moveFeature, moveVertex, paintFeatures, removeVertex, renameFeature, rerankFeature, type BrushTarget, type EditResult } from "../engine/format/featureEdit.ts";
 import { SYMBOL_NAMES, scatterPoints } from "../engine/stamps.ts";
 import type { Camera } from "../renderer/camera.ts";
 import type { PixiRenderer } from "../renderer/pixi.ts";
@@ -26,6 +26,11 @@ export interface EditorHost {
   customStamps(): { set: string; symbol: string }[];
   /** Make a sub-map of this area (map units): asks for its name and level, writes the files (M4). */
   createSubmap(area: [number, number, number, number]): void;
+  /** Notes (M5, O3): open one, preview it on hover, tell whether it exists, pick one for a feature. */
+  openNote(link: string, newTab: boolean): void;
+  hoverNote(e: MouseEvent, link: string): void;
+  noteExists(link: string): boolean;
+  pickNote(f: Feature): void;
   text(): string;
   /** Replace the text (saved, re-parsed, regenerated if needed). */
   setText(next: string): void;
@@ -116,7 +121,7 @@ export class MapEditor {
 
   /** Point handles show on a selected line or area when its points are far enough apart on screen. */
   private handlesFor(f: Feature | null): boolean {
-    if (!f || (f.kind !== "line" && f.kind !== "area" && f.kind !== "points") || f.section === "inherited") return false;
+    if (!f || (f.kind !== "line" && f.kind !== "area" && f.kind !== "points") || f.section === "inherited" || f.locked) return false;
     const n = f.points.length / 2; if (n > 400) return false;
     if (f.kind === "points") return true; // each symbol can be dragged or Alt-clicked away
     let len = 0; for (let i = 2; i < f.points.length; i += 2) len += Math.hypot(f.points[i] - f.points[i - 2], f.points[i + 1] - f.points[i - 1]);
@@ -238,6 +243,17 @@ export class MapEditor {
     if (t) { this.apply({ text: t }); this.selected = f.id; }
   }
 
+  /** Hovering a feature with a note asks Obsidian for a preview (shown with Ctrl/Cmd, as for links in notes). */
+  private hovered: string | null = null;
+  private hover(e: PointerEvent) {
+    if (this.tool !== "select") return;
+    const m = this.host.model(); if (!m) return; const [x, y] = this.world(e);
+    const f = hitTest(m.features, x, y, 8 / this.host.cam.scale);
+    const note = f?.note ?? null; this.host.mapEl.toggleClass("zyx-maps-over-note", !!note);
+    if (note && note !== this.hovered) this.host.hoverNote(e, note);
+    this.hovered = note;
+  }
+
   /** The circle under the pointer: the brush, the scatter area or eraser, or a stamp's footprint. */
   private cursorRadius() { return this.tool === "stamp" && !this.scatter ? this.stampSize / 2 : this.brushSize; }
 
@@ -324,6 +340,10 @@ export class MapEditor {
       if (this.tool === "river" && this.flowDownhill) { this.riverFrom(wx, wy); return; }
       this.drag = { mode: "stroke", ...base, points: [wx, wy] }; return;
     }
+    if ((e.ctrlKey || e.metaKey) && this.tool === "select") { // Ctrl/Cmd-click on a feature with a note opens it
+      const m0 = this.host.model(); const hit0 = m0 ? hitTest(m0.features, wx, wy, 8 / this.host.cam.scale) : null;
+      if (hit0?.note) { this.drag = null; this.host.openNote(hit0.note, true); return; }
+    }
     const v = this.vertexAt(e);
     if (v >= 0) {
       if (e.altKey) { const f = this.feature()!; this.apply(removeVertex(this.host.text(), f, v)); return; }
@@ -338,7 +358,7 @@ export class MapEditor {
 
   private move(e: PointerEvent) {
     if (this.tool === "brush" || this.tool === "stamp") { const [x, y] = this.world(e); this.host.renderer?.setCursor([x, y, this.cursorRadius() / this.host.cam.scale]); if (!this.drag) this.host.redraw(); }
-    const d = this.drag; if (!d) return;
+    const d = this.drag; if (!d) { this.hover(e); return; }
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 3) d.moved = true;
     if (d.mode === "stroke") {
       const [x, y] = this.world(e); const p = d.points; const last = this.host.cam.toScreen(p[p.length - 2], p[p.length - 1]);
@@ -436,7 +456,7 @@ export class MapEditor {
     const kind = f.attrs.kind ? ` · ${f.attrs.kind.replace("-", " ")}` : "";
     head.createSpan({ cls: "zyx-maps-muted", text: kind + (f.section === "generated" ? " · generated" : f.section === "inherited" ? " · from the parent map" : "") });
     const close = head.createSpan({ cls: "zyx-maps-inspector-close" }); setIcon(close, "x"); close.onclick = () => this.select(null);
-    const readOnly = f.section === "inherited";
+    const readOnly = f.section === "inherited" || !!f.locked;
     const name = p.createEl("input", { type: "text", value: f.label, placeholder: "Name" }); name.disabled = readOnly;
     const commitName = () => { if (name.value.trim() && name.value !== f.label) this.apply(renameFeature(this.host.text(), f, name.value.trim())); };
     name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commitName(); this.host.mapEl.focus(); } e.stopPropagation(); });
@@ -446,7 +466,18 @@ export class MapEditor {
     const rank = rankRow.createEl("select"); rank.disabled = readOnly;
     for (let r = 1; r <= 5; r++) rank.createEl("option", { text: String(r), value: String(r) }).selected = r === f.rank;
     rank.onchange = () => this.apply(rerankFeature(this.host.text(), f, +rank.value));
+    // the feature's note (O3): open it, preview it, link one, unlink it
+    const noteRow = p.createDiv({ cls: "zyx-maps-inspector-row zyx-maps-note-row" });
+    noteRow.createSpan({ text: "Note" });
+    if (f.note) {
+      const note = f.note; const a = noteRow.createEl("a", { text: note, cls: "internal-link" + (this.host.noteExists(note) ? "" : " is-unresolved"), attr: { href: "#", title: "Open the note (Ctrl-click: in a new tab)" } });
+      a.onclick = (e) => { e.preventDefault(); this.host.openNote(note, e.ctrlKey || e.metaKey); };
+      a.addEventListener("mouseover", (e) => this.host.hoverNote(e, note));
+      if (!readOnly) { const x = noteRow.createSpan({ cls: "zyx-maps-note-unlink", attr: { title: "Unlink the note" } }); setIcon(x, "x"); x.onclick = () => this.apply(setNote(this.host.text(), f, null)); }
+    } else if (!readOnly) { const b = noteRow.createEl("button", { text: "Link a note…" }); b.onclick = () => this.host.pickNote(f); }
+    else noteRow.createSpan({ cls: "zyx-maps-muted", text: "none" });
     if (f.section === "generated") p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Generated: your changes are saved as overrides, and kept when the map is generated again." });
+    if (f.locked) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: `In the locked layer ${f.layer}: unlock it in the text to change it.` });
     if (this.handlesFor(f)) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Drag a point to move it; Alt-click a point to remove it." });
     const buttons = p.createDiv({ cls: "zyx-maps-inspector-row" });
     if (!readOnly) { const del = buttons.createEl("button", { text: "Delete" }); del.onclick = () => this.deleteSelected(); }

@@ -11,7 +11,7 @@ import { randomFor, hashString } from "../src/engine/generate/random.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
 import { SEA_LEVEL, parseTemplate } from "../src/engine/generate/heightmap.ts";
 
-const TM = path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps");
+const TM = path.resolve(import.meta.dirname, "fixtures/TestMaps");
 const load = (f: string) => buildModel(parse(fs.readFileSync(path.join(TM, f), "utf8")).doc);
 const digest = (g: ReturnType<typeof generate>) => hashString(JSON.stringify({ h: Array.from(g.h, (v) => Math.round(v * 1000)), f: g.features.map((f) => [f.id, f.points.map((v) => Math.round(v * 100))]), filled: [...g.filled].map(([k, v]) => [k, v.points.length]) }));
 

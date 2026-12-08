@@ -7,7 +7,7 @@ import pc from "polygon-clipping";
 import { TYPES } from "./validator.ts";
 import { strokeShape, paint, type PaintResult } from "../geometry/brush.ts";
 import { pointsOutside } from "../stamps.ts";
-import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer, removeOverride } from "./edit.ts";
+import { setAttr, setPoints, deleteFeature, upsertOverride, deleteGenerated, quoted, addToLayer, removeOverride, removeOverrideAttr } from "./edit.ts";
 
 export type EditResult = { text: string } | { refused: string };
 
@@ -18,6 +18,7 @@ const applied = (f: Feature) => f.appliedEdits?.[f.appliedEdits.length - 1];
 
 function guard(f: Feature): string | null {
   if (f.section === "inherited") return "This outline comes from the parent map and is read-only here. Change it on the parent map.";
+  if (f.locked) return `The layer \`${f.layer}\` is locked (locked=yes), so its features are not changed on the map. Unlock it in the text to change them.`;
   return null;
 }
 
@@ -115,7 +116,7 @@ export function paintFeatures(text: string, features: Feature[], target: BrushTa
   const shape = strokeShape(stroke, radius, bounds);
   if (!shape.length) return { refused: "The brush is outside the map." };
   const minArea = (radius * 0.5) ** 2;
-  const editable = (f: Feature) => f.kind === "area" && f.section !== "inherited" && f.points.length >= 6;
+  const editable = (f: Feature) => f.kind === "area" && f.section !== "inherited" && !f.locked && f.points.length >= 6;
   const land = features.filter((f) => f.type === "landmass" && editable(f));
   const byId = new Map(features.map((f) => [f.id, { ...f }]));
   let t = text; let touched = 0;
@@ -180,7 +181,7 @@ export function addStamps(text: string, features: Feature[], symbol: string, set
 export function eraseStamps(text: string, features: Feature[], stroke: number[], radius: number): EditResult {
   let t = text; let n = 0;
   for (const f of features) {
-    if (f.type !== "stamp" || f.kind !== "points" || f.section === "inherited") continue;
+    if (f.type !== "stamp" || f.kind !== "points" || f.section === "inherited" || f.locked) continue;
     const keep = pointsOutside(f.points, stroke, radius); if (keep.length === f.points.length) continue;
     const r = keep.length ? setFeaturePoints(t, f, keep) : deleteFeatureOnMap(t, f);
     if ("text" in r) { t = r.text; n++; }
@@ -230,4 +231,18 @@ export function keepAsDrawn(text: string, f: Feature): { text: string; id: strin
   if (f.type === "road") t = deleteGenerated(t, f.id, overrideAnchor(f));
   t = addToLayer(t, KEEP_LAYER[f.type] ?? "drawn", stmt);
   return { text: t, id };
+}
+
+/**
+ * Link a feature to a note (O3), or unlink it (`link` null): `note=[[link]]` on the author's own feature,
+ * in its override for a generated one.
+ */
+export function setNote(text: string, f: Feature, link: string | null): EditResult {
+  const g = guard(f); if (g) return { refused: g };
+  const raw = link === null ? null : `[[${link}]]`;
+  if (f.section === "generated") {
+    if (raw) return { text: upsertOverride(text, f.id, overrideAnchor(f), [["note", raw]], undefined, applied(f)) };
+    const k = applied(f); return k ? { text: removeOverrideAttr(text, k, "note") } : { refused: "This feature has no note to unlink." };
+  }
+  return { text: setAttr(text, f.id, "note", raw) };
 }

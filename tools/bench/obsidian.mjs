@@ -15,6 +15,8 @@ export const PLUGIN = "zyx-maps";
 function copyVault() {
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), "zyxmaps-vault-"));
   fs.cpSync(SOURCE_VAULT, dest, { recursive: true, filter: (src) => !/workspace.*.json$/.test(src) && !src.includes(".zyxmaps-cache") });
+  // the test maps as committed (tests/fixtures), whatever someone is trying out in the vault itself
+  fs.cpSync(path.resolve(import.meta.dirname, "../../tests/fixtures/TestMaps"), path.join(dest, "TestMaps"), { recursive: true });
   return dest;
 }
 const EXE = path.join(process.env.LOCALAPPDATA, "Programs", "Obsidian", "Obsidian.exe");

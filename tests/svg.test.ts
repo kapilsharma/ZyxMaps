@@ -6,7 +6,7 @@ import { parse } from "../src/engine/format/parser.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
 
-const DIR = path.resolve(import.meta.dirname, "../ZyxMapsDocs/TestMaps/Thettana");
+const DIR = path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana");
 const SNAP = path.resolve(import.meta.dirname, "snapshots");
 
 // Snapshot tests (PRD: renders are checked against saved SVG). Set UPDATE_SNAPSHOTS=1 to rewrite them.
