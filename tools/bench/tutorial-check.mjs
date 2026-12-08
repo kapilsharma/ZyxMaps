@@ -131,6 +131,21 @@ try {
     } else moveIsland = { island: isl.id, selected: false };
   }
   step("Move an island (select, then drag): its towns, rivers and relief come along", moveIsland);
+
+  // ---- 6c. a long coastline (hundreds of points): zoomed in close, its points show as handles; drag one
+  let coast = { island: isl?.id ?? null };
+  if (isl) {
+    const pt = await c.eval(`const v = window.__v; const f = v.model.features.find(f => f.id === '${isl.id}'); v.mapEditor.select(f); const i = 2 * Math.floor(f.points.length / 4); const x = f.points[i], y = f.points[i + 1]; const [sx, sy] = v.cam.toScreen(x, y); v.cam.zoomAt(14 / v.cam.scale, sx, sy); const [cx, cy] = v.cam.toScreen(x, y); v.cam.panBy(v.cam.w / 2 - cx, v.cam.h / 2 - cy); v.mapEditor.zoomed(); v.dirty = true; return { i: i / 2, x, y, n: f.points.length / 2 };`);
+    await sleep(600);
+    const handles = await c.eval(`return window.__v.mapEditor.handlesFor(window.__v.mapEditor.feature())`);
+    const [hx, hy] = await screen(pt.x, pt.y);
+    await shot("07c-coast-handles.png");
+    await drag(hx, hy, hx + 30, hy + 20, 8);
+    await waitFor(() => c.eval(`const f = window.__v.model.features.find(f => f.id === '${isl.id}'); return Math.abs(f.points[${pt.i * 2}] - ${pt.x}) > 1`), 8000); await sleep(800);
+    coast = { island: isl.id, points: pt.n, handles, moved: await c.eval(`const f = window.__v.model.features.find(f => f.id === '${isl.id}'); return [Math.round(f.points[${pt.i * 2}] - ${pt.x}), Math.round(f.points[${pt.i * 2 + 1}] - ${pt.y})]`), stillShifted: /shift="/.test(read(MAP) ?? ""), problems: (await state()).problems };
+  }
+  step("A coastline of hundreds of points: zoomed in, its handles show; dragging one moves that point", coast);
+  await c.eval(`window.__v.fit()`); await sleep(300);
   await key("Escape", "Escape", 27);
 
   // ---- 7. a city: sub-map around the capital

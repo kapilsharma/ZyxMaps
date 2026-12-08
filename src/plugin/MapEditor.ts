@@ -124,7 +124,8 @@ export class MapEditor {
   /** Point handles show on a selected line or area when its points are far enough apart on screen. */
   private handlesFor(f: Feature | null): boolean {
     if (!f || (f.kind !== "line" && f.kind !== "area" && f.kind !== "points") || f.section === "inherited" || f.locked) return false;
-    const n = f.points.length / 2; if (n > 400) return false;
+    // any length of outline: handles show once its points are 10 px apart, and only those in view are drawn
+    const n = f.points.length / 2;
     if (f.kind === "points") return true; // each symbol can be dragged or Alt-clicked away
     let len = 0; for (let i = 2; i < f.points.length; i += 2) len += Math.hypot(f.points[i] - f.points[i - 2], f.points[i + 1] - f.points[i - 1]);
     return (len / Math.max(1, n - 1)) * this.host.cam.scale >= 10;
@@ -528,6 +529,7 @@ export class MapEditor {
     if (f.section === "generated") p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Generated: your changes are saved as overrides, and kept when the map is generated again." });
     if (f.locked) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: `In the locked layer ${f.layer}: unlock it in the text to change it.` });
     if (this.handlesFor(f)) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Drag a point to move it; Alt-click a point to remove it." });
+    else if ((f.kind === "line" || f.kind === "area") && f.section !== "inherited" && !f.locked) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Zoom in close to see its points: then drag one to move it, or Alt-click it to remove it." });
     const buttons = p.createDiv({ cls: "zyx-maps-inspector-row" });
     if (!readOnly) { const del = buttons.createEl("button", { text: "Delete" }); del.onclick = () => this.deleteSelected(); }
     if (f.section === "generated") {

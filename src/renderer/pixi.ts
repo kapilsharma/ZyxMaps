@@ -401,7 +401,7 @@ export class PixiRenderer implements MapRenderer {
     }
     o.poly(pts, f.kind === "area").stroke({ width: 4, color: 0xffffff, alpha: 0.8 });
     o.poly(pts, f.kind === "area").stroke({ width: 2, color });
-    if (sel.handles) for (let i = 0; i < pts.length; i += 2) o.rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).fill(0xffffff).rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).stroke({ width: 1.5, color });
+    if (sel.handles) for (let i = 0; i < pts.length; i += 2) if (pts[i] > -8 && pts[i + 1] > -8 && pts[i] < cam.w + 8 && pts[i + 1] < cam.h + 8) o.rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).fill(0xffffff).rect(pts[i] - 4, pts[i + 1] - 4, 8, 8).stroke({ width: 1.5, color });
   }
 
   draw(cam: Camera, now: number): boolean {

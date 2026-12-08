@@ -24,7 +24,9 @@ What the inspector offers:
 | Show in text | Jump to its line in the text |
 | Delete | Remove it (the **Delete** key does the same) |
 
-**Move** something by dragging it: click it first, then drag. When a river, road or coast is selected and you are zoomed in enough, its points show as handles: drag a handle to move that point, or **Alt-click** a handle to remove it.
+**Move** something by dragging it: click it first, then drag. When a river, road or coast is selected and you are zoomed in enough, its points show as handles: drag a handle to move that point, or **Alt-click** a handle to remove it. A continent's coast has many points close together, so zoom in close until the handles appear. For bigger changes to a coast, paint with the brush instead (below).
+
+![Points of a coastline, zoomed in](images/07c-coast-handles.png)
 
 **Move an island or a continent** the same way: click the land, then drag it. Everything on it comes along: its towns, rivers, roads, forests, mountains and the colours of its land.
 

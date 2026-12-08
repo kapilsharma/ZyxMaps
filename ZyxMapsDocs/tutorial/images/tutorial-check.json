@@ -7,17 +7,17 @@
     "Eldmoor/Eldmoor.zyxmaps"
    ],
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 8164,
-   "generated": 150,
+   "seed": 91412,
+   "generated": 148,
    "land": 5,
    "problems": []
   },
   {
    "name": "Describe the world: two continents, a range; saved and generated again",
-   "before": 150,
+   "before": 148,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 8164,
-   "generated": 182,
+   "seed": 91412,
+   "generated": 176,
    "land": 4,
    "problems": [],
    "saved": true
@@ -30,22 +30,22 @@
   },
   {
    "name": "New seed for this map: same description, another map",
-   "seedBefore": 8164,
+   "seedBefore": 91412,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 553127,
-   "generated": 184,
-   "land": 5,
+   "seed": 697831,
+   "generated": 182,
+   "land": 4,
    "problems": [],
-   "inFile": "seed: 553127"
+   "inFile": "seed: 697831"
   },
   {
    "name": "Ctrl+Z brings the previous seed back",
-   "seed": 8164,
+   "seed": 91412,
    "back": true
   },
   {
    "name": "Lock generated map: a snapshot file; another seed in the text changes nothing generated",
-   "snapshot": 778037,
+   "snapshot": 714420,
    "line": true,
    "source": "locked",
    "same": true,
@@ -55,25 +55,25 @@
   {
    "name": "Click a generated village, rename it in the inspector: an override in the text",
    "village": {
-    "id": "generated.settlement.41",
-    "x": 1105.4638110918354,
-    "y": 338.6416373427485,
-    "name": "Silbrynnor"
+    "id": "generated.settlement.39",
+    "x": 1211.8806934464908,
+    "y": 938.4229066439078,
+    "name": "Galmirine"
    },
-   "selected": "generated.settlement.41",
-   "override": "edit generated.settlement.41(at=\"1105.5,338.6\", name=\"Hollow Ferry\")"
+   "selected": "generated.settlement.39",
+   "override": "edit generated.settlement.39(at=\"1211.9,938.4\", name=\"Hollow Ferry\")"
   },
   {
    "name": "Brush (B): paint a new island in open sea",
    "at": [
-    1800,
-    1700
+    2150,
+    1000
    ],
    "landBefore": 2,
    "landAfter": 3,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 8164,
-   "generated": 182,
+   "seed": 91412,
+   "generated": 176,
    "land": 5,
    "problems": []
   },
@@ -81,35 +81,59 @@
    "name": "Move an island (select, then drag): its towns, rivers and relief come along",
    "island": "generated.landmass.2",
    "expected": [
-    277,
-    111
+    257,
+    103
    ],
    "settlementsMoved": [
     [
-     277,
-     111
+     257,
+     103
     ],
     [
-     277,
-     111
+     257,
+     103
     ],
     [
-     277,
-     111
+     257,
+     103
+    ],
+    [
+     257,
+     103
+    ],
+    [
+     257,
+     103
+    ],
+    [
+     257,
+     103
     ]
    ],
-   "override": "edit generated.landmass.2(at=\"2239.8,1125.5\", shift=\"277.2,110.9\")",
+   "override": "edit generated.landmass.2(at=\"1841.5,1701.4\", shift=\"256.8,102.7\")",
+   "problems": []
+  },
+  {
+   "name": "A coastline of hundreds of points: zoomed in, its handles show; dragging one moves that point",
+   "island": "generated.landmass.2",
+   "points": 492,
+   "handles": true,
+   "moved": [
+    2,
+    1
+   ],
+   "stillShifted": true,
    "problems": []
   },
   {
    "name": "Sub-map (M) around the capital: a city map and a submap line",
    "city": true,
-   "line": "submap(map=[[capital]], area=\"862 377.5 48 30\", level=city)"
+   "line": "submap(map=[[capital]], area=\"1289.9 621.8 48 30\", level=city)"
   },
   {
    "name": "The city opens generated, inside the world's coast and rivers",
    "file": "Eldmoor/cities/capital.zyxm",
-   "seed": 211089,
+   "seed": 825039,
    "generated": 75,
    "land": 1,
    "problems": []
