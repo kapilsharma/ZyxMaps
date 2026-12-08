@@ -90,6 +90,20 @@ Rules from the ADRs and the PRD:
   - **The M0 spike code is removed** (`spike/`, 31 files; it stays in the git history), as CLAUDE.md asked once its parts were ported. Its findings stay in `ZyxMapsDocs/spike/`.
   - **Still the owner's:** pushing, tagging the release, and the pull request to `obsidianmd/obsidian-releases`. Also check `authorUrl` in `manifest.json` (`https://github.com/kapilsharma`): it must be the owner's real GitHub page.
 
+- **The owner's answers (2026-12-08):**
+  1. Line widths should get thinner as you zoom out. A river or road that is a line on the world needs real width and shape at city level, such as a rounded delta where a river meets the sea. Both are important, and both are for later (see Ideas for later).
+  2. A dropped frame when a neighbour loads during a switch is acceptable (ADR 0001, decision 5, stays open). A project with 100+ child maps must never freeze.
+  3. The error in the vault's working copy of Thettana (an empty `story is layer(locked=yes):`) is fixed and left uncommitted. The test maps are temporary; a new, generated Thettana will be made for the story.
+  4. The agent trial of the guide: go ahead.
+- **`zyxm` reports a missing file** as `file: no such file` (exit 2) instead of a stack trace.
+
+## Ideas for later
+
+- Lines thinner when zoomed out (an owner decision; it changes PRD Z1's "strokes scale with the map").
+- Features carried across levels gain the detail of the closer level: a world river that becomes a wide river with a delta at city scale, roads that become streets with width, rounded mouths and junctions.
+- Scale to 100+ child maps: keep the link index, the Ctrl outlines and the neighbour pool bounded, and add a many-maps stress check to the bench.
+- Building a neighbour's geometry off the main thread (ADR 0001, decision 5).
+
 ## Results
 
 ### 6.1 City generator

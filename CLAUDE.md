@@ -7,6 +7,8 @@ Open-source (MIT), desktop-only Obsidian plugin that generates and hand-draws fa
 - `ZyxMapsDocs/prd.md` — product requirements. Read it before any non-trivial work.
 - `ZyxMapsDocs/adr/` — architecture decisions, one file each as `NNNN-short-title.md`. Once an ADR is accepted, follow it; propose a new ADR rather than silently going against one.
 - `ZyxMapsDocs/spike/` — M0 spike brief, findings and draft `.zyxm` syntax.
+- `ZyxMapsDocs/working-notes.md` — where things are, how to check a change, what is easy to get wrong, and owner decisions not yet in an ADR. Read it before changing code.
+- `ZyxMapsDocs/zyxm-for-ai.md` — the `.zyxm` format reference (kept in step by `tests/guide.test.ts`).
 
 All docs live in `ZyxMapsDocs/`, never in a `docs/` folder.
 

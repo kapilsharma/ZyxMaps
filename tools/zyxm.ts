@@ -59,6 +59,10 @@ const [cmd, ...args] = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
 const bool = (name: string) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
 
+// a file that is not there: say so plainly (exit 2, wrong usage), not with a stack trace
+const VALUED = new Set(["-o", "--width", "--area", "--style"]);
+if (["check", "render", "refresh"].includes(cmd ?? "")) args.forEach((f, i) => { if (!f.startsWith("-") && !VALUED.has(args[i - 1]) && !fs.existsSync(f)) { console.error(`${f}: no such file`); process.exit(2); } });
+
 if (cmd === "check") {
   const json = bool("--json");
   if (!args.length) { console.error(USAGE); process.exit(2); }
