@@ -2,13 +2,61 @@
 
 An Obsidian plugin for fantasy maps, from a whole world down to a city district, stored as readable text in your vault.
 
-> **Early development (M1 of 7).** Maps can be written as text, checked, shown with smooth pan and zoom, and exported to SVG. Generation, drawing tools and zooming into linked city maps come in later milestones. See the [roadmap](ZyxMapsDocs/prd.md#milestones).
+Describe a world in a few lines and Zyx Maps generates it. You can then draw over anything it made: coasts, rivers, roads, forests, names. Zoom into a city and keep going, down to a single district. Each map is a `.zyxm` text file in your vault: you can read it, diff it in Git, and have an AI agent write it.
 
-This project is **AI-generated and human-guided**: the code and docs are written by Claude (Anthropic) under the direction of the author, who sets the goals, reviews the decisions and accepts each step. The whole journey is public in [`ZyxMapsDocs/`](ZyxMapsDocs/): the [product requirements](ZyxMapsDocs/prd.md), the [M0 spike and its measurements](ZyxMapsDocs/spike/findings.md), the [architecture decisions](ZyxMapsDocs/adr/README.md) and the [milestones](ZyxMapsDocs/milestones/).
+This project is **AI-generated and human-guided**: the code and docs are written by Claude (Anthropic) under the direction of the author, who sets the goals, reviews the decisions and accepts each step. The whole journey is public in [`ZyxMapsDocs/`](ZyxMapsDocs/): the [product requirements](ZyxMapsDocs/prd.md), the [spike and its measurements](ZyxMapsDocs/spike/findings.md), the [architecture decisions](ZyxMapsDocs/adr/) and the [milestones](ZyxMapsDocs/milestones/).
 
-## What a map looks like
+## What it does
 
-A map is a `.zyxm` file. Its syntax follows [Zyxd](https://github.com/ZoeyNyxx/zyxd): `name is type(attributes)`, `#` comments, indented blocks.
+**Generate**
+- Worlds and regions: terrain, relief, coasts, rivers, lakes, forests, settlements, roads, and names in several cultures' sounds.
+- Cities: districts, a wall with gates, main roads and streets, around the coast and rivers of the world they are in.
+- Generation follows what the file says: named features, hints like `place=river-mouth` or `hint="south bank"`, and `generate settlement(count=30)`. The same file and seed always give the same map.
+
+**Draw**
+- Tools for rivers, roads, walls, borders, labels, a land/water/forest/region brush, map symbols (stamps) and journeys.
+- An inspector for any feature.
+- Every edit becomes plain text in the file, including changes to generated features.
+
+**Zoom through levels**
+- Mark an area as a sub-map (region, city or district) and zoom into it.
+- The child map fades in where it belongs, and a breadcrumb takes you back up.
+- A child keeps its parent's coasts and rivers, and says when the parent has changed.
+
+**Obsidian links**
+- Link any feature to a note: click to open it, hover to preview it.
+- A note's backlinks list the maps that link to it.
+- Renaming notes or maps keeps the links working.
+
+**Embeds**
+- Show a map, or an area of it, in any note:
+
+  ````markdown
+  ```zyxmap
+  map: [[thettana]]
+  area: 1150 560 140 100
+  height: 320
+  ```
+  ````
+
+**Journeys**
+- Draw a character's route through named places. The stops are numbered.
+- One panel follows the journey across the world and its cities.
+
+**Styles and export**
+- Atlas (colour) or parchment (sepia ink on old paper), per map or per project.
+- Export the whole map or the area in view as SVG, or as PNG up to 16384 px wide.
+
+Desktop only. No network access and no telemetry: everything stays in your vault.
+
+## Getting started
+
+1. Install the plugin. Until it is listed in Obsidian's community plugins, copy `main.js`, `manifest.json` and `styles.css` from a [release](../../releases) into `<vault>/.obsidian/plugins/zyx-maps/`, then enable it in Settings → Community plugins.
+2. Run the command **Zyx Maps: New map project**. It creates a folder with a project file and a world map.
+3. Write a few intent lines and named features in the map's text (the `</>` button), or paint land with the brush. The map regenerates as you type.
+4. Select the sub-map tool (M), drag an area around a city, and zoom in.
+
+A small world, complete:
 
 ```text
 ---
@@ -23,39 +71,37 @@ intent:
   "A large crescent continent in the north, its open side facing east."
 
 terrain is layer():
-  aurelan is landmass(name="Aurelan", shape=crescent, region=north, note=[[Aurelan]]):
-    1746,828 1749,847 1746,863 1741,877 1734,890 1727,902 1718,914 1709,925
-    ...
+  aurelan is landmass(name="Aurelan", shape=crescent, size=huge, region=north, note=[[Aurelan]])
+  spine is mountain-range(name="The Spine", on=aurelan, height=high)
+  inner_sea is sea(name="Inner Sea", hint="inside the crescent")
 
 political is layer():
-  zyx is settlement(name="Zyx", kind=city, x=1199, y=622, note=[[Zyx (city)]])
-  generate settlement(count=60, kind=village)
+  zyx is settlement(name="Zyx", kind=city, place=river-mouth, note=[[Zyx (city)]])
+  generate settlement(count=40, kind=village)
 ```
 
-The format: [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md), a complete reference written for AI agents and people alike. Test maps: [ZyxMapsDocs/TestMaps/](ZyxMapsDocs/TestMaps/).
-
-## In Obsidian
-
-- `.zyxm` files open in a map view. Drag to pan; zoom with the mouse wheel or a trackpad pinch, toward the cursor. Double-click to fit the map.
-- **Source mode** (the `</>` button) shows the text. Changes are saved and the map updates as you type.
-- **Problems** are listed under the map, each with a line, a code and a suggested fix. Click one to jump to its line, or **Copy problems** to paste them to an AI assistant.
-- The map reloads when the file changes outside Obsidian, for example when an AI agent edits it.
-- **Export** (the download button) writes an `.svg` next to the map.
-- **Projects:** the *New map project* command creates a folder with a project file (`<name>.zyxmaps`) and a world map. Maps link to each other inside their project only, so several projects can share a vault.
-
-Desktop only. No network access and no telemetry: everything stays in your vault.
+The format is described in full in [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md). Complete test maps (a world, a city and a district) are in [ZyxMapsDocs/TestMaps/](ZyxMapsDocs/TestMaps/).
 
 ## For AI agents and scripts
 
-Give your agent [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md): with it and these commands, it can write maps without Obsidian.
+Give your agent [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md). With it and these commands it can write maps without Obsidian:
 
 ```sh
-node tools/zyxm.ts check maps/world.zyxm      # problems as file:line:column: severity code: message
+node tools/zyxm.ts check maps/world.zyxm                 # problems as file:line:column: severity code: message
 node tools/zyxm.ts render maps/world.zyxm -o world.svg   # as the plugin shows it, generated content included
 node tools/zyxm.ts refresh maps/cities/port.zyxm         # a child map: copy its parent's coasts and rivers in
 ```
 
-`check` exits with 1 when there are errors, so an agent can loop until its map is valid. Requires Node 22.18 or later; Node runs the TypeScript directly.
+`check` exits with 1 when there are errors, so an agent can loop until its map is valid. Every problem says what to write instead. The plugin reloads a map when a file changes on disk. Requires Node 22.18 or later, which runs the TypeScript directly.
+
+## Notes for reviewers
+
+- **Desktop only** (`isDesktopOnly`). Generation runs in a Web Worker, and drawing uses WebGL through PixiJS.
+- **No network, no telemetry.**
+- **Disk cache:** generated content is cached in a hidden `.zyxmaps-cache/` folder in each map project. It is read and written through `vault.adapter`, because the vault API does not see dot-folders. It can be deleted at any time.
+- **Two internal Obsidian APIs**, so that a note's backlinks list the maps that link to it (as Canvas files do). Both are used defensively: if either is missing, only the maps are missing from the backlinks pane. Both are undone on unload.
+  - A `metadataCache.linkUpdaters` entry for `.zyxm`.
+  - A wrapper around `metadataCache.getCache` that returns a map's note links. It returns Obsidian's own result for every other file.
 
 ## Development
 
@@ -63,11 +109,15 @@ node tools/zyxm.ts refresh maps/cities/port.zyxm         # a child map: copy its
 npm install
 npm run build       # type-check, bundle, copy into the ZyxMapsDocs test vault
 npm test            # engine tests (node --test)
-node tools/bench/m1-check.mjs   # opens the test maps in a sandboxed Obsidian and measures
+node tools/bench/m6-check.mjs   # drives a sandboxed Obsidian on a copy of the test vault (m1- to m6-check)
 ```
 
-Open `ZyxMapsDocs/` as a vault in Obsidian to try the plugin. Code layout and rules: [ADR 0004](ZyxMapsDocs/adr/0004-code-layout.md) and [CLAUDE.md](CLAUDE.md).
+Open `ZyxMapsDocs/` as a vault in Obsidian to try the plugin. Code layout and rules: [ADR 0004](ZyxMapsDocs/adr/0004-code-layout.md) and [CLAUDE.md](CLAUDE.md). Pushing a version tag builds a draft release ([.github/workflows/release.yml](.github/workflows/release.yml)).
 
 ## Credits and license
 
-MIT. Uses [PixiJS](https://pixijs.com/) (MIT), [Delaunator](https://github.com/mapbox/delaunator) (ISC) and [polygon-clipping](https://github.com/mfogel/polygon-clipping) (MIT). World generation (from M2) is guided by [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT); any reused algorithm or data is credited where it is used.
+MIT. Uses [PixiJS](https://pixijs.com/) (MIT), [Delaunator](https://github.com/mapbox/delaunator) (ISC) and [polygon-clipping](https://github.com/mfogel/polygon-clipping) (MIT).
+
+World generation follows the approach of [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT): a Voronoi cell graph, heightmap templates, climate, rivers by flow, biomes, cultures and settlements. Reused ideas are credited in the code where they are used.
+
+The city generator was written for Zyx Maps. It uses no code from other city generators, several of which are GPL-licensed.

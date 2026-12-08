@@ -53,9 +53,12 @@ export class MapEmbed extends MarkdownRenderChild {
     const svg = renderSvg(m, { area: spec.area || spec.height ? area : undefined, pxWidth: width, allRanks: spec.allNames, stamps: await this.host.maps.stampsFor(m, file.path), title: m.name });
     const el = this.containerEl; el.empty(); el.removeClass("is-error");
     const frame = el.createDiv({ cls: "zyx-maps-embed-frame", attr: { title: `Open ${m.name}${spec.area ? " at this area" : ""} (Ctrl-click: in a new tab)` } });
-    if (spec.height) frame.style.height = `${spec.height}px`; else frame.style.aspectRatio = `${area[2]} / ${area[3]}`;
-    frame.innerHTML = svg; // made by the engine from the map's model: every value in it is escaped there
-    const s = frame.querySelector("svg"); if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.setAttribute("preserveAspectRatio", "xMidYMid meet"); }
+    if (spec.height) frame.setCssStyles({ height: `${spec.height}px` }); else frame.setCssStyles({ aspectRatio: `${area[2]} / ${area[3]}` });
+    // parsed as SVG, not set as HTML: nothing in it runs, and the document only holds what the engine wrote
+    const svgDoc = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    const s = svgDoc.nodeName === "svg" ? (frame.appendChild(document.importNode(svgDoc, true)) as unknown as SVGSVGElement) : null;
+    if (!s) frame.createDiv({ cls: "zyx-maps-embed-error", text: "Zyx Maps: the map could not be drawn." });
+    if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.setAttribute("preserveAspectRatio", "xMidYMid meet"); }
     const cap = el.createDiv({ cls: "zyx-maps-embed-caption", text: m.name + (spec.area ? " · area" : "") });
     // a link by name that more than one map in the vault answers to: say which one this is, as Obsidian picked it
     const name = (spec.map.split("/").pop() ?? spec.map).replace(/[.]zyxm$/, "");

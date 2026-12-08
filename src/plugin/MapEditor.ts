@@ -226,7 +226,7 @@ export class MapEditor {
   /** A small text box on the map at screen point (x, y). Enter accepts; Escape or an empty box cancels. */
   private askText(x: number, y: number, done: (value: string) => void) {
     const box = this.host.mapEl.createEl("input", { type: "text", cls: "zyx-maps-label-input", attr: { placeholder: "Label text" } });
-    box.style.left = `${Math.round(x)}px`; box.style.top = `${Math.round(y)}px`;
+    box.setCssStyles({ left: `${Math.round(x)}px`, top: `${Math.round(y)}px` });
     let finished = false;
     const finish = (v: string) => { if (finished) return; finished = true; box.remove(); this.host.mapEl.focus({ preventScroll: true }); done(v.trim()); };
     box.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); finish(box.value); } if (e.key === "Escape") finish(""); });

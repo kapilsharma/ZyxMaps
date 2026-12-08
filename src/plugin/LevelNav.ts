@@ -66,7 +66,7 @@ export class LevelNav {
     for (const el of Array.from(this.outlinesEl.children) as HTMLElement[]) {
       const [x, y, w, h] = (el.dataset.area ?? "0 0 0 0").split(" ").map(Number);
       const [sx, sy] = cam.toScreen(x, y);
-      el.style.left = `${sx}px`; el.style.top = `${sy}px`; el.style.width = `${w * cam.scale}px`; el.style.height = `${h * cam.scale}px`;
+      el.setCssStyles({ left: `${sx}px`, top: `${sy}px`, width: `${w * cam.scale}px`, height: `${h * cam.scale}px` });
     }
   }
 

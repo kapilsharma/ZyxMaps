@@ -14,7 +14,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M6 City generation and polish in progress** (6.1 city generator, 6.2 parchment style and 6.3 AI guide done). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. Spike code in `spike/` is throwaway: port only what `ZyxMapsDocs/spike/findings.md` lists, then remove it.
+**M6 City generation and polish in progress** (6.1–6.4 done; 6.5 acceptance next, publishing waits for the owner). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
 
 ## Planned layout
 
@@ -33,7 +33,6 @@ src/                plugin code (from M1)
   plugin/           Obsidian views, commands, settings, file I/O
 tests/              Node tests; fixtures/TestMaps: the test maps as committed (copy changes there)
 tools/              bench harness, zyxm CLI
-spike/              M0 spike, throwaway
 ```
 
 ## Commands

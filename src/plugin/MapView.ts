@@ -147,7 +147,7 @@ export class MapView extends TextFileView {
     // the project's default style (ADR 0007) when the map has none of its own; read once, then rebuilt
     const path = this.file?.path;
     if (path && !this.model.style) { const ps = this.service.projectStyle(path); if (ps === null) void this.service.loadProjectStyle(path).then(() => { if (this.file?.path === path) this.rebuild(); }); else this.model.style = ps; }
-    this.mapEl.style.setProperty("--zyx-maps-sea", styleNamed(this.model.style).sea);
+    this.mapEl.setCssProps({ "--zyx-maps-sea": styleNamed(this.model.style).sea });
     // Generated content arrives later (worker or cache). Meanwhile the last result is shown with the new text's
     // own features and overrides, so an edit does not make the generated part disappear.
     const authored = this.model;

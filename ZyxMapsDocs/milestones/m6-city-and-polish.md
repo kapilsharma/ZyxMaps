@@ -17,7 +17,7 @@ Rules from the ADRs and the PRD:
 | 6.1 | City generator | Districts, a wall with gates, main roads and streets on city maps, inside the inherited land and around its rivers; the author's districts kept as drawn, named ones placed by their hint (G5) | Done |
 | 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | Done |
 | 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | Done (the trial by a separate agent waits for the owner) |
-| 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | |
+| 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | Done locally; publishing waits for the owner |
 | 6.5 | Acceptance | The PRD's success criteria for v1, checked on Thettana and Zoey Nyxx's city | |
 
 ## Decisions made during M6
@@ -79,6 +79,16 @@ Rules from the ADRs and the PRD:
   - Such a sea now gets an area of open water at the place its hint, region or neighbours suggest. "between orvane and kesh" puts it between the two. "inside the crescent" or "enclosed by aurelan" puts it at that landmass's middle. A hint word matches a feature's id, its name, or a landmass's shape. With none of these, it goes to the open water farthest from land.
   - The area keeps two cells off the coast, so it never covers land. `size=` sets how far it reaches.
 - **No slivers in inherited sections:** pieces of an area that clipping leaves along the edge of a child's area, under 0.1 % of it, are no longer copied into the child. Old Town lost one (a second piece of Luceravia Close), and Thettana's new Inner Sea area left Zyx unchanged.
+
+- **Release readiness** (slice 6.4), checked against Obsidian's guidelines for community plugins:
+  - **No `innerHTML`:** an embed's SVG is parsed with `DOMParser` as SVG and imported, not set as HTML.
+  - **No inline styles:** positions, sizes and fades go through `setCssStyles`, and the view's sea colour through a CSS variable set with `setCssProps`.
+  - **Already fine:** no `console.log`, no default hotkeys, command names without the plugin's name, no settings tab (none needed), `this.app` everywhere.
+  - **`minAppVersion` 1.7.2** (was 1.5.0): the plugin awaits `revealLeaf`, which returns a promise from 1.7.2. `versions.json` matches.
+  - **The README** is rewritten for v1. It has a section for the plugin's reviewers: desktop only, no network, the disk cache through `vault.adapter` (a dot-folder the vault API does not see), and the two internal APIs for backlinks, which are used defensively and undone on unload.
+  - **A release workflow** ([.github/workflows/release.yml](../../.github/workflows/release.yml)). A pushed version tag runs the tests, checks the tag against `manifest.json` and drafts a GitHub release with `main.js`, `manifest.json` and `styles.css`. Nothing is published until the owner pushes a tag and publishes the draft.
+  - **The M0 spike code is removed** (`spike/`, 31 files; it stays in the git history), as CLAUDE.md asked once its parts were ported. Its findings stay in `ZyxMapsDocs/spike/`.
+  - **Still the owner's:** pushing, tagging the release, and the pull request to `obsidianmd/obsidian-releases`. Also check `authorUrl` in `manifest.json` (`https://github.com/kapilsharma`): it must be the owner's real GitHub page.
 
 ## Results
 

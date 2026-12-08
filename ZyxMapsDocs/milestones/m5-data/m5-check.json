@@ -69,55 +69,56 @@
    "oldTown": [
     "zyxm: 0.1",
     "parent: [[zyx-city]]",
-    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"7dd90d379a882f21\"):"
+    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"3b334916f960687e\"):"
    ],
    "problems": []
   },
   {
    "name": "PNG of the whole of Thettana, 1600 px wide",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 743,
+   "ms": 2436,
    "width": 1600,
    "height": 800,
-   "kb": 374
+   "kb": 376
   },
   {
    "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 2358,
+   "ms": 5166,
    "width": 8192,
    "height": 4096,
-   "kb": 3780
+   "kb": 3792
   },
   {
    "name": "PNG of the area in view (Zyx to Harrow), 2000 px at 2×",
    "file": "TestMaps/Thettana/thettana-area.png",
    "width": 2000,
    "height": 1418,
-   "kb": 952
+   "kb": 971
   },
   {
    "name": "SVG of the same area",
    "file": "TestMaps/Thettana/thettana-area.svg",
    "viewBox": "980.3 560 479.39 340",
-   "kb": 239,
+   "kb": 245,
    "names": [
     "Aurelan",
     "Mirror Lake",
+    "Inner Sea",
     "The Spine",
     "Silverrun",
     "Coldwater",
     "Zyx",
     "Harrow",
     "King's Road",
-    "Rakholm River",
-    "Valdvik Mere"
+    "Rakholm River"
    ]
   },
   {
    "name": "Export dialog (command \"Export map as SVG or PNG\"): Export with its defaults",
    "dialog": [
     "Area",
+    "Style",
     "Format",
     "Width",
     "Pixel density"
@@ -125,7 +126,7 @@
    "saved": true,
    "width": 4096,
    "height": 2048,
-   "kb": 1220,
+   "kb": 1224,
    "error": null
   },
   {
@@ -174,13 +175,13 @@
    "followed": true,
    "inFile": true,
    "drawn": [
-    "1796698280816",
-    "1796698280847",
-    "1796698279542",
-    "1796698279618",
+    "1796711111158",
+    "1796711111269",
+    "1796711108307",
+    "1796711108486",
     null
    ],
-   "now": 1796698280961,
+   "now": 1796711111461,
    "embedsWithIt": 4
   },
   {
@@ -255,7 +256,7 @@
    "file": "TestMaps/Thettana/cities/zyx-city.png",
    "width": 1600,
    "height": 1000,
-   "kb": 162
+   "kb": 164
   }
  ]
 }

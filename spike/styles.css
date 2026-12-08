@@ -1,5 +1,0 @@
-.zyx-spike-view { padding: 0 !important; overflow: hidden; position: relative; }
-.zyx-spike-host { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
-.zyx-spike-host > canvas, .zyx-spike-host > svg { position: absolute; left: 0; top: 0; }
-.zyx-spike-hud { position: absolute; left: 8px; bottom: 8px; font: 12px var(--font-monospace); background: var(--background-primary); opacity: .85; padding: 4px 6px; border-radius: 4px; pointer-events: none; white-space: pre; }
-.zyx-spike-sel { position: absolute; border: 1px dashed var(--interactive-accent); background: rgba(80,120,255,.1); pointer-events: none; }

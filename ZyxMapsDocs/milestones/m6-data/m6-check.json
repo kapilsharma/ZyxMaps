@@ -20,7 +20,7 @@
     "Elisolvane Fields"
    ],
    "source": "worker",
-   "ms": 132,
+   "ms": 512,
    "problems": [],
    "wall": 57,
    "streets": 80
@@ -58,7 +58,7 @@
    "file": "TestMaps/Thettana/thettana.png",
    "width": 2400,
    "height": 1200,
-   "kb": 3145
+   "kb": 3144
   },
   {
    "name": "SVG of Thettana in atlas, chosen in the export dialog",

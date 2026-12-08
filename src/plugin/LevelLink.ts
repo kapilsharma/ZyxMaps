@@ -59,7 +59,7 @@ export class LevelLink {
     this.epoch++; // loads still on their way are dropped
     for (const l of this.pool.values()) l.renderer.destroy();
     this.pool.clear(); this.parent = null; this.child = null; this.loading.clear(); this.switching = false;
-    const c = this.host.renderer?.canvas; if (c) c.style.opacity = "";
+    const c = this.host.renderer?.canvas; if (c) c.setCssStyles({ opacity: "" });
   }
 
   resize(w: number, h: number) { for (const l of this.pool.values()) l.renderer.resize(w, h); }
@@ -70,7 +70,7 @@ export class LevelLink {
     while (this.pool.size > POOL && spare.length) { const l = spare.shift()!; l.renderer.destroy(); this.pool.delete(l.path); }
   }
 
-  private hide(path: string) { const l = this.pool.get(path); if (l) l.renderer.canvas.style.opacity = "0"; }
+  private hide(path: string) { const l = this.pool.get(path); if (l) l.renderer.canvas.setCssStyles({ opacity: "0" }); }
 
   /** Called after each draw of the active map: load, draw and fade the neighbours, and switch when it is time. */
   frame(now: number) {
@@ -93,15 +93,15 @@ export class LevelLink {
     const self = this.parent ? filled(cam, [0, 0, m.width, m.height]) : 1;
     const aSelf = this.parent ? fade(self) : 1;
     const aChild = this.child ? fade(filled(cam, this.child.area)) : 0;
-    main.canvas.style.opacity = aSelf === 1 && aChild === 0 ? "" : String(aSelf * parentOpacity(aChild));
+    main.canvas.setCssStyles({ opacity: aSelf === 1 && aChild === 0 ? "" : String(aSelf * parentOpacity(aChild)) });
     if (this.parent) {
-      const p = this.parent; p.renderer.canvas.style.opacity = String(parentOpacity(aSelf));
+      const p = this.parent; p.renderer.canvas.setCssStyles({ opacity: String(parentOpacity(aSelf)) });
       const pc = parentCamera(cam, p.area, p.k);
       if (coverage(cam, [0, 0, m.width, m.height]) < 0.999) p.renderer.draw(pc, now); // seen around the active map
       if (self < SWITCH_OUT) { this.switching = true; this.host.switchTo(p.path, p.renderer, p.model, pc, { role: "child", path: here, renderer: main, model: m, area: p.area, k: p.k }); return; }
     }
     if (this.child) {
-      const c = this.child; c.renderer.canvas.style.opacity = String(aChild);
+      const c = this.child; c.renderer.canvas.setCssStyles({ opacity: String(aChild) });
       const cc = childCamera(cam, c.area, c.k);
       if (aChild > 0) c.renderer.draw(cc, now);
       if (filled(cam, c.area) >= SWITCH_IN) { this.switching = true; this.host.switchTo(c.path, c.renderer, c.model, cc, { role: "parent", path: here, renderer: main, model: m, area: c.area, k: c.k }); }
@@ -137,7 +137,7 @@ export class LevelLink {
     if (!model || !this.host.renderer || !this.host.model) { this.failed.add(path); return; }
     const { w: W, h: H } = this.host.size(); const r = new PixiRenderer();
     try { await r.mount(this.host.mapEl, W, H); } catch { this.failed.add(path); return; }
-    r.canvas.style.pointerEvents = "none"; r.canvas.style.opacity = "0";
+    r.canvas.setCssStyles({ pointerEvents: "none", opacity: "0" });
     await nextFrame(); if (epoch !== this.epoch || !this.host.model) { r.destroy(); return; }
     const tb = performance.now();
     r.setFitScale(Math.min(W / model.width, H / model.height)); r.setModel(model);
