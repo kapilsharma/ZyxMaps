@@ -98,6 +98,27 @@ try {
   const saved = await waitFor(() => { try { return fs.statSync(path.join(VAULT, "TestMaps/Thettana/thettana.png")).mtimeMs > before && pngSize("TestMaps/Thettana/thettana.png").width === 4096; } catch { return false; } }, 15000);
   step("Export dialog (command \"Export map as SVG or PNG\"): Export with its defaults", { dialog, saved, ...pngSize("TestMaps/Thettana/thettana.png"), error: await c.eval(`return window.__v.lastExportError`) });
   void ZC;
+
+  // ---- 5.3: maps in a note
+  const ATLAS = "Book 1/Atlas.md";
+  write(ATLAS, "# Atlas of Book 1\n\nThe world:\n\n```zyxmap\nmap: [[TestMaps/Thettana/thettana]]\nheight: 300\n```\n\nWhere Zoey lands, on the world map:\n\n```zyxmap\nmap: [[TestMaps/Thettana/thettana]]\narea: 1150 560 140 100\n```\n\nBy name only (the M0 spike has a map of that name too):\n\n```zyxmap\nmap: [[thettana]]\nheight: 120\n```\n\nThe city itself:\n\n```zyxmap\nmap: [[zyx-city]]\n```\n\nA mistake:\n\n```zyxmap\nmap: [[nowhere]]\n```\n");
+  await sleep(800);
+  await c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(ATLAS)}); const leaf = app.workspace.getLeaf(false); await leaf.setViewState({ type: 'markdown', state: { file: f.path, mode: 'preview' } }); app.workspace.setActiveLeaf(leaf, { focus: true });`);
+  const embedsReady = await waitFor(() => c.eval(`return [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed-frame svg')].filter(x => x.getBoundingClientRect().width > 0).length >= 4`), 30000);
+  const embeds = await c.eval(`return [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed')].filter(e => e.getBoundingClientRect().width > 0).map(e => ({ caption: e.querySelector('.zyx-maps-embed-caption')?.textContent?.slice(0, 160) ?? null, error: e.querySelector('.zyx-maps-embed-error')?.textContent ?? null, w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.querySelector('.zyx-maps-embed-frame')?.getBoundingClientRect().height ?? 0), viewBox: e.querySelector('svg')?.getAttribute('viewBox') ?? null }))`);
+  step("A note with four zyxmap blocks: the world, an area of it, the city, and a mistake", { embedsReady, embeds });
+  await shot("embeds.png");
+  // the map changes: the embeds follow
+  write(TH, (read(TH) ?? "").replace('label("Sea of Storms", x=3300, y=700, size=22)', 'label("Sea of Storms", x=3300, y=700, size=22)\n  label("Gulf of Zoey", x=1240, y=600, size=18)'));
+  const followed = await waitFor(() => c.eval(`return [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed svg')].filter(s => s.innerHTML.includes('Gulf of Zoey')).length`), 15000);
+  step("A label added to Thettana's file shows in its embeds", { followed, inFile: (read(TH) ?? "").includes("Gulf of Zoey"), drawn: await c.eval(`return [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.dataset.drawn)`), now: Date.now(), embedsWithIt: await c.eval(`return [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed svg')].filter(s => s.innerHTML.includes('Gulf of Zoey')).length`) });
+  // a click on the area opens the map there
+  const [qx, qy] = await c.eval(`const f = [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed-frame')].filter(e => e.getBoundingClientRect().width > 0)[1]; f.scrollIntoView(); const r = f.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
+  await sleep(300); await click(qx, qy);
+  const opened = await waitFor(() => c.eval(`let ok = false; app.workspace.iterateAllLeaves(l => { if (l.view?.file?.path === ${JSON.stringify(TH)} && l.view.cam) ok = true; }); return ok;`), 15000);
+  await sleep(800);
+  step("A click on the area embed opens Thettana at that area", { opened, view: await c.eval(`const v = app.workspace.activeLeaf?.view; return v?.cam ? v.cam.view().map(x => Math.round(x)) : null`) });
+  await shot("embed-opened.png");
 } finally {
   fs.writeFileSync(path.join(OUT, "m5-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();

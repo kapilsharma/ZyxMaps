@@ -73,7 +73,7 @@
   {
    "name": "PNG of the whole of Thettana, 1600 px wide",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 1041,
+   "ms": 1309,
    "width": 1600,
    "height": 800,
    "kb": 372
@@ -81,7 +81,7 @@
   {
    "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
    "file": "TestMaps/Thettana/thettana.png",
-   "ms": 3152,
+   "ms": 4035,
    "width": 8192,
    "height": 4096,
    "kb": 3773
@@ -124,6 +124,71 @@
    "height": 2048,
    "kb": 1218,
    "error": null
+  },
+  {
+   "name": "A note with four zyxmap blocks: the world, an area of it, the city, and a mistake",
+   "embedsReady": true,
+   "embeds": [
+    {
+     "caption": "Thettana",
+     "error": null,
+     "w": 700,
+     "h": 300,
+     "viewBox": "0 0 4096 2048"
+    },
+    {
+     "caption": "Thettana · area",
+     "error": null,
+     "w": 700,
+     "h": 500,
+     "viewBox": "1150 560 140 100"
+    },
+    {
+     "caption": "Thettana · 2 maps are called thettana; this is spike/examples/thettana.zyxm. Write its path to choose: map: [[spike/examples/thettana]]",
+     "error": null,
+     "w": 700,
+     "h": 120,
+     "viewBox": "0 0 4096 2048"
+    },
+    {
+     "caption": "Zyx",
+     "error": null,
+     "w": 700,
+     "h": 438,
+     "viewBox": "0 0 2560 1600"
+    },
+    {
+     "caption": null,
+     "error": "Zyx Maps: no map `nowhere` in this vault.",
+     "w": 700,
+     "h": 0,
+     "viewBox": null
+    }
+   ]
+  },
+  {
+   "name": "A label added to Thettana's file shows in its embeds",
+   "followed": true,
+   "inFile": true,
+   "drawn": [
+    "1796695714995",
+    "1796695715036",
+    "1796695713627",
+    "1796695712753",
+    null
+   ],
+   "now": 1796695715141,
+   "embedsWithIt": 4
+  },
+  {
+   "name": "A click on the area embed opens Thettana at that area",
+   "opened": true,
+   "view": [
+    1150,
+    560,
+    1290,
+    660
+   ]
   }
  ]
 }

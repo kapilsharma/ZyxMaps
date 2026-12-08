@@ -12,7 +12,9 @@ import type { Generator } from "./generator.ts";
 export class MapService {
   /** Generated results by cache key, shared by all views, exports and embeds. */
   memCache = new Map<string, GenResult>();
-  constructor(private app: App, readonly generator: Generator) {}
+  /** Generations under way, by cache key: two embeds of one map wait for the same one. */
+  private inflight = new Map<string, Promise<GenResult | null>>();
+  constructor(readonly app: App, readonly generator: Generator) {}
 
   remember(key: string, res: GenResult) {
     this.memCache.delete(key); this.memCache.set(key, res);
@@ -46,6 +48,29 @@ export class MapService {
     } catch (e) { console.warn("Zyx Maps: could not write the generation cache", e); }
   }
 
+  /** A custom stamp of a map's project: `stamps/<set>/<symbol>.svg` (D8), or null. */
+  async stampSvg(mapPath: string, set: string, symbol: string): Promise<string | null> {
+    const d = this.projectDir(mapPath); const f = this.app.vault.getAbstractFileByPath(`${d ? d + "/" : ""}stamps/${set}/${symbol}.svg`);
+    return f instanceof TFile ? this.app.vault.cachedRead(f) : null;
+  }
+  /** The custom stamps a map uses, for an SVG (export, embeds). */
+  async stampsFor(m: MapModel, mapPath: string): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    for (const f of m.features) if (f.type === "stamp" && f.attrs.set) { const k = f.attrs.set + "/" + (f.attrs.symbol ?? ""); if (!(k in out)) { const t = await this.stampSvg(mapPath, f.attrs.set, f.attrs.symbol ?? ""); if (t) out[k] = t; } }
+    return out;
+  }
+
+  /** A map file by link (`thettana`, `cities/zyx`, a vault path), from a note or another file. */
+  resolve(link: string, from: string): TFile | null {
+    const mc = this.app.metadataCache;
+    for (const l of [link, link.endsWith(".zyxm") ? link : link + ".zyxm"]) { const f = mc.getFirstLinkpathDest(l, from); if (f && f.extension === "zyxm") return f; }
+    const direct = this.app.vault.getAbstractFileByPath(link.endsWith(".zyxm") ? link : link + ".zyxm");
+    if (direct instanceof TFile) return direct;
+    const name = (link.split("/").pop() ?? link).replace(/\.zyxm$/, "");
+    const matches = this.app.vault.getFiles().filter((f) => f.extension === "zyxm" && f.basename === name);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
   /** The map at a path as it is shown: its features with its generated content. Null if there is no such file. */
   async displayModel(path: string): Promise<MapModel | null> {
     const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return null;
@@ -53,8 +78,15 @@ export class MapService {
     const authored = buildModel(parse(text).doc);
     if (authored.level !== "world" && authored.level !== "region") return authored;
     const key = cacheKey(generationText(text), GENERATOR_VERSION);
-    let res = this.memCache.get(key) ?? (await this.readCache(key, path));
-    if (!res) { try { res = await this.generator.generate(authored, () => {}); } catch { return authored; } void this.writeCache(key, res, path); }
+    let res = this.memCache.get(key) ?? null;
+    if (!res) {
+      let p = this.inflight.get(key);
+      if (!p) {
+        p = (async () => { const c = await this.readCache(key, path); if (c) return c; try { const g = await this.generator.generate(authored, () => {}); void this.writeCache(key, g, path); return g; } catch { return null; } })();
+        this.inflight.set(key, p); void p.finally(() => this.inflight.delete(key));
+      }
+      res = await p; if (!res) return authored;
+    }
     this.remember(key, res);
     return withGenerated(authored, res);
   }

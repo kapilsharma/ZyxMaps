@@ -15,7 +15,7 @@ Rules from the ADRs:
 | --- | --- | --- | --- |
 | 5.1 | Note links | Link any feature to a note from the inspector, open it with a click or Ctrl-click on the map, preview it on hover; the note's backlinks list the map; links to notes and between maps follow renames and moves (O3, ADR 0007) | Done |
 | 5.2 | Export | SVG and PNG of the whole map or the area in view; PNG at a chosen width and pixel density (E1, E2) | Done |
-| 5.3 | Embeds | A `zyxmap` code block shows a map, or one area of it, in a note; a click opens the map there; the embed follows changes to the map (O2) | |
+| 5.3 | Embeds | A `zyxmap` code block shows a map, or one area of it, in a note; a click opens the map there; the embed follows changes to the map (O2) | Done |
 | 5.4 | Journey layer | Draw a character's route through its stops; the stops are numbered and link to chapter notes; one panel lists a character's journey across every map of the project (O4, Should) | |
 | 5.5 | Acceptance | Chapter notes of Book 1 linked from Thettana and Zoey Nyxx's city; Zoey's journey across both; a note that embeds both maps; exports of both | |
 
@@ -32,6 +32,8 @@ Rules from the ADRs:
 - **PNG is drawn off screen by the editor's own renderer** (ADR 0003), in tiles of 1024 × 1024 CSS px that are copied into one image, so an 8192 × 4096 PNG does not hit WebGL's limits. Each tile is read back by rendering the scene into a texture (`extract`), not from the screen buffer. Custom stamps are loaded before the first tile.
 - **SVG of an area** (engine `renderSvg(model, { area })`, and `zyxm render --area "x y w h"` on the command line): the viewBox is the area, and only features near it are written (a fifth of the whole map for an area around Zyx).
 - **One map service for the plugin:** the map view's caches and generation moved into a service the whole plugin shares, which gives the map as shown (with its generated content) to the views, their neighbours, export, and (next) embeds.
+- **Embeds** (slice 5.3): a `zyxmap` code block in a note, with `map:` (a link or a path), and optionally `area:` (x y width height in the map's units), `height:` (pixels; else the area's own shape at the note's width) and `names: all`. A mistake shows as a message saying what to write. The map is drawn by the engine as SVG, with its generated content from the shared map service: no WebGL per embed, and the same look as an export of that area. A click opens the map at that area (Ctrl-click: in a new tab); the embed is drawn again when the map's file changes (300 ms after the last change). Two embeds of one map wait for the same generation.
+- **A map link by name follows Obsidian's rules**, as note links do: when two maps in the vault share the name (here the M0 spike's `spike/examples/thettana.zyxm` and the test map), Obsidian picks one, and the embed's caption says which and gives the path to write instead. Inside a project, map links between maps stay project-relative (ADR 0007); an embed lives in a note, which belongs to no project.
 
 ## Results (slice 5.1)
 
@@ -58,3 +60,16 @@ Same check, continued.
 | SVG of the same area | viewBox `980.3 560 479.39 340`, 238 KB, with the names the editor shows there (Zyx, Harrow, King's Road, Mirror Lake, the generated rivers …) |
 | The dialog, from the command, with its defaults ([screenshot](m5-data/export-dialog.png)) | 4096 × 2048 PNG next to the map |
 | Engine tests | 112 pass, incl. an area export (viewBox, only what is near it, the ranks shown at that zoom); the whole-map SVG snapshots are unchanged |
+
+## Results (slice 5.3)
+
+Same check, continued: a note "Book 1/Atlas" in reading view.
+
+| Step | Result |
+| --- | --- |
+| Five `zyxmap` blocks: the world (height 300), the area around Zyx on it, the world by name only, the city, and a map that does not exist | The world, the area (viewBox `1150 560 140 100`, 700 × 500) and the city drawn; the one by name shows the spike's Thettana and says so ("2 maps are called thettana; this is spike/examples/thettana.zyxm. Write its path to choose …"); the last says "no map `nowhere` in this vault" ([screenshot](m5-data/embeds.png)) |
+| A label "Gulf of Zoey" added to Thettana's file, outside Obsidian | Both Thettana embeds are drawn again with it |
+| A click on the area embed | Thettana opens with exactly that area in view (1150–1290 × 560–660) ([screenshot](m5-data/embed-opened.png)) |
+| Engine tests | 113 pass, incl. reading the code block (settings, and a message for each mistake) |
+
+Open point: in an embed of a small area of a world (here about 29 times the world's fit), the world's rivers and roads are wide, since lines scale with the map (Z1, as in an SVG). Names and dots keep their size.

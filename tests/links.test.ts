@@ -46,3 +46,12 @@ test("linking a feature to a note, and unlinking it", async () => {
   const back = (setNote(g, { ...village, appliedEdits: [{ name: "generated.settlement.4", at: "900,800" }] }, null) as { text: string }).text;
   assert.match(back, /edit generated\.settlement\.4\(at="900,800"\)/);
 });
+
+test("the zyxmap code block: a map, an area, a height; mistakes explained", async () => {
+  const { parseEmbed } = await import("../src/engine/embed.ts");
+  assert.deepEqual(parseEmbed("map: [[thettana]]\narea: 1179 602 64 40\nheight: 360px\nnames: all"), { spec: { map: "thettana", area: [1179, 602, 64, 40], height: 360, allNames: true } });
+  assert.deepEqual(parseEmbed("map: TestMaps/Thettana/thettana.zyxm  # the world"), { spec: { map: "TestMaps/Thettana/thettana.zyxm", allNames: false } });
+  assert.match((parseEmbed("area: 1 2 3") as { error: string }).error, /area is "x y width height"/);
+  assert.match((parseEmbed("area: 1 2 3 4") as { error: string }).error, /Say which map/);
+  assert.match((parseEmbed("map: [[x]]\nzoom: 3") as { error: string }).error, /Unknown setting `zoom`/);
+});

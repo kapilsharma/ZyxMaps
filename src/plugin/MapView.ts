@@ -360,6 +360,14 @@ export class MapView extends TextFileView {
     this.cam.fit(0, 0, this.model.width, this.model.height);
     this.renderer?.setFitScale(this.cam.scale);
     this.fitted = true; this.dirty = true;
+    const a = this.pendingArea; this.pendingArea = null;
+    if (a) { this.cam.fit(a[0], a[1], a[0] + a[2], a[1] + a[3]); this.userMoved = true; } // opened from an embed: its area
+  }
+  /** An area to show once the map is drawn (opening it from an embed, M5). */
+  private pendingArea: Area | null = null;
+  showArea(area: Area) {
+    if (this.model && this.renderer && this.fitted) { const { w, h } = this.size(); this.cam.w = w; this.cam.h = h; this.cam.fit(area[0], area[1], area[0] + area[2], area[1] + area[3]); this.userMoved = true; this.dirty = true; }
+    else this.pendingArea = area;
   }
   onResize() {
     if (!this.renderer || !this.hasSize()) return; const { w, h } = this.size();

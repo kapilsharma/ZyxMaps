@@ -5,6 +5,7 @@ import { newProjectFile, projectOf } from "../engine/project.ts";
 import { Generator } from "./generator.ts";
 import { LinkIndex } from "./LinkIndex.ts";
 import { MapService } from "./MapService.ts";
+import { MapEmbed } from "./MapEmbed.ts";
 
 export default class ZyxMapsPlugin extends Plugin {
   generator!: Generator;
@@ -24,6 +25,8 @@ export default class ZyxMapsPlugin extends Plugin {
     // maps in Obsidian's link index (backlinks, graph), and links kept through renames (M5, O3, ADR 0007)
     this.links = new LinkIndex(this); this.links.start();
     this.registerHoverLinkSource("zyx-maps", { display: "Zyx Maps", defaultMod: true });
+    // a map, or an area of it, in a note (M5, O2)
+    this.registerMarkdownCodeBlockProcessor("zyxmap", (source, el, ctx) => { ctx.addChild(new MapEmbed(el, this, source, ctx.sourcePath)); });
 
     this.addCommand({ id: "new-project", name: "New map project", callback: () => new NameModal(this.app, "New map project", "Project name", (n) => void this.newProject(n)).open() });
     const withMap = (fn: (v: MapView) => void) => (checking: boolean) => {
@@ -37,6 +40,13 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "go-up", name: "Go up to the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) v.nav.up(); return true; } });
     this.addCommand({ id: "refresh-inherited", name: "Refresh outlines inherited from the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) void v.refreshInherited(); return true; } });
     this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
+  }
+
+  /** Open a map, at an area of it if given (from an embed). */
+  async openMap(file: TFile, area: [number, number, number, number] | undefined, newTab: boolean) {
+    const leaf = this.app.workspace.getLeaf(newTab ? "tab" : false);
+    await leaf.openFile(file);
+    if (area && leaf.view instanceof MapView) leaf.view.showArea(area);
   }
 
   /** ADR 0007: a project is a folder with `<name>.zyxmaps` and a root world map. */
