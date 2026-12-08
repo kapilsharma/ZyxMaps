@@ -51,7 +51,7 @@ try {
   const text = read(MAP)
     .replace(/"A large continent in the north, and a few islands around it\."/, '"Two continents, east and west, divided by a narrow sea."\n  "The western land is cold and mountainous; the eastern one green and warm."')
     .replace(/heartland is landmass\(name="Eldmoor", size=large, region=north\)/, 'heartland is landmass(name="Eldmoor", size=large, region=west)\n  varra is landmass(name="Varra", size=large, region=east)\n  peaks is mountain-range(name="The Grey Teeth", on=heartland, height=high)')
-    .replace(/generate landmass\(count=4, size=small\)/, "generate landmass(count=2, size=small)");
+    .replace(/generate landmass\(count=4\)/, "generate landmass(count=2, size=small)");
   await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; e.dispatch({ changes: { from: 0, to: e.state.doc.length, insert: ${JSON.stringify(text)} } });`);
   await sleep(600); await c.eval(`window.__v.setMode('map')`);
   await waitFor(async () => (await state()).land >= 4, 20000); await sleep(1500);
@@ -155,7 +155,9 @@ try {
   // by the drag (once, not twice), and everything that was on it moves with it.
   const moveAndCheck = async (id) => {
     const snap = await c.eval(`const v = window.__v, fs = v.model.features; const l = fs.find(f => f.id === '${id}'); const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
-      const on = fs.filter(f => f !== l && f.type !== 'landmass' && f.kind !== 'none' && f.section !== 'inherited' && (f.kind === 'point' ? inside(f.points[0], f.points[1], l.points) : inside(f.points[0], f.points[1], l.points))).map(f => ({ id: f.id, x: f.points[0], y: f.points[1] }));
+      // what is on it, not on other land it was moved over (another land's towns rightly stay where they are)
+      const onOther = (f) => fs.some(o => o !== l && o.type === 'landmass' && o.kind === 'area' && inside(f.points[0], f.points[1], o.points));
+      const on = fs.filter(f => f !== l && f.type !== 'landmass' && f.kind !== 'none' && f.section !== 'inherited' && inside(f.points[0], f.points[1], l.points) && !onOther(f)).map(f => ({ id: f.id, x: f.points[0], y: f.points[1] }));
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < l.points.length; i += 2) { x0 = Math.min(x0, l.points[i]); x1 = Math.max(x1, l.points[i]); y0 = Math.min(y0, l.points[i + 1]); y1 = Math.max(y1, l.points[i + 1]); }
       const cand = []; for (let gx = 1; gx < 12; gx++) for (let gy = 1; gy < 12; gy++) { const x = x0 + (x1 - x0) * gx / 12, y = y0 + (y1 - y0) * gy / 12; if (inside(x, y, l.points)) cand.push([x, y]); }
       return { p0: [l.points[0], l.points[1]], on, box: [x0, y0, x1, y1], cand };`);

@@ -1,0 +1,9 @@
+{
+  "_": "Managed by Zyx Maps. Edit the .zyxm maps, not this file.",
+  "zyxmaps": 1,
+  "id": "ed7d051e7b2c9c15",
+  "name": "Velli",
+  "root": "velli.zyxm",
+  "units": "1 unit = 10 km",
+  "style": "atlas"
+}

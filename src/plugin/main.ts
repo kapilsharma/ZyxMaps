@@ -111,7 +111,7 @@ intent:
 terrain is layer():
   # Land you care about, by name. Without points, the generator places it; region says where.
   heartland is landmass(name="${name}", size=large, region=north)
-  generate landmass(count=4, size=small)
+  generate landmass(count=4)
   generate forest(count=10)
 
 water is layer():

@@ -263,3 +263,36 @@ test("worker: runGeneration reports progress for every step, then the result", a
   assert.deepEqual(steps, ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "settlements", "roads", "names", "relief"]);
   assert.equal(msgs.at(-1)!.type, "done");
 });
+
+// owner feedback (2026-12-08): "the islands are mostly circular, and nearly equal"
+test("generated islands differ in size and are not round", () => {
+  const world = (seed: number) => `---\nzyxm: 0.1\nname: Isles\nlevel: world\nseed: ${seed}\nsize: 4096 x 2048\n---\nterrain is layer():\n  heartland is landmass(name="Heart", size=large, region=north)\n  generate landmass(count=6)\n`; // as a new project starts
+  for (const seed of [3, 48213]) {
+    const m = buildModel(parse(world(seed)).doc); const mm = withGenerated(m, generate(m));
+    const isles = mm.features.filter((f) => f.type === "landmass" && f.section === "generated");
+    assert.ok(isles.length >= 4, `${isles.length} islands`);
+    const area = (p: number[]) => { let a = 0; for (let k = 0; k < p.length; k += 2) { const j = (k + 2) % p.length; a += p[k] * p[j + 1] - p[j] * p[k + 1]; } return Math.abs(a) / 2; };
+    const areas = isles.map((f) => area(f.points)).sort((a, b) => a - b);
+    assert.ok(areas[areas.length - 1] > 2.5 * areas[0], `sizes vary (seed ${seed}): ${areas.map(Math.round).join(", ")}`);
+    // elongation: the ratio of the outline's principal axes (1 for a circle)
+    const stretch = (p: number[]) => {
+      const n = p.length / 2; let mx = 0, my = 0; for (let k = 0; k < p.length; k += 2) { mx += p[k] / n; my += p[k + 1] / n; }
+      let xx = 0, yy = 0, xy = 0; for (let k = 0; k < p.length; k += 2) { const dx = p[k] - mx, dy = p[k + 1] - my; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
+      const tr = xx + yy, det = xx * yy - xy * xy, d = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+      return Math.sqrt((tr / 2 + d) / Math.max(1e-9, tr / 2 - d));
+    };
+    // before (round islands) the mean was 1.08–1.12; now about 1.25–1.55
+    const s = isles.map((f) => stretch(f.points)), mean = s.reduce((x, y) => x + y, 0) / s.length;
+    assert.ok(mean > 1.2, `islands are longer than wide on the whole (seed ${seed}): ${s.map((x) => x.toFixed(2)).join(", ")}`);
+  }
+});
+
+test("a town asked for on a lake shore gets a lake, whatever the seed", async () => {
+  const { findCell, neighbours: nb } = await import("../src/engine/generate/graph.ts");
+  const text = fs.readFileSync(path.join(TM, "Intent/intent-world.zyxm"), "utf8");
+  for (const seed of [5, 9, 17]) {
+    const m = buildModel(parse(text.replace(/^seed: \d+/m, `seed: ${seed}`)).doc); const g = generate(m); const mm = withGenerated(m, g);
+    const h = mm.features.find((f) => f.id === "harrow")!; const c = findCell(g.graph, h.points[0], h.points[1]);
+    assert.ok([...nb(g.graph, c)].some((q) => g.water.lake[q]), `Harrow is next to a lake (seed ${seed})`);
+  }
+});

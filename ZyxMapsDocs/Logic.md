@@ -14,11 +14,11 @@ A map's text says what the map must have: land you drew, places you named, and `
 
 The text is parsed, checked, and turned into a list of features: what you drew (with points), what you named without points (the generator places these), and the `generate` lines.
 
-| What | Where |
-| --- | --- |
-| Parse the text | [parser.ts](../src/engine/format/parser.ts) |
-| Check it: types, attributes, problem codes | [validator.ts](../src/engine/format/validator.ts) |
-| Build the list of features | `buildModel` in [map.ts](../src/engine/model/map.ts) |
+| What                                       | Where                                                |
+| ------------------------------------------ | ---------------------------------------------------- |
+| Parse the text                             | [parser.ts](../src/engine/format/parser.ts)          |
+| Check it: types, attributes, problem codes | [validator.ts](../src/engine/format/validator.ts)    |
+| Build the list of features                 | `buildModel` in [map.ts](../src/engine/model/map.ts) |
 
 ## 2. World and region maps
 
@@ -27,13 +27,13 @@ The text is parsed, checked, and turned into a list of features: what you drew (
 1. **The grid.** The map is cut into a few thousand irregular cells (a Voronoi diagram). Every later step works on these cells. The approach follows Azgaar's Fantasy Map Generator (MIT). → [graph.ts](../src/engine/generate/graph.ts)
 2. **Height.** Each cell gets a height.
    - A starting pattern is chosen from the intent words: continents, an archipelago, or one continent.
-   - Each landmass you asked for is raised as a group of hills at its `region`, with its `size` and `shape`. Where two of them meet, a strait is cut, so they stay separate.
+   - Each landmass you asked for is raised as a group of hills at its `region`, with its `size` and `shape`: a stretched core at a random angle with lobes around it and a bay or two cut in, unless the shape says otherwise (a chain, an arc, a cluster). Its size varies a little, and `generate landmass` without a size mixes sizes. Where two of them meet, or join through the starting pattern's land, a strait is cut, so each keeps its own outline.
    - Land you drew is kept exactly as drawn. A world drawn mostly by hand gets no land of its own.
    → [heightmap.ts](../src/engine/generate/heightmap.ts), and `generateTerrain` in pipeline.ts
 3. **Coasts and lakes.** Cells above sea level become the land's outlines. Water enclosed by land becomes a lake. → [coast.ts](../src/engine/generate/coast.ts)
 4. **Mountain ranges** you asked for (`mountain-range(on=...)`) are raised as ridges along their land, kept inland.
 5. **Climate.** Temperature follows the latitude: cold at the top and bottom of the map, hot in the middle. Rain comes from the winds and falls on the mountains' windward side. → [climate.ts](../src/engine/generate/climate.ts)
-6. **Rivers** flow downhill from wet high ground to the sea, growing as they gather water. Rivers you drew are carved in first, so generated ones join them. A river named without points takes the best matching generated one. → [rivers.ts](../src/engine/generate/rivers.ts)
+6. **Rivers** flow downhill from wet high ground to the sea, growing as they gather water. Rivers you drew are carved in first, so generated ones join them. A town asked for on a lake shore (`place=lake-shore`) on land you named gets a basin dug in that land's lowlands first, so there is a lake to stand by. A river named without points takes the best matching generated one. → [rivers.ts](../src/engine/generate/rivers.ts)
 7. **Biomes and forests.** Each cell gets a biome (taiga, grassland, desert and so on) from its temperature, rain and height. Connected forest cells become forests. Forests you drew are kept and set the biome under them. → [biomes.ts](../src/engine/generate/biomes.ts)
 8. **Cultures.** Each region of land gets a culture, chosen by the climate of its homeland: *aurelic*, *northern*, *steppe*, *isles*, *desert* or *sylvan*. → [cultures.ts](../src/engine/generate/cultures.ts)
 9. **Settlements.** Your named places go first, where their hints say (`on=`, `near=`, `place=river-mouth`, `region=`). The rest go on the best cells (by rivers, coasts and flat ground), spaced apart, with a capital for each culture. → [settlements.ts](../src/engine/generate/settlements.ts)

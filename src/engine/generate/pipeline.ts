@@ -21,7 +21,7 @@ import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.3.1";
+export const GENERATOR_VERSION = "zyx-gen 0.4.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -54,6 +54,8 @@ const REGION: Record<string, [number, number]> = {
   equator: [50, 50], "far-north": [50, 8], "far-south": [50, 92],
 };
 const SIZE: Record<string, number> = { tiny: 3, small: 7, medium: 12, large: 17, huge: 24 };
+/** Sizes for `generate landmass` without a size: mostly small, some tiny, a few medium. */
+const SIZE_MIX = ["tiny", "tiny", "small", "small", "small", "medium"];
 export const RANGE_HEIGHT: Record<string, number> = { low: 15, medium: 25, high: 35, towering: 48 };
 
 /** The intent words the generator reads (for messages; see templateFor). */
@@ -95,12 +97,12 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
   const reqs: Req[] = requests.map((f) => ({ id: f.id, shape: f.attrs.shape ?? "round", region: f.attrs.region, size: f.attrs.size ?? "medium" }));
   for (const gl of m.generate.filter((x) => x.type === "landmass")) {
     const count = Math.max(0, Math.min(50, Number(gl.attrs.count ?? 1)));
-    for (let k = 0; k < count; k++) reqs.push({ id: null, shape: gl.attrs.shape ?? "round", region: gl.attrs.region, size: gl.attrs.size ?? "small" });
+    for (let k = 0; k < count; k++) reqs.push({ id: null, shape: gl.attrs.shape ?? "round", region: gl.attrs.region, size: gl.attrs.size ?? SIZE_MIX[Math.floor(rnd() * SIZE_MIX.length)] });
   }
   const centres: [number, number, number][] = [];
   const layers = reqs.map((q) => {
     const layer = new Float32Array(g.n);
-    const r = SIZE[q.size] ?? 12;
+    const r = (SIZE[q.size] ?? 12) * between(rnd, 0.9, 1.12); // no two the same size, and never past the next size
     let [cx, cy] = REGION[q.region ?? ""] ?? [NaN, NaN];
     if (q.region === "north" || q.region === "far-north") cy = Math.max(cy, 6 + r * aspect * 0.5); // keep big northern land on the map
     if (Number.isNaN(cx)) { // no region: somewhere clear of the land placed so far
@@ -114,19 +116,39 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
     }
     centres.push([cx, cy, r]);
     const hills: [number, number, number, number][] = []; // x %, y %, height, radius % of width
+    const bays: [number, number, number, number][] = []; // the same, cut out of the land
+    // offsets are in % of the map width on both axes (1 % of the width is `aspect` % of the height)
+    // (kept inside the map, so land asked for near an edge is not lost off it)
+    const at = (u: number, v: number): [number, number] => [Math.max(4, Math.min(96, cx + u)), Math.max(6, Math.min(94, cy + v * aspect))];
+    const turn = between(rnd, 0, 2 * Math.PI);
+    const rot = (u: number, v: number, a = turn): [number, number] => [u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)];
+    const count = (a: number, b: number) => Math.floor(between(rnd, a, b + 1));
     if (q.shape === "crescent") {
       const rr = r * 0.7, ry = rr * aspect * 0.8; // keep the whole arc inside the map, near its region
       cy = Math.max(6 + ry, Math.min(94 - ry, cy));
       for (let a2 = 40; a2 <= 320; a2 += 12) { const t2 = (a2 * Math.PI) / 180; const w = Math.sin(((a2 - 40) / 280) * Math.PI); hills.push([cx + rr * Math.cos(t2), cy + ry * Math.sin(t2), 30 + 12 * w, r * (0.07 + 0.09 * w)]); }
-    } else if (q.shape === "long") {
-      for (let k = -3; k <= 3; k++) hills.push([cx + k * r * 0.4, cy + between(rnd, -1.5, 1.5), 34, r * 0.28]);
+    } else if (q.shape === "long") { // a chain of hills, tilted up to about 35°, thicker in some places
+      const tilt = between(rnd, -0.6, 0.6);
+      for (let k = -3; k <= 3; k++) hills.push([...at(...rot(k * r * 0.4, between(rnd, -0.12, 0.12) * r, tilt)), between(rnd, 30, 38), r * between(rnd, 0.22, 0.34)]);
     } else if (q.shape === "archipelago") {
       for (let k = 0; k < 9; k++) hills.push([cx + between(rnd, -r * 1.3, r * 1.3), cy + between(rnd, -r, r), 30, r * between(rnd, 0.07, 0.14)]);
-    } else {
-      hills.push([cx, cy, 45, r * 0.7]);
-      for (let k = 0; k < 4; k++) hills.push([cx + between(rnd, -r / 2, r / 2), cy + between(rnd, -r / 2, r / 2) * aspect, 30, r * 0.35]);
+    } else if (q.shape === "peninsula") { // broad at its base, narrowing to a point, in any direction
+      for (let k = 0; k < 6; k++) hills.push([...at(...rot(-r + k * r * 0.38, between(rnd, -0.1, 0.1) * r)), 40 - k * 2, r * (0.42 - k * 0.05)]);
+    } else { // round, island, ragged: a stretched core with lobes around it, and bays cut into it
+      const ragged = q.shape === "ragged";
+      const e = between(rnd, 1.3, 2.3); // how much longer than wide
+      for (let k = -1; k <= 1; k++) hills.push([...at(...rot(k * r * 0.35 * (e - 0.8), 0)), k ? 34 : 40, r * 0.42]); // the core, along its length
+      for (let k = count(ragged ? 8 : 4, ragged ? 11 : 6); k > 0; k--) {
+        const a = between(rnd, 0, 2 * Math.PI), d = r * between(rnd, 0.35, ragged ? 0.95 : 0.8);
+        hills.push([...at(...rot(d * Math.cos(a) * e, (d * Math.sin(a)) / e)), between(rnd, 24, 36), r * between(rnd, ragged ? 0.14 : 0.22, ragged ? 0.3 : 0.42)]);
+      }
+      for (let k = count(ragged ? 3 : 0, ragged ? 5 : 2); k > 0; k--) {
+        const a = between(rnd, 0, 2 * Math.PI), d = r * between(rnd, 0.7, 1.0);
+        bays.push([...at(...rot(d * Math.cos(a) * e, (d * Math.sin(a)) / e)), between(rnd, 18, 28), r * between(rnd, 0.12, 0.22)]);
+      }
     }
     for (const [x, y, height, rad] of hills) applySteps(g, layer, [{ op: "hill", count: [1, 1], height: [height, height * 1.1], x: [x, x], y: [y, y], radius: rad }], rnd, seed);
+    for (const [x, y, height, rad] of bays) applySteps(g, layer, [{ op: "pit", count: [1, 1], height: [height, height * 1.1], x: [x, x], y: [y, y], radius: rad }], rnd, seed);
     return layer;
   });
   const owner = new Int16Array(g.n).fill(-1);
@@ -170,6 +192,25 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
   return { inside, seeds, handDrawn };
 }
 
+/**
+ * Landmasses asked for by name that still touch (through the starting pattern's land, or because they
+ * lie close) are cut apart by a strait, so each keeps an outline of its own. Every land cell joins the
+ * nearest requested land, by steps over land; a cell next to land of an earlier request becomes sea.
+ */
+function separateRequests(g: CellGraph, h: Float32Array, seeds: Map<string, number>, inside: Uint8Array) {
+  const starts = [...seeds.values()].filter((c) => h[c] >= SEA_LEVEL && !inside[c]);
+  if (starts.length < 2) return;
+  const own = new Int32Array(g.n).fill(-1); const queue: number[] = [];
+  starts.forEach((c, k) => { if (own[c] < 0) { own[c] = k; queue.push(c); } });
+  for (let head = 0; head < queue.length; head++) {
+    const c = queue[head];
+    for (const q of neighbours(g, c)) if (own[q] < 0 && h[q] >= SEA_LEVEL && !inside[q]) { own[q] = own[c]; queue.push(q); }
+  }
+  const cut: number[] = [];
+  for (let i = 0; i < g.n; i++) if (own[i] > 0) for (const q of neighbours(g, i)) if (own[q] >= 0 && own[q] < own[i]) { cut.push(i); break; }
+  for (const i of cut) h[i] = SEA_LEVEL - 1;
+}
+
 export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const timings: Record<string, number> = {};
   const steps = ["graph", "terrain", "coasts", "ranges", "climate", "rivers", "biomes", "settlements", "roads", "names", "relief"];
@@ -182,6 +223,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const h = new Float32Array(g.n);
   const { inside, seeds, handDrawn } = generateTerrain(m, g, seed, randomFor(seed, "terrain"), h);
   for (let i = 0; i < g.n; i++) if (g.border[i] && !inside[i]) h[i] = Math.min(h[i], SEA_LEVEL - 5); // no land at the map edge
+  separateRequests(g, h, seeds, inside);
   lap("terrain", 1);
   // coasts: generated land (not drawn), with enclosed water filled; lakes separately
   const water = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) water[i] = h[i] < SEA_LEVEL ? 1 : 0;
@@ -240,6 +282,26 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     for (let k = 0; k + 3 < p.length; k += 2) {
       const steps2 = Math.max(1, Math.ceil(Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) / (g.spacing / 2)));
       for (let t = 0; t <= steps2; t++) { const c = findCell(g, p[k] + ((p[k + 2] - p[k]) * t) / steps2, p[k + 1] + ((p[k + 3] - p[k + 1]) * t) / steps2); if (h[c] >= SEA_LEVEL) { drawnRiver[c] = 1; h[c] = Math.max(SEA_LEVEL + 0.5, h[c] - 3); } }
+    }
+  }
+  // a town that asks for a lake shore on named land gets a lake to stand by: lakes otherwise form only
+  // where the relief happens to hold one. A small basin is dug in the land's lowlands, as near its
+  // heart as will hold water, before water is traced, so the water step fills it as a lake.
+  for (const f of m.features) {
+    if (f.type !== "settlement" || f.kind !== "none" || f.attrs.place !== "lake-shore") continue;
+    const c0 = seeds.get(f.attrs.on ?? ""); if (c0 === undefined) continue;
+    // the land's cells, nearest its heart first; a lake in its lowlands, where a town can stand
+    const seen = new Uint8Array(g.n); seen[c0] = 1; const near = [c0];
+    for (let k = 0; k < near.length && near.length < 6000; k++) for (const q of neighbours(g, near[k])) if (!seen[q] && h[q] >= SEA_LEVEL) { seen[q] = 1; near.push(q); }
+    const low = (c: number) => h[c] >= SEA_LEVEL + 4 && h[c] <= SEA_LEVEL + 18;
+    const order = [...near.filter(low), ...near.filter((c) => !low(c))];
+    for (const c of order) {
+      const basin = new Set([c, ...neighbours(g, c)]);
+      let rimLow = Infinity; for (const b of basin) for (const q of neighbours(g, b)) if (!basin.has(q)) rimLow = Math.min(rimLow, h[q]);
+      const floor = Math.max(SEA_LEVEL + 0.5, rimLow - 4);
+      if (rimLow - floor < 2) continue; // too close to the sea here
+      for (const b of basin) h[b] = Math.min(h[b], floor);
+      break;
     }
   }
   const genRivers = m.generate.find((x) => x.type === "river");

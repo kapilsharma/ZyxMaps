@@ -60,7 +60,7 @@ intent:
 
 terrain is layer():
   heartland is landmass(name="Eldmoor", size=large, region=north)
-  generate landmass(count=4, size=small)
+  generate landmass(count=4)
   generate forest(count=10)
 
 water is layer():
@@ -73,7 +73,7 @@ political is layer():
 
 - **The part between the `---` lines** is the map's header: its name, its level (a world), its **seed**, and its size.
 - **`intent:`** holds sentences that say what the world should be like.
-- **The layers** (`terrain`, `water`, `political`) group what is on the map. `heartland is landmass(...)` asks for a continent called Eldmoor, in the north. `capital is settlement(...)` asks for a capital on it. The `generate` lines ask for more of something: 4 small islands, 10 forests, 30 rivers, 30 villages.
+- **The layers** (`terrain`, `water`, `political`) group what is on the map. `heartland is landmass(...)` asks for a continent called Eldmoor, in the north. `capital is settlement(...)` asks for a capital on it. The `generate` lines ask for more of something: 4 islands (of mixed sizes, as no size is given), 10 forests, 30 rivers, 30 villages.
 - Lines starting with `#` are comments, notes for you that the map ignores.
 
 Nothing here has coordinates. Everything was placed by the generator. Press **</>** again to go back to the map.

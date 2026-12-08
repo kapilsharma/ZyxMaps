@@ -45,6 +45,8 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 - **Plugin review rules:** no `innerHTML`, no direct `element.style` (use `setCssStyles`/`setCssProps`), no `console.log`, no default hotkeys.
 - **GPL:** do not use or paraphrase Watabou's TownGeneratorOS or other GPL generators. Azgaar's generator is MIT; credit it where an idea is used.
 
+- **A change to terrain changes every unlocked map**, the tutorial's Eldmoor (seed 48213) included. Bump `GENERATOR_VERSION`, run the tests over several seeds rather than one (a test that passed by the luck of one seed, like a lake being there, will break), and look at a few renders.
+
 ## Owner decisions not yet in an ADR
 
 - **Line widths and scale:** lines should get thinner as you zoom out. A river or road that is a line on the world should gain real width and shape at city level, such as a rounded delta where a river meets the sea. These are for later (2026-12-08).

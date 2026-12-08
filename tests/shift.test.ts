@@ -181,3 +181,19 @@ test("merging the same file twice shifts once (the view merges again when genera
   carried(k0, b, kept.id, [120, 60]);
   cached = null;
 });
+
+test("an island moved over other land leaves that land's places where they are", () => {
+  const before = shown(WORLD);
+  const { land } = island(before);
+  const capital = before.features.find((f) => f.id === "capital")!;
+  const [ix, iy] = centre(land);
+  const dx = Math.round(capital.points[0] - ix), dy = Math.round(capital.points[1] - iy); // the island's middle onto the capital
+  let t = (moveLand(WORLD, land, before.features, dx, dy) as { text: string }).text;
+  let m = shown(t);
+  assert.deepEqual(m.features.find((f) => f.id === "capital")!.points, capital.points, "the capital did not move");
+  // and moving the island again takes only its own places along
+  const moved = m.features.find((f) => f.id === land.id)!;
+  t = (moveLand(t, moved, m.features, -dx, -dy) as { text: string }).text; m = shown(t);
+  assert.deepEqual(m.features.find((f) => f.id === "capital")!.points, capital.points, "still not, after a second move");
+  assert.ok(Math.abs(centre(m.features.find((f) => f.id === land.id)!)[0] - ix) < 1e-6, "the island is back");
+});

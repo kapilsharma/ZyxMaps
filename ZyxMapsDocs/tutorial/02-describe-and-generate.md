@@ -79,6 +79,31 @@ For example, to make the sea between the continents wide and empty:
 - **Wide:** the continents are `region=west` and `region=east`. Make them smaller (`size=medium`) and the sea between them grows. Or put them in opposite corners: `region=northwest` and `region=southeast`.
 - **No islands in between:** delete the line `generate landmass(count=2, size=small)`. The generator then makes only the land you asked for.
 
+### Islands of different sizes and shapes
+
+The intent can't set the size of islands; their lines can. A `generate landmass` line without `size=` mixes sizes (mostly small, some tiny, a few medium). With `size=`, all its islands are about that size. For a mix you choose, use several lines:
+
+```text
+  generate landmass(count=1, size=medium)
+  generate landmass(count=2, size=small, shape=long)
+  generate landmass(count=3, size=tiny)
+```
+
+For an island that matters to your story, name it, and give it its own size, shape and place:
+
+```text
+  rhythwen is landmass(name="Rhythwen", size=medium, shape=long, region=southeast)
+```
+
+- **Sizes**, from small to large: `tiny`, `small`, `medium`, `large`, `huge`.
+- **Shapes:**
+  - `round` (the default) is longer than wide, with lobes and a bay or two;
+  - `ragged` has more lobes and bays;
+  - `long` is a chain;
+  - `peninsula` is broad at one end and narrows to a point;
+  - `crescent` is an arc;
+  - `archipelago` is a cluster of islets.
+
 ### Let an AI change the lines for you
 
 When you would rather write sentences than lines, let an AI assistant do the translating:

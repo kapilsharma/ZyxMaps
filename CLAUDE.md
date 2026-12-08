@@ -56,4 +56,4 @@ tools/              bench harness, zyxm CLI
 - Keep `src/engine/` free of Obsidian imports.
 - Test maps for every milestone: Thettana (world) and Zoey Nyxx's city (city and district).
 - Every change to a feature, tool, command, key or default updates the tutorial (`ZyxMapsDocs/tutorial/`, and `tools.md`) in the same change; then run `node tools/bench/tutorial-check.mjs`, which walks it in Obsidian and refreshes its screenshots.
-- The project is AI-generated and human-guided, and shared that way on GitHub. Claude may commit its work without asking (end messages with the Co-Authored-By line). Ask before pushing, merging into `main` or anything else outward-facing.
+- The project is AI-generated and human-guided, and shared that way on GitHub. Claude does not commit: it leaves its changes in the working tree, and the owner tests them and commits when they work. Claude never creates git tags. Ask before pushing, merging into `main` or anything else outward-facing. Updates to the tutorial, docs and memory still come with every change.

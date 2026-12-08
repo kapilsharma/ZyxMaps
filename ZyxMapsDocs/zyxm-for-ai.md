@@ -51,19 +51,19 @@ scale: 1 unit = 10 km
 ---
 ```
 
-| Key | Required | Value |
-| --- | --- | --- |
-| `zyxm` | yes | Format version: `0.1` |
-| `name` | yes | The map's name |
-| `level` | yes | `world`, `region`, `city` or `district` |
-| `seed` | yes | Any whole number. The same seed and file always give the same map; change it for another map from the same text |
-| `size` | yes | `width x height` in map units. A world is typically `4096 x 2048`, a city `2560 x 1600`. Every coordinate in the file is in these units, from `0,0` at the top left |
-| `scale` | no | Free text, like `1 unit = 10 km` |
-| `parent` | child maps | The parent map: `[[thettana]]` (see [child maps](#9-child-maps-regions-cities-districts)) |
-| `area` | child maps | This map's area on the parent, `"x y width height"` in the parent's units |
-| `style` | no | `atlas` or `parchment` (see [styles](#11-styles)) |
-| `generation` | no | `locked`: the generated part comes from the snapshot file next to the map, `<map>.locked.json`, not from the generator (see [locked maps](#locked-maps)) |
-| `description`, `author`, `license`, `tags` | no | Free text |
+| Key                                        | Required   | Value                                                                                                                                                               |
+| ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zyxm`                                     | yes        | Format version: `0.1`                                                                                                                                               |
+| `name`                                     | yes        | The map's name                                                                                                                                                      |
+| `level`                                    | yes        | `world`, `region`, `city` or `district`                                                                                                                             |
+| `seed`                                     | yes        | Any whole number. The same seed and file always give the same map; change it for another map from the same text                                                     |
+| `size`                                     | yes        | `width x height` in map units. A world is typically `4096 x 2048`, a city `2560 x 1600`. Every coordinate in the file is in these units, from `0,0` at the top left |
+| `scale`                                    | no         | Free text, like `1 unit = 10 km`                                                                                                                                    |
+| `parent`                                   | child maps | The parent map: `[[thettana]]` (see [child maps](#9-child-maps-regions-cities-districts))                                                                           |
+| `area`                                     | child maps | This map's area on the parent, `"x y width height"` in the parent's units                                                                                           |
+| `style`                                    | no         | `atlas` or `parchment` (see [styles](#11-styles))                                                                                                                   |
+| `generation`                               | no         | `locked`: the generated part comes from the snapshot file next to the map, `<map>.locked.json`, not from the generator (see [locked maps](#locked-maps))            |
+| `description`, `author`, `license`, `tags` | no         | Free text                                                                                                                                                           |
 
 ## 4. Sections and layers
 
@@ -85,13 +85,13 @@ overrides:
   edit generated.settlement.12(at="1702,655", name="Saltby")
 ```
 
-| Section | Holds |
-| --- | --- |
-| `intent:` | What the map should be, one quoted line each. The generator reads words in it: `archipelago`/`islands`/`isles` (without `continent`) gives an island world; `pangea`/`supercontinent`/`one continent` gives one landmass. Everything else is for people and for you: say what the map is for. |
-| `name is layer():` | A group of features. Layers keep a map readable: terrain, water, political, labels, story. `locked=yes` makes the plugin's tools leave the layer alone. |
-| `overrides:` | Changes to generated or inherited features: `edit` and `delete`. See [overrides](#8-overrides-changing-generated-features). |
-| `inherited(...)` | Outlines copied from the parent map; a child map gets it from the plugin. Never edit it by hand. See [child maps](#9-child-maps-regions-cities-districts). |
-| `generated:` | Generated features the author chose to keep as drawn (the plugin writes it). |
+| Section            | Holds                                                                                                                                                                                                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intent:`          | What the map should be, one quoted line each. The generator reads words in it: `archipelago`/`islands`/`isles` (without `continent`) gives an island world; `pangea`/`supercontinent`/`one continent` gives one landmass. Everything else is for people and for you: say what the map is for. |
+| `name is layer():` | A group of features. Layers keep a map readable: terrain, water, political, labels, story. `locked=yes` makes the plugin's tools leave the layer alone.                                                                                                                                       |
+| `overrides:`       | Changes to generated or inherited features: `edit` and `delete`. See [overrides](#8-overrides-changing-generated-features).                                                                                                                                                                   |
+| `inherited(...)`   | Outlines copied from the parent map; a child map gets it from the plugin. Never edit it by hand. See [child maps](#9-child-maps-regions-cities-districts).                                                                                                                                    |
+| `generated:`       | Generated features the author chose to keep as drawn (the plugin writes it).                                                                                                                                                                                                                  |
 
 `submap(...)` lines must be at the top level, never inside a layer. Features can also stand outside any layer, at the top level. A layer with nothing in it is written without its colon: `story is layer(locked=yes)`. With a colon, it must have a block.
 
@@ -137,11 +137,11 @@ What each level generates:
 | `district` | Nothing yet: draw it, on top of what it inherits from its city. |
 
 Attributes the generator reads:
-- **Landmasses:** `shape` (round, long, crescent, ragged, archipelago, peninsula, island), `size` (tiny … huge) and `region` (north, far-south, equator, center…: where on the map).
+- **Landmasses:** `shape` (round, long, crescent, ragged, archipelago, peninsula, island), `size` (tiny … huge) and `region` (north, far-south, equator, center…: where on the map). No two come out exactly the same size, and each lies at its own angle. `round` (the default) and `island` are a stretched core with lobes and a bay or two; `ragged`, more lobes and bays; `long`, a chain; `peninsula`, broad at one end and narrowing to a point; `crescent`, an arc; `archipelago`, a cluster of islets. `generate landmass` without `size=` mixes sizes (mostly small, some tiny, a few medium); give `size=` to make them all one size.
 - **Mountain ranges:** `on=` a landmass, and `height`.
 - **Forests:** `on=` and `kind`.
 - **Rivers:** `from=` (a mountain range or another feature) and `to=` (a sea).
-- **Settlements:** `kind`, and the placement attributes `on=`, `near=`, `place` (river-mouth, coast, lake-shore, crossroads, valley, hill, pass, island, plain, river-bank) and `region`.
+- **Settlements:** `kind`, and the placement attributes `on=`, `near=`, `place` (river-mouth, coast, lake-shore, crossroads, valley, hill, pass, island, plain, river-bank) and `region`. With `place=lake-shore` and `on=` a landmass you named without points, the generator digs a lake on that land for it to stand by.
 - **Roads:** `from=` and `to=` (settlement names).
 - **City districts:** `kind`, and a `hint` in words: north bank, south bank, east bank, west bank, river mouth, harbour, coast, between the bridges, centre, edge. Other words are ignored without a warning. Districts never spread across a river; cells inside the wall that no district reaches become wards of their own, so a city may have a few more districts than `count=` asks for. A city map has no relief: for a hill, draw the district and put a `stamp(symbol=hill)` on it.
 - **City walls:** `gates`. The generator places the wall around the city's middle and around every district you drew; its `hint` is not read. To decide where it runs, draw it: a line that may stay open where it meets a river or the coast.
