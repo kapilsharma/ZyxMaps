@@ -11,12 +11,17 @@ export function parseShift(v: string | undefined): [number, number] | null {
   return m ? [+m[1], +m[2]] : null;
 }
 
-/** Whether a feature lies on a land outline: a point inside it; a line, area or group with most points inside. */
+/**
+ * Whether a feature lies on a land outline: a point inside it; an area or group with most points inside;
+ * a line (river, road) that starts inside or has a third of its points inside, since a river often
+ * runs on past the coast to its mouth.
+ */
 export function onLand(f: Feature, outline: number[]): boolean {
   const p = f.points; const n = p.length / 2; if (!n || outline.length < 6) return false;
   if (f.type === "label" && f.attrs.x !== undefined) return pointInPolygon(+f.attrs.x, +f.attrs.y, outline);
   if (f.kind === "point") return pointInPolygon(p[0], p[1], outline);
   let inside = 0; for (let i = 0; i < p.length; i += 2) if (pointInPolygon(p[i], p[i + 1], outline)) inside++;
+  if (f.kind === "line") return pointInPolygon(p[0], p[1], outline) || inside * 3 >= n;
   return inside * 2 > n;
 }
 
@@ -57,7 +62,21 @@ export function applyShifts(features: Feature[], generated: (f: Feature) => bool
       }
     }
   }
-  return polys && terrain ? { ...terrain, polys } : terrain;
+  if (!polys || !terrain || !moved) return terrain;
+  // moved cells are drawn last, so the sea cells where the land now lies never cover them
+  const order: number[] = []; const n = terrain.starts.length - 1;
+  for (let c = 0; c < n; c++) if (!moved[c]) order.push(c);
+  for (let c = 0; c < n; c++) if (moved[c]) order.push(c);
+  const starts = new Int32Array(n + 1), out = new Float32Array(polys.length), height = new Float32Array(n);
+  const biome = terrain.biome ? new Uint8Array(n) : undefined;
+  let at = 0;
+  order.forEach((c, k) => {
+    const a = terrain.starts[c], b = terrain.starts[c + 1];
+    starts[k] = at; out.set(polys.subarray(a, b), at); at += b - a;
+    height[k] = terrain.height[c]; if (biome) biome[k] = terrain.biome![c];
+  });
+  starts[n] = at;
+  return { ...terrain, starts, polys: out, height, biome };
 }
 
 /** Points as the generator and overrides placed them: shown points less the land's shift. */

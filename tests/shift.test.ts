@@ -7,7 +7,7 @@ import { buildModel, type Feature, type MapModel } from "../src/engine/model/map
 import { generate, withGenerated } from "../src/engine/generate/pipeline.ts";
 import { generationText, toResult, type GenResult } from "../src/engine/generate/result.ts";
 import { contentsOf } from "../src/engine/generate/shift.ts";
-import { moveFeature, moveLand, renameFeature } from "../src/engine/format/featureEdit.ts";
+import { keepAsDrawn, moveFeature, moveLand, moveVertex, renameFeature } from "../src/engine/format/featureEdit.ts";
 
 const WORLD = `---
 zyxm: 0.1
@@ -108,4 +108,76 @@ test("shift must be one dx,dy pair", () => {
   const t = WORLD.replace("region=west)", 'region=west, shift="east")');
   assert.ok(check(t).problems.some((p) => p.code === "ZYXM022" && /shift/.test(p.message)));
   valid(WORLD.replace("region=west)", 'region=west, shift="-12.5,40"'.concat(")")));
+});
+
+// ---- regressions found by the owner: moving land and editing its coast must keep working together
+
+/** Every generated feature that started on the land is on it after the move (by the same rule), and has moved by d. */
+function carried(before: MapModel, after: MapModel, landId: string, d: [number, number]) {
+  const land0 = before.features.find((f) => f.id === landId)!;
+  const was = contentsOf(land0, before.features).filter((f) => f.section === "generated" || f.filled);
+  assert.ok(was.length > 0, "the land has something on it");
+  for (const f of was) {
+    const g = after.features.find((x) => x.id === f.id)!;
+    assert.ok(Math.abs(g.points[0] - f.points[0] - d[0]) < 0.5 && Math.abs(g.points[1] - f.points[1] - d[1]) < 0.5, `${f.type} ${f.id} moved with ${landId}`);
+  }
+}
+/** Where the moved land lies, the relief shows land: the last cell drawn over its middle is one of its own. */
+function reliefOnTop(m: MapModel, landId: string) {
+  const land = m.features.find((f) => f.id === landId)!; const t = m.terrain!;
+  const [cx, cy] = centre(land); let last = -1;
+  const inCell = (c: number) => { const p = Array.from(t.polys.subarray(t.starts[c], t.starts[c + 1])); let ins = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > cy) !== (p[j + 1] > cy) && cx < ((p[j] - p[i]) * (cy - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) ins = !ins; return ins; };
+  for (let c = 0; c + 1 < t.starts.length; c++) if (inCell(c)) last = c;
+  assert.ok(last >= 0, "a relief cell under the land's middle");
+}
+
+test("move, edit the coast, move again: the contents follow every time, and the relief stays on top", () => {
+  const m0 = shown(WORLD); const { land } = island(m0);
+  let t = (moveLand(WORLD, land, m0.features, 300, 0) as { text: string }).text;
+  let m1 = shown(t); carried(m0, m1, land.id, [300, 0]); reliefOnTop(m1, land.id);
+  const moved = m1.features.find((f) => f.id === land.id)!;
+  // drag one coast point, as the handles do
+  const r = (moveVertex(t, moved, 3, moved.points[6] + 4, moved.points[7] + 2) as { text: string }); t = r.text;
+  let m2 = shown(t); const l2 = m2.features.find((f) => f.id === land.id)!;
+  assert.ok(Math.abs(l2.points[6] - moved.points[6] - 4) < 0.2, "the point moved where it was dragged, once");
+  carried(m0, m2, land.id, [300, 0]);
+  t = (moveLand(t, l2, m2.features, -50, 80) as { text: string }).text;
+  assert.match(t, /shift="250,80"/);
+  const m3 = shown(t); carried(m0, m3, land.id, [250, 80]); reliefOnTop(m3, land.id);
+  assert.deepEqual(m3.orphanOverrides, []);
+});
+
+test("a hand-drawn island (Keep as hand-drawn, or painted) carries what was generated on it", () => {
+  const m0 = shown(WORLD); const { land } = island(m0);
+  const kept = keepAsDrawn(WORLD, land); assert.ok("text" in kept);
+  cached = null; const k0 = shown(kept.text); // drawn land is a generation input: generate again
+  const drawn = k0.features.find((f) => f.id === kept.id)!;
+  const r = moveLand(kept.text, drawn, k0.features, 120, 60); assert.ok("text" in r);
+  assert.match(r.text, new RegExp(`${kept.id} is landmass\([^)]*shift="120,60"\)`));
+  const k1 = shown(r.text); carried(k0, k1, kept.id, [120, 60]); reliefOnTop(k1, kept.id);
+  cached = null;
+});
+
+test("rivers that run past the coast to their mouth move with the land", () => {
+  const m0 = shown(WORLD);
+  for (const land of m0.features.filter((f) => f.type === "landmass" && f.kind === "area")) {
+    for (const r of m0.features.filter((f) => f.type === "river" && f.section === "generated")) {
+      const p = r.points; let inside = 0; const ins = (x: number, y: number) => { let c = false; const q = land.points; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > y) !== (q[j + 1] > y) && x < ((q[j] - q[i]) * (y - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; };
+      for (let i = 0; i < p.length; i += 2) if (ins(p[i], p[i + 1])) inside++;
+      if (ins(p[0], p[1])) assert.ok(contentsOf(land, m0.features).includes(r), `${r.id} starts on ${land.id}, so it moves with it (${inside} of ${p.length / 2} points on land)`);
+    }
+  }
+});
+
+test("merging the same file twice shifts once (the view merges again when generation finishes)", () => {
+  const m0 = shown(WORLD); const { land } = island(m0);
+  const kept = keepAsDrawn(WORLD, land) as { text: string; id: string };
+  cached = null; const k0 = shown(kept.text);
+  const t = (moveLand(kept.text, k0.features.find((f) => f.id === kept.id)!, k0.features, 120, 60) as { text: string }).text;
+  const authored = buildModel(check(t).doc);
+  const a = withGenerated(authored, cached!), b = withGenerated(authored, cached!);
+  assert.deepEqual(b.features.find((f) => f.id === kept.id)!.points, a.features.find((f) => f.id === kept.id)!.points);
+  assert.deepEqual(authored.features.find((f) => f.id === kept.id)!.points, buildModel(check(t).doc).features.find((f) => f.id === kept.id)!.points, "the authored model is never changed");
+  carried(k0, b, kept.id, [120, 60]);
+  cached = null;
 });

@@ -541,7 +541,7 @@ function genFeature(type: string, n: number, points: number[], attrs: Record<str
  */
 export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "filled" | "names" | "terrain">): MapModel {
   const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
-  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, filled: true, ...(x.widths ? { widths: x.widths } : {}) } : f); });
+  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, filled: true, ...(x.widths ? { widths: x.widths } : {}) } : { ...f }); });
   // copies: overrides must never change the (possibly cached) generation result itself
   let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs }, points: f.points.slice() }));
   const orphans: Stmt[] = [];
@@ -553,7 +553,8 @@ export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "fi
     applyEdit(f, o);
     f.appliedEdits = [...(f.appliedEdits ?? []), { name: o.name!, at: o.attrs.find((x) => x.key === "at")?.raw.replace(/^"|"$/g, "") ?? "" }];
   }
-  // land moved with shift= carries its relief and what was generated on it
+  // land moved with shift= carries its relief and what was generated on it. Every feature here is a copy
+  // (above): the view merges the same authored model more than once, and a shift must apply once.
   const all = [...features, ...generated]; const genSet = new Set(generated);
   const terrain = applyShifts(all, (f) => genSet.has(f) || !!f.filled, gen.terrain);
   return { ...m, features: all, terrain, orphanOverrides: orphans };

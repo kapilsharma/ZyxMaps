@@ -145,6 +145,35 @@ try {
     coast = { island: isl.id, points: pt.n, handles, moved: await c.eval(`const f = window.__v.model.features.find(f => f.id === '${isl.id}'); return [Math.round(f.points[${pt.i * 2}] - ${pt.x}), Math.round(f.points[${pt.i * 2 + 1}] - ${pt.y})]`), stillShifted: /shift="/.test(read(MAP) ?? ""), problems: (await state()).problems };
   }
   step("A coastline of hundreds of points: zoomed in, its handles show; dragging one moves that point", coast);
+
+  // ---- 6d. moving land, again and again: a generated island after its coast was edited, and the island
+  // painted with the brush (hand-drawn, like the owner's Lokahonoa). Each time the outline moves exactly
+  // by the drag (once, not twice), and everything that was on it moves with it.
+  const moveAndCheck = async (id) => {
+    const snap = await c.eval(`const v = window.__v, fs = v.model.features; const l = fs.find(f => f.id === '${id}'); const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+      const on = fs.filter(f => f !== l && f.type !== 'landmass' && f.kind !== 'none' && f.section !== 'inherited' && (f.kind === 'point' ? inside(f.points[0], f.points[1], l.points) : inside(f.points[0], f.points[1], l.points))).map(f => ({ id: f.id, x: f.points[0], y: f.points[1] }));
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < l.points.length; i += 2) { x0 = Math.min(x0, l.points[i]); x1 = Math.max(x1, l.points[i]); y0 = Math.min(y0, l.points[i + 1]); y1 = Math.max(y1, l.points[i + 1]); }
+      const cand = []; for (let gx = 1; gx < 12; gx++) for (let gy = 1; gy < 12; gy++) { const x = x0 + (x1 - x0) * gx / 12, y = y0 + (y1 - y0) * gy / 12; if (inside(x, y, l.points)) cand.push([x, y]); }
+      return { p0: [l.points[0], l.points[1]], on, box: [x0, y0, x1, y1], cand };`);
+    await c.eval(`const v = window.__v; v.mapEditor.select(null); const [x0, y0, x1, y1] = ${JSON.stringify(snap.box)}; v.fit(); const s = Math.min(v.cam.w / (x1 - x0), v.cam.h / (y1 - y0)) / 3 / v.cam.scale; const [sx, sy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.zoomAt(s, sx, sy); const [cx, cy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.panBy(v.cam.w / 2 - cx, v.cam.h / 2 - cy); v.dirty = true;`); await sleep(600);
+    let at = null;
+    for (const [x, y] of snap.cand) { const [px, py] = await screen(x, y); await mouse("mousePressed", px, py, 1); await mouse("mouseReleased", px, py); await sleep(120); if ((await c.eval(`return window.__v.mapEditor.selected`)) === id) { at = [px, py]; break; } }
+    if (!at) return { id, selected: false };
+    const scale = await c.eval(`return window.__v.cam.scale`); const d = [Math.round(-120 / scale), Math.round(-50 / scale)];
+    const text0 = read(MAP);
+    await drag(at[0], at[1], at[0] - 120, at[1] - 50, 16);
+    await waitFor(() => read(MAP) !== text0, 8000); await sleep(2500); // the view merges twice: at once, and when generation is done
+    const after = await c.eval(`const fs = window.__v.model.features; const l = fs.find(f => f.id === '${id}'); return { p0: [l.points[0], l.points[1]], on: ${JSON.stringify(snap.on)}.map(o => { const f = fs.find(f => f.id === o.id); return f ? [f.points[0] - o.x, f.points[1] - o.y] : null; }) };`);
+    const near = (a, b) => Math.abs(a[0] - b[0]) <= 1.5 && Math.abs(a[1] - b[1]) <= 1.5;
+    const outline = [after.p0[0] - snap.p0[0], after.p0[1] - snap.p0[1]];
+    return { id, drag: d, outlineMovedOnce: near(outline, d), contents: snap.on.length, allContentsMoved: after.on.every((m) => m && near(m, outline)), stayed: snap.on.filter((o, k) => !after.on[k] || !near(after.on[k], outline)).map((o) => o.id), problems: (await state()).problems };
+  };
+  const again = isl ? await moveAndCheck(isl.id) : null;
+  step("Move the island again after its coast was edited: outline once, contents along", again);
+  const painted = await c.eval(`return window.__v.model.features.find(f => f.type === 'landmass' && f.section === 'layer' && f.kind === 'area' && !f.filled)?.id ?? null`);
+  const paintedMove = painted ? await moveAndCheck(painted) : null;
+  step("Move the island painted with the brush (hand-drawn): outline once, contents along", paintedMove);
+  await c.eval(`window.__v.mapEditor.select(null); window.__v.fit()`); await sleep(300);
   await c.eval(`window.__v.fit()`); await sleep(300);
   await key("Escape", "Escape", 27);
 
@@ -192,6 +221,19 @@ try {
   await shot("11-export.png");
   await c.eval(`document.querySelector('.modal-close-button')?.click()`);
 } finally {
+  // the checks that must hold: a false (or missing) one fails the run, so a regression cannot pass unseen
+  const MUST = ["saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city"];
+  const failed = [];
+  for (const st of report.steps) {
+    for (const k of MUST) if (k in st && st[k] === false && !(k === "line" && st.name.startsWith("Unlock"))) failed.push(`${st.name}: ${k}`);
+    if (st.name.startsWith("Unlock") && st.line !== false) failed.push(`${st.name}: line`);
+    if (st.settlementsMoved && st.expected && !st.settlementsMoved.every((m) => m && Math.abs(m[0] - st.expected[0]) <= 1 && Math.abs(m[1] - st.expected[1]) <= 1)) failed.push(`${st.name}: settlementsMoved`);
+    if (st.problems?.length && !st.name.startsWith("A mistake")) failed.push(`${st.name}: problems ${st.problems.join("; ")}`);
+  }
+  if (report.steps.length < 18) failed.push(`only ${report.steps.length} of 18 steps ran`);
+  report.failed = failed;
+  console.log(failed.length ? "FAILED:\n  " + failed.join("\n  ") : `PASSED: ${report.steps.length} steps`);
+  if (failed.length) process.exitCode = 1;
   fs.writeFileSync(path.join(IMG, "tutorial-check.json"), JSON.stringify(report, null, 1));
   c.close(); c.proc.kill(); await killSandbox();
   fs.rmSync(VAULT, { recursive: true, force: true });
