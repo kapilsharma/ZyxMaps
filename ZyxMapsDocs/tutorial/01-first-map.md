@@ -4,13 +4,11 @@
 
 ## Install Zyx Maps
 
-Zyx Maps is not yet in Obsidian's list of community plugins. Until it is, install it by hand:
+1. In Obsidian, open **Settings → Community plugins**. If community plugins are still off, press **Turn on community plugins**.
+2. Press **Browse**, search for `Zyx Maps`, and open it.
+3. Press **Install**, then **Enable**.
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the latest release on [github.com/kapilsharma/ZyxMaps](https://github.com/kapilsharma/ZyxMaps/releases).
-2. In your vault, create the folder `.obsidian/plugins/zyx-maps/` and put the three files in it. `.obsidian` is a hidden folder at the top of your vault. To find it, use your file manager with hidden files shown.
-3. In Obsidian, open **Settings → Community plugins**. If asked, turn on community plugins. Under *Installed plugins*, find **Zyx Maps**, then press the reload button if it isn't listed yet. Switch it on.
-
-If you are trying Zyx Maps from its source code, open the `ZyxMapsDocs` folder as a vault: the plugin is already there after `npm run build`.
+Zyx Maps works on desktop only: Windows, macOS and Linux. It does not use the internet, and everything it makes stays in your vault.
 
 ## Create a project
 
