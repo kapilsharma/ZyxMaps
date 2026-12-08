@@ -11,7 +11,7 @@ area: "660 40 640 600"
 
 # A sub-map of Zyx. The outlines below come from it: clipped to the area and scaled by 4.
 # They are read-only here; change them on the parent map, then refresh them here.
-inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="3b334916f960687e"):
+inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="a502e2c6840634ea"):
   aurelan is landmass(name="Aurelan"):
     0,0 2560,0 2560,2400 0,2400
   silverrun is river(name="Silverrun"):
@@ -19,21 +19,27 @@ inherited(from=[[zyx]], area="660 40 640 600", scale=4, parent-hash="3b334916f96
   old_town is district(name="Old Town", kind=noble):
     160,160 2320,160 2220,1920 1600,2240 960,1920 400,1040
   docks is district(name="The Docks", kind=harbour):
-    831.5,2400 884.8,2304 1057.2,2260.4 1048,2207.2 1144.4,2312 1166.4,2336 1225.5,2400
+    670.4,2104 848,1990.4 1048,2207.2 1057.2,2260.4 1144.4,2312 1166.4,2336 1225.5,2400 831.5,2400
+    884.8,2304 671.2,2136
   market is district(name="Saltmarket", kind=market):
-    0,1728.8 232,1668 238,1439.6 293.2,1389.2 530,1646 668.4,1796 848,1990.4 1048,2207.2
-    1057.2,2260.4 884.8,2304 831.5,2400 596.6,2400 532.4,2310.4 671.2,2136 670.4,2104 587.6,2010.4
-    281.2,2028 268.4,2017.2 132,2032.8 0,1926.1
+    582.8,1478.4 584.8,1472.4 661.2,1450.4 851.2,1749.2 836.4,1753.2
   district_1 is district(name="Luceravia Close", kind=temple):
     0,1926.1 132,2032.8 0,2238.5
   district_3 is district(name="Novana Ward", kind=residential):
-    0,1071.5 293.2,1389.2 238,1439.6 0,1399.6
+    0,1071.5 293.2,1389.2 530,1646 504.8,1724.8 314,1756 232,1668 238,1439.6 0,1399.6
   district_4 is district(name="Sane Row", kind=craft):
-    0,2238.5 132,2032.8 268.4,2017.2 281.2,2028 587.6,2010.4 670.4,2104 671.2,2136 532.4,2310.4
-    596.6,2400 79.1,2400 3.6,2357.2 0,2343.2
+    0,1728.8 232,1668 314,1756 504.8,1724.8 602,1812.8 668.4,1796 848,1990.4 670.4,2104
+    671.2,2136 884.8,2304 831.5,2400 79.1,2400 3.6,2357.2 0,2343.2 0,2238.5 132,2032.8
+    0,1926.1
   district_5 is district(name="Varra Ward", kind=residential):
     0,1399.6 238,1439.6 232,1668 0,1728.8
-  district_9 is district(kind=farmland):
+  district_6 is district(name="Lucellane Ward", kind=residential):
+    0,395.9 124.8,453.6 102.8,584.4 319.2,743.2 400,1040 469.6,1149.2 386,1264.8 151.2,1010
+    0,845.9
+  district_7 is district(name="Umbridane Ward", kind=residential):
+    1015.6,1948 1600,2240 2177.6,1942 2221.2,1973.6 2190.4,2246.8 2032.4,2340.4 2004.6,2400 1524.8,2400
+    1528,2378 1404.4,2353.6 1375.6,2338.4 1261.6,2214.4
+  district_11 is district(kind=farmland):
     2294.9,0 2560,0 2560,455.5 2486,406.8
   wall is wall():
     2170.8,962 2243.2,1195.6 2184,1255.2 2154.4,1550.8 2071.6,1608.8 2096,1883.2 2221.2,1973.6 2190.4,2246.8

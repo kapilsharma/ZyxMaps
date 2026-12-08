@@ -16,7 +16,7 @@ Rules from the ADRs and the PRD:
 | --- | --- | --- | --- |
 | 6.1 | City generator | Districts, a wall with gates, main roads and streets on city maps, inside the inherited land and around its rivers; the author's districts kept as drawn, named ones placed by their hint (G5) | Done |
 | 6.2 | Parchment style | A second built-in style, chosen per map (`style:`) or as the project's default; in the editor, embeds and exports (E3) | Done |
-| 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | Done (the trial by a separate agent waits for the owner) |
+| 6.3 | Docs for AI agents | One guide to the `.zyxm` format an agent can write maps from, with the CLI to check and render them; tried by writing a map from the guide alone (A1, A4) | Done; the agent trial passed |
 | 6.4 | Release readiness | Obsidian's plugin guidelines (no `innerHTML`, styles in CSS, command names, settings), README, `versions.json`, release build; the internal APIs listed | Done locally; publishing waits for the owner |
 | 6.5 | Acceptance | The PRD's success criteria for v1, checked on Thettana and Zoey Nyxx's city | |
 
@@ -129,7 +129,43 @@ The guide's own workflow, followed from the terminal on a new project (Saltreach
 | Write `cities/brine.zyxm` with `parent:` and `area:` only; `check` | Warning ZYXM036: run `zyxm refresh` |
 | `refresh`, `check`, `render` | Section added (Kesh, Long River and a tributary, clipped and scaled by 40); no problems; districts, a wall with 3 gates and streets on both banks |
 
-The success criterion, an AI agent that writes a valid map from the docs alone, needs an agent that has not seen the code. Running one is left for the owner to start.
+**The agent trial** (with the owner's go-ahead, 2026-12-08). The test:
+- A separate agent got only the guide and the `zyxm` commands. It was barred from the code, the other docs and the test maps.
+- It had a novelist's brief: a cold northern sea; the island Harrowmere with the river Ashwater from northern mountains to the capital Kelmouth at its mouth; the Gull Rocks to the east and the Southern Reach along the south; towns, fishing villages, pine forests; a city map of Kelmouth (a walled old town on the west bank, a harbour at the river mouth, a market, a temple quarter on a hill); and Wren's voyage from the Gull Rocks to Kelmouth.
+
+**Result: passed.** In three rounds it wrote a world and a child city that check without errors, are in step after `refresh`, and match the brief. Its maps are in [m6-data/agent-trial/](m6-data/agent-trial/).
+
+| What it ran into | Change |
+| --- | --- |
+| `submap(...)` inside a layer: ZYXM027, not explained in the guide | Guide: submap lines go at the top level (sections, child maps, problem table) |
+| Places hidden at the overview, dots and all, at their default rank | Guide: what rank hides, the zoom of each rank, the default rank of each kind |
+| No project file: does it work? | Guide: without one, links resolve from the map's folder |
+| The example's city area is 640 km across | Guide: how big a child's area should be, and how its `scale:` follows; the example is flagged |
+| "west bank", "hill" and a wall's hint did nothing | Generator: east and west bank hints. Guide: the full hint list, no relief on city maps (use a hill stamp), the wall's placement, unknown words are ignored |
+| Which point of an area `at=` wants | Guide: any point inside; the middle is safest |
+| `count=6` villages gave 40 settlements | Guide: counts add to the default capitals, cities and towns, and how to turn those off |
+| Desert-sounding names on a cold northern sea | Guide: names follow each culture's homeland climate, from latitude down the map; intent does not steer them yet. **Open, for the owner:** a way to set a map's latitude or climate |
+| Whether a named sea works on a hand-drawn world, and what changes need a `refresh` | Guide: both answered |
+
+Also found:
+- **Districts spread across the river:** a market hinted "east bank" had its middle on the west side. Districts now never grow across a river. Inner cells that no district then reaches become wards of their own: Zyx gains two, Umbridane Ward on the east bank and Lucellane Ward in the north.
+- **The generator version** is now `zyx-gen 0.3.1`.
+- **Old Town** is refreshed again. The M4 and M6 checks pass; the drill-down's worst frame is 117 ms, once, when a neighbour loads (see below).
+
+### Many child maps
+
+[tools/bench/many-maps.mjs](../../tools/bench/many-maps.mjs) checks the owner's requirement that 100+ child maps never freeze. It adds 120 city maps under Thettana, created through the vault as the sub-map tool does. The data is in [m6-data/many-maps.json](m6-data/many-maps.json).
+
+| Step | Result |
+| --- | --- |
+| 120 children created, and their submap lines added | 2.5 s; Obsidian sees all 120 |
+| Thettana opens | 3.4 s, no problems |
+| Ctrl | All 121 outlines |
+| Wheel into six children across the map and back out | All six open and return. 3655 frames: median 16.7 ms, p95 17.0 ms, p99 17.6 ms. 3 frames over 100 ms (250 ms once, on the first child's first load). The renderer pool stays at 3; the JS heap 45 → 40 MB |
+
+There is no freeze, and memory stays flat. The slow frames are neighbour loads, which the owner accepts during a switch. Each stress child has no land of its own, so the generator builds a whole map of city, more than a real one. Written from outside Obsidian all at once, 120 files were not all picked up by Obsidian's file watcher (a first version of the check). That is Obsidian's behaviour, not the plugin's.
+
+### 6.2 Parchment style
 
 ### 6.2 Parchment style
 

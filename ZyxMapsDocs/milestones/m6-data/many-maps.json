@@ -1,0 +1,67 @@
+{
+ "steps": [
+  {
+   "name": "120 child maps created in the vault",
+   "files": 120,
+   "seen": 120,
+   "ms": 2476
+  },
+  {
+   "name": "Thettana opens with 121 submap lines",
+   "ms": 3351,
+   "submaps": 121,
+   "problems": []
+  },
+  {
+   "name": "Ctrl shows the outlines of every child",
+   "outlines": 121
+  },
+  {
+   "name": "Into six children and back, with the wheel",
+   "visits": [
+    {
+     "child": 1,
+     "inside": "TestMaps/Thettana/cities/stress-1.zyxm",
+     "back": "TestMaps/Thettana/thettana.zyxm"
+    },
+    {
+     "child": 18,
+     "inside": "TestMaps/Thettana/cities/stress-18.zyxm",
+     "back": "TestMaps/Thettana/thettana.zyxm"
+    },
+    {
+     "child": 46,
+     "inside": "TestMaps/Thettana/cities/stress-46.zyxm",
+     "back": "TestMaps/Thettana/thettana.zyxm"
+    },
+    {
+     "child": 67,
+     "inside": "TestMaps/Thettana/cities/stress-67.zyxm",
+     "back": "TestMaps/Thettana/thettana.zyxm"
+    },
+    {
+     "child": 91,
+     "inside": "TestMaps/Thettana/cities/stress-91.zyxm",
+     "back": "TestMaps/Thettana/thettana.zyxm"
+    },
+    {
+     "child": 120,
+     "inside": "TestMaps/Thettana/cities/stress-120.zyxm",
+     "back": "TestMaps/Thettana/thettana.zyxm"
+    }
+   ],
+   "frames": 3655,
+   "p50": 16.7,
+   "p95": 17,
+   "p99": 17.6,
+   "max": 250,
+   "over33": 15,
+   "over100": 3,
+   "pool": 3,
+   "heapMB": {
+    "before": 45,
+    "after": 40
+   }
+  }
+ ]
+}

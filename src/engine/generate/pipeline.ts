@@ -20,7 +20,7 @@ import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.3.0";
+export const GENERATOR_VERSION = "zyx-gen 0.3.1";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 

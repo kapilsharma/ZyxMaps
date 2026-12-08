@@ -31,11 +31,14 @@ const largest = (m: Ring[][]): Ring | null => { let best: Ring | null = null, ba
 interface Patch { cell: number; poly: Ring[][]; inner: boolean; land: boolean; district: number }
 
 /** Where an authored district without points goes, from words in its hint. */
-function hintScore(hint: string, x: number, y: number, ctx: { riverY: (x: number) => number | null; mouth: [number, number] | null; river: number[] | null; center: [number, number]; coastD: (x: number, y: number) => number; size: number }): number {
+function hintScore(hint: string, x: number, y: number, ctx: { riverY: (x: number) => number | null; riverX: (y: number) => number | null; mouth: [number, number] | null; river: number[] | null; center: [number, number]; coastD: (x: number, y: number) => number; size: number }): number {
   const h = hint.toLowerCase(); let s = -Math.hypot(x - ctx.center[0], y - ctx.center[1]) / ctx.size * 0.3; // near the middle, by default
   const ry = ctx.riverY(x);
   if (ry !== null && /north bank|north of the river/.test(h)) s += y < ry ? 1 : -2;
   if (ry !== null && /south bank|south of the river/.test(h)) s += y > ry ? 1 : -2;
+  const rx = ctx.riverX(y);
+  if (rx !== null && /west bank|west of the river/.test(h)) s += x < rx ? 1 : -2;
+  if (rx !== null && /east bank|east of the river/.test(h)) s += x > rx ? 1 : -2;
   if (ctx.mouth && /mouth|harbour|harbor|port|quay|dock/.test(h)) s -= Math.hypot(x - ctx.mouth[0], y - ctx.mouth[1]) / ctx.size * 3;
   if (/coast|sea|shore|harbour|harbor|dock/.test(h)) s -= ctx.coastD(x, y) / ctx.size * 2;
   if (ctx.river && /between|bridge|river/.test(h)) s -= distanceToLine(x, y, ctx.river) / ctx.size * 3;
@@ -109,7 +112,9 @@ export function generateCity(m: MapModel): GenResult {
   const river0 = rivers[0]?.points ?? null;
   const riverY = (x: number): number | null => { if (!river0) return null; let best: number | null = null, bd = Infinity; for (let i = 0; i + 3 < river0.length; i += 2) { const ax = river0[i], ay = river0[i + 1], bx = river0[i + 2], by = river0[i + 3]; if ((x - ax) * (x - bx) <= 0 && ax !== bx) { const y = ay + ((by - ay) * (x - ax)) / (bx - ax); const d = Math.abs(x - ax); if (d < bd) { bd = d; best = y; } } } return best; };
   const mouth: [number, number] | null = river0 ? (() => { const a: [number, number] = [river0[0], river0[1]], b: [number, number] = [river0[river0.length - 2], river0[river0.length - 1]]; return coastD(...a) < coastD(...b) ? a : b; })() : null;
-  const ctx = { riverY, mouth, river: river0, center, coastD, size: S };
+  // the same across the other axis: x of the river at a given y, for east and west banks
+  const riverX = (y: number): number | null => { if (!river0) return null; let best: number | null = null, bd = Infinity; for (let i = 0; i + 3 < river0.length; i += 2) { const ax = river0[i], ay = river0[i + 1], bx = river0[i + 2], by = river0[i + 3]; if ((y - ay) * (y - by) <= 0 && ay !== by) { const x = ax + ((bx - ax) * (y - ay)) / (by - ay); const d = Math.abs(y - ay); if (d < bd) { bd = d; best = x; } } } return best; };
+  const ctx = { riverY, riverX, mouth, river: river0, center, coastD, size: S };
   type District = { id: string | null; kind: string; hint: string; seeds: number[]; drawn: boolean };
   const districts: District[] = [];
   const authored = m.features.filter((f) => f.type === "district" && f.section !== "generated");
@@ -139,13 +144,34 @@ export function generateCity(m: MapModel): GenResult {
   }
   // grow the undrawn districts over the free inner cells, a ring at a time (so they stay about the same size)
   const byCell = new Map(patches.map((p) => [p.cell, p]));
+  // a river is a district's edge: growth never steps from one bank to the other
+  const crossesRiver = (a: number, b: number) => {
+    const ax = g.x[a], ay = g.y[a], bx = g.x[b], by = g.y[b];
+    const side = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+    for (const r of rivers) for (let i = 0; i + 3 < r.points.length; i += 2) {
+      const cx = r.points[i], cy = r.points[i + 1], dx = r.points[i + 2], dy = r.points[i + 3];
+      if (side(ax, ay, bx, by, cx, cy) !== side(ax, ay, bx, by, dx, dy) && side(cx, cy, dx, dy, ax, ay) !== side(cx, cy, dx, dy, bx, by)) return true;
+    }
+    return false;
+  };
   for (let changed = true; changed;) {
     changed = false;
     for (let d = 0; d < districts.length; d++) {
       if (districts[d].drawn) continue;
       const mine = patches.filter((p) => p.district === d);
-      for (const p of mine) for (const q of neighbours(g, p.cell)) { const pq = byCell.get(q)!; if (pq.inner && pq.district < 0) { pq.district = d; changed = true; break; } }
+      for (const p of mine) for (const q of neighbours(g, p.cell)) { const pq = byCell.get(q)!; if (pq.inner && pq.district < 0 && !crossesRiver(p.cell, q)) { pq.district = d; changed = true; break; } }
     }
+  }
+  // inner cells no district reached (cut off by a river or a drawn district): a ward of their own when
+  // three cells or more hang together, else the district of a neighbour on the same bank
+  for (const p of patches) {
+    if (!p.inner || p.district >= 0) continue;
+    const group = [p]; const seen = new Set([p.cell]);
+    for (let k = 0; k < group.length; k++) for (const q of neighbours(g, group[k].cell)) { const pq = byCell.get(q)!; if (!seen.has(q) && pq.inner && pq.district < 0 && !crossesRiver(group[k].cell, q)) { seen.add(q); group.push(pq); } }
+    let d: number;
+    if (group.length >= 3) d = districts.push({ id: null, kind: "residential", hint: "", seeds: [p.cell], drawn: false }) - 1;
+    else { d = -1; for (const c of group) for (const q of neighbours(g, c.cell)) { const pq = byCell.get(q)!; if (d < 0 && pq.district >= 0 && !districts[pq.district].drawn && !crossesRiver(c.cell, q)) d = pq.district; } }
+    if (d >= 0) for (const c of group) c.district = d;
   }
   // outside the wall: suburbs near it, farmland beyond (a district per side of the city)
   const outside: number[] = [];

@@ -5,7 +5,7 @@
    "file": "TestMaps/Thettana/cities/zyx.zyxm",
    "style": "atlas",
    "sea": "#a9c7d9",
-   "generated": 95,
+   "generated": 97,
    "districts": [
     "Old Town",
     "The Docks",
@@ -15,12 +15,13 @@
     "Novana Ward",
     "Sane Row",
     "Varra Ward",
-    "Lucellane End",
-    "Umbridane End",
-    "Elisolvane Fields"
+    "Lucellane Ward",
+    "Umbridane Ward",
+    "Marra End",
+    "Essantavia End"
    ],
    "source": "worker",
-   "ms": 512,
+   "ms": 128,
    "problems": [],
    "wall": 57,
    "streets": 80

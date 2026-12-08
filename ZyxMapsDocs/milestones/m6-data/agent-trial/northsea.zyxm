@@ -1,0 +1,59 @@
+---
+zyxm: 0.1
+name: The Northern Sea
+level: world
+seed: 5150
+size: 4096 x 2048
+scale: 1 unit = 1 km
+description: World map for Wren's story
+---
+
+intent:
+  "A cold northern sea. A big island, Harrowmere, in the middle of the sea."
+  "A smaller rocky island to its east, the Gull Rocks."
+  "A long mainland coast along the south, the Southern Reach."
+  "The Ashwater runs from mountains in the north of Harrowmere to Kelmouth, the capital, at its mouth on the south coast."
+  "Pine forests, towns and fishing villages."
+
+terrain is layer():
+  harrowmere is landmass(name="Harrowmere", size=large, rank=1):
+    1500,700 1650,560 1850,500 2100,480 2350,540 2550,650 2620,820 2560,1000
+    2400,1150 2200,1260 2050,1300 1950,1300 1750,1250 1580,1130 1450,950 1430,820
+  gull_rocks is landmass(name="Gull Rocks", size=small, rank=2, hint="rocky, bare"):
+    3000,800 3150,760 3300,820 3320,950 3200,1040 3050,1010 2980,900
+  southern_reach is landmass(name="Southern Reach", rank=1, hint="mainland coast"):
+    0,1700 600,1650 1200,1720 1800,1680 2400,1740 3000,1690 3600,1730 4096,1680
+    4096,2048 0,2048
+  greyfells is mountain-range(name="Greyfells", on=harrowmere, height=high):
+    1800,640 1950,600 2100,590 2250,640
+  ashwood is forest(name="Ashwood", on=harrowmere, kind=conifer):
+    1600,800 1780,760 1850,900 1700,1000 1580,930
+  eastpine is forest(name="Eastpine", on=harrowmere, kind=conifer):
+    2200,760 2420,740 2480,900 2300,980 2180,880
+  generate forest(count=4, kind=conifer)
+  pines is stamp(symbol=pine, size=18):
+    1650,850 1720,880 2300,820 2380,860
+
+water is layer():
+  ashwater is river(name="Ashwater", from=greyfells, rank=2):
+    2000,610 2020,800 1990,950 2010,1100 2000,1300
+  generate river(count=6)
+
+political is layer():
+  kelmouth is settlement(name="Kelmouth", kind=capital, x=1996, y=1296, rank=1, submap=[[kelmouth]])
+  thornby is settlement(rank=2, name="Thornby", kind=town, x=2015, y=930)
+  marrowick is settlement(rank=2, name="Marrowick", kind=town, x=1520, y=1050)
+  saltcove is settlement(rank=2, name="Saltcove", kind=village, x=2450, y=1110, hint="fishing village")
+  hollin is settlement(rank=2, name="Hollin", kind=village, x=1640, y=590, hint="fishing village")
+  skerryholm is settlement(rank=2, name="Skerryholm", kind=village, x=3000, y=905, hint="fishing village on the Gull Rocks")
+  reachport is settlement(rank=2, name="Reachport", kind=port, x=2050, y=1695)
+  generate settlement(count=6, kind=village)
+
+submap(map=[[kelmouth]], area="1984 1288 32 20", level=city)
+
+journeys is layer():
+  wren_voyage is route(who="Wren", stops="skerryholm, kelmouth", part=1, name="Wren's voyage"):
+    3000,905 2900,1000 2720,1200 2400,1360 2100,1350 1996,1296
+
+overrides:
+  delete generated.forest.4(at="3146,895")  # the Gull Rocks are bare rock

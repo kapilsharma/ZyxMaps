@@ -29,7 +29,7 @@ test("city: districts, a wall and streets for Zoey Nyxx's city, as the file asks
   const r = generateCity(zyx());
   const districts = r.features.filter((f) => f.type === "district");
   const inner = districts.filter((f) => !["slums", "farmland"].includes(f.attrs.kind));
-  assert.equal(inner.length, 5, "generate district(count=5)");
+  assert.ok(inner.length >= 5 && inner.length <= 8, `generate district(count=5), plus wards for cells cut off by the river or the Old Town: ${inner.length}`);
   const streets = r.features.filter((f) => f.type === "road" && f.attrs.kind === "street");
   assert.ok(streets.length > 20 && streets.length <= 80, `streets: ${streets.length}`);
   assert.ok(r.features.some((f) => f.type === "road" && f.attrs.kind === "road"), "main roads");
@@ -83,4 +83,14 @@ test("worker: a city map runs the city generator", async () => {
   runGeneration({ id: 1, model: zyx() }, (m) => msgs.push(m as never));
   const done = msgs.find((m) => m.type === "done")!;
   assert.ok(done.result!.features.some((f) => f.type === "district"));
+});
+
+test("city: east and west bank hints put a district on that side of the river", () => {
+  // the Silverrun crosses Zyx from (402,0) to (992,640) to (1300,804): x on it at y
+  const riverX = (y: number) => (y <= 640 ? 402 + (y * 590) / 640 : 992 + ((y - 640) * 308) / 164);
+  for (const side of ["west", "east"]) {
+    const m = buildModel(parse(zyxText.replace('hint="between the two bridges"', `hint="${side} bank"`)).doc);
+    const [x, y] = labelAnchor(generateCity(m).filled.get("market")!.points);
+    assert.ok(side === "west" ? x < riverX(y) : x > riverX(y), `${side} bank: market at ${Math.round(x)},${Math.round(y)}, river at x=${Math.round(riverX(y))}`);
+  }
 });

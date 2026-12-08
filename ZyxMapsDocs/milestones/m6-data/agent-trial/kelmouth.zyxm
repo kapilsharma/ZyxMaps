@@ -1,0 +1,41 @@
+---
+zyxm: 0.1
+name: Kelmouth
+level: city
+seed: 2211
+size: 2560 x 1600
+scale: 1 unit = 12.5 m
+parent: [[northsea]]
+area: "1984 1288 32 20"
+---
+
+intent:
+  "Kelmouth, capital of Harrowmere, at the mouth of the Ashwater on the south coast."
+  "An old walled town on the west bank of the river, a harbour district at the river mouth, a market, and a temple quarter on a hill."
+
+# Copied from The Northern Sea: clipped to the area and scaled by 80. Read-only here; change them on the parent map.
+inherited(from=[[northsea]], area="1984 1288 32 20", scale=80, parent-hash="7a44b80787ecac79"):
+  harrowmere is landmass(name="Harrowmere"):
+    0,0 2560,0 2560,960 0,960
+  ashwater is river(name="Ashwater"):
+    1328,0 1280,960
+
+districts is layer():
+  old_town is district(name="Old Town", kind=noble, hint="west bank, inside the old wall"):
+    760,330 1000,270 1262,300 1266,620 1000,690 780,650
+  market is district(name="Market", kind=market, hint="west bank, inside the wall, by the harbour gate"):
+    1000,690 1266,620 1270,800 1040,820
+  harbour is district(name="The Harbour", kind=harbour, hint="river mouth, west bank"):
+    880,840 1040,820 1270,800 1278,960 860,960
+  temple_hill is district(name="Temple Hill", kind=temple, hint="on a hill west of the old town"):
+    380,420 700,380 740,660 560,760 380,650
+  generate district(count=3)
+
+terrain is layer():
+  temple_mound is stamp(symbol=hill, size=60):
+    540,560
+
+streets is layer():
+  old_wall is wall(name="Old Wall", gates=3, hint="around the old town on the west bank"):
+    1262,260 1000,230 720,300 740,680 1020,850 1270,820
+  generate road(kind=street, count=60)

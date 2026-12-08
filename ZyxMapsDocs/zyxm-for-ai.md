@@ -92,7 +92,7 @@ overrides:
 | `inherited(...)` | Outlines copied from the parent map; a child map gets it from the plugin. Never edit it by hand. See [child maps](#9-child-maps-regions-cities-districts). |
 | `generated:` | Generated features the author chose to keep as drawn (the plugin writes it). |
 
-Features can also stand outside any layer, at the top level. A layer with nothing in it is written without its colon: `story is layer(locked=yes)`. With a colon, it must have a block.
+`submap(...)` lines must be at the top level, never inside a layer. Features can also stand outside any layer, at the top level. A layer with nothing in it is written without its colon: `story is layer(locked=yes)`. With a colon, it must have a block.
 
 ## 5. Geometry
 
@@ -119,8 +119,13 @@ Zyx Maps fills in what the file does not pin down. It does this from the seed, t
 1. **A named feature without coordinates.** The generator places it and keeps your name and attributes:
    - `inner_sea is sea(name="Inner Sea", hint="inside the crescent")`
    - `vell_port is settlement(kind=port, near=cape_vell)` (no `name=`: a name is generated)
+   - A sea named this way gets an area of open water, so its name shows there, also on a world drawn by hand. Its hint is read for names of other features: two of them ("between harrowmere and the_reach") put it between them; one ("inside aurelan", or a shape, "inside the crescent") puts it at that feature's middle. Otherwise `region=` decides, else the open water farthest from land. `size=` sets how far it reaches.
 2. **`generate type(count=N, ...)` lines.** They add N unnamed features of that type, with the other attributes as a guide: `generate settlement(count=30, kind=village)`, `generate river(count=40)`, `generate forest(count=8)`, `generate landmass(count=2, size=small)`. On city maps: `generate district(count=5)`, `generate road(kind=street, count=80)`.
 3. **Nothing at all.** The generator gives a world a default set of settlements, rivers and forests where you asked for none of that type.
+
+`count=` adds to these defaults; it does not replace them. `generate settlement(count=6, kind=village)` gives 6 villages. The capitals (one per culture), cities and towns still come with them, because the line does not mention those kinds. To control them, add lines for those kinds too, such as `generate settlement(count=0, kind=town)`. For rivers and forests, `count=` is the most to generate.
+
+**Names** of generated features come from the sound of the culture whose land they are on: `aurelic`, `northern`, `steppe`, `isles`, `desert` or `sylvan`. Each culture's sound is chosen by the climate of its homeland. The climate follows the latitude down the map: cold at the top and bottom edges, hot in the middle. A map whose land is all in the middle therefore gets hot-country names, whatever the intent says; intent words do not change the climate yet. To be sure of a name, give it with `name="..."`.
 
 What each level generates:
 
@@ -137,8 +142,8 @@ Attributes the generator reads:
 - **Rivers:** `from=` (a mountain range or another feature) and `to=` (a sea).
 - **Settlements:** `kind`, and the placement attributes `on=`, `near=`, `place` (river-mouth, coast, lake-shore, crossroads, valley, hill, pass, island, plain, river-bank) and `region`.
 - **Roads:** `from=` and `to=` (settlement names).
-- **City districts:** `kind`, and a `hint` in words: north bank, south bank, river mouth, harbour, between the bridges, centre, edge.
-- **City walls:** `gates`.
+- **City districts:** `kind`, and a `hint` in words: north bank, south bank, east bank, west bank, river mouth, harbour, coast, between the bridges, centre, edge. Other words are ignored without a warning. Districts never spread across a river; cells inside the wall that no district reaches become wards of their own, so a city may have a few more districts than `count=` asks for. A city map has no relief: for a hill, draw the district and put a `stamp(symbol=hill)` on it.
+- **City walls:** `gates`. The generator places the wall around the city's middle and around every district you drew; its `hint` is not read. To decide where it runs, draw it: a line that may stay open where it meets a river or the coast.
 
 `hint="..."` is free text on any feature. Where the generator does not read it, it is still a note for whoever reads the file.
 
@@ -153,7 +158,7 @@ Every feature type also takes these attributes:
 | `name` | "Display name" |
 | `note` | `[[Note]]`: the Obsidian note about this feature |
 | `hint` | "Free text" for the generator and for readers |
-| `rank` | 1–5: how important; rank 1–2 names show on the whole map, rank 5 only when zoomed in close |
+| `rank` | 1–5: how important. Rank 1–2 show on the whole map; rank 3 from 3× zoom, 4 from 6×, 5 from 12×. Rank hides the whole point feature (its dot and its name), not only the name; lines and areas always show, and only their names wait. Defaults: settlement capital 1, city 2, port and town 3, fort and village 4, hamlet 5; marker 2; label 1; sea 1; district 2; river, road, forest and mountain range 3. Give `rank=1` or `rank=2` to every place the story needs on the whole map |
 | `min-zoom` | number: show from this zoom on, instead of by rank |
 | `tags` | "Free text" |
 | `display` | `none` (hidden) or `inline` |
@@ -365,7 +370,7 @@ overrides:
 
 - `edit id(...)` sets attributes. With a block of points, it also replaces the feature's geometry.
 - `delete id(at=...)` removes it.
-- **`at=` is required.** It says where the feature was when you edited it: `"x,y"` for a point or an area, or `"x,y x,y x,y"` (start, middle and end) for a line. When the map is generated again, perhaps with other ids, the override goes to the feature of that type at that place, within 2 % of the map's size. The id only breaks ties.
+- **`at=` is required.** It says where the feature was when you edited it: `"x,y"` for a point, any point inside an area (its middle is safest: the mean of its points), or `"x,y x,y x,y"` (start, middle and end) for a line. When the map is generated again, perhaps with other ids, the override goes to the feature of that type at that place, within 2 % of the map's size. The id only breaks ties.
 - An override whose feature is gone is kept, never dropped, and reported as warning ZYXM033. Point it at another feature or delete it.
 - Features you wrote yourself are not overridden: change their lines directly. `edit name(...)` also works on your own named features that have no points yet, like `edit market(name="Saltmarket")`.
 
@@ -375,12 +380,15 @@ To get the ids and positions, render the map: in the SVG each feature has `data-
 
 A map can have child maps for parts of it: world → region → city → district. The plugin's sub-map tool makes them. If you write one by hand:
 
-1. In the parent, a line `submap(map=[[cities/zyx]], area="1179 602 64 40", level=city)`. The area is `x y width height` in the parent's units. A settlement can also say `submap=[[cities/zyx]]`.
+1. In the parent, a line `submap(map=[[cities/zyx]], area="1179 602 64 40", level=city)`, at the **top level** of the file, not inside a layer (ZYXM027 otherwise). The area is `x y width height` in the parent's units. A settlement can also say `submap=[[cities/zyx]]`.
 2. In the child's frontmatter, `parent: [[thettana]]` and `area: "1179 602 64 40"` (the same area).
 3. The child's `size` has the area's aspect ratio. The longer side is usually 2048–2560.
-4. Leave out `inherited(...)`, then run `node tools/zyxm.ts refresh child.zyxm`. It writes the section from the parent as the plugin shows it, generated content included: the parent's land, water and rivers, and from a city its districts, walls and streets. They are clipped to the area, scaled, and stay read-only in the child. Until then, `check` warns (ZYXM036). In Obsidian, the same warning has a Refresh button. When the parent changes later, `refresh` again.
+   - Size the area to what the child shows: a region a few hundred km across, a city 5–20 km, a district 1–3 km.
+   - The child's `scale:` follows from the parent's: parent km per unit × area width ÷ child width. For example, a 16 × 10 area of a world at `1 unit = 1 km`, drawn 2560 wide, is `1 unit = 6.25 m`.
+   - The Zyx example below has too large an area (64 units of a 10 km world, about 640 km). It comes from a test map; do not copy its numbers.
+4. Leave out `inherited(...)`, then run `node tools/zyxm.ts refresh child.zyxm`. It writes the section from the parent as the plugin shows it, generated content included: the parent's land, water and rivers, and from a city its districts, walls and streets. They are clipped to the area, scaled, and stay read-only in the child. Until then, `check` warns (ZYXM036). In Obsidian, the same warning has a Refresh button. When the parent's land, water or rivers change inside the area, `refresh` again; for a city parent, so do its districts, walls and streets. Other changes to the parent (names elsewhere, ranks, settlements, overrides) do not need a refresh, and `refresh` says "already in step".
 
-Map links (`parent:`, `submap(map=…)`, `inherited(from=…)`) are paths inside the project folder, with or without `.zyxm`. A bare name works when it is unique in the project. A project is a folder with a `<name>.zyxmaps` file. The plugin manages that file; do not write it by hand.
+Map links (`parent:`, `submap(map=…)`, `inherited(from=…)`) are paths inside the project folder, with or without `.zyxm`. A bare name works when it is unique in the project. A project is a folder with a `<name>.zyxmaps` file. The plugin manages that file; do not write it by hand. Without one, links resolve from the folder of the map itself, which is enough for maps kept in one folder. With one (the plugin's *New map project* command), they resolve from the project folder, so children can live in subfolders such as `cities/`.
 
 Coordinates in a child are its own: `0,0` is the top left of the child map, not of the parent.
 
@@ -399,6 +407,7 @@ journeys is layer():
 - `stops` are names of settlements and markers on this map.
 - `who` names the traveller.
 - `part=` orders a journey that continues on other maps: part 1 on the world, part 2 in the city, and so on.
+- The route is drawn dashed, and each stop gets a numbered badge (1, 2, 3…) in the order of `stops`.
 - The points are the way taken. Give at least the stops' own positions.
 
 ## 11. Styles
@@ -420,7 +429,7 @@ journeys is layer():
 | ZYXM024 | A name used twice |
 | ZYXM025 | An override names something that is not a feature |
 | ZYXM026 | Bad points: not `x,y`, too few for the type, or a list for a point type |
-| ZYXM027 | Something in the wrong place: an `edit` outside `overrides:`, a city type on a world map, a quoted line outside `intent:` |
+| ZYXM027 | Something in the wrong place: a `submap(...)` line inside a layer, an `edit` outside `overrides:`, a city type on a world map, a quoted line outside `intent:` |
 | ZYXM028 | A point outside the map (warning) |
 | ZYXM030 | A child map without both `parent:` and `area:` |
 | ZYXM031 | `count=` not a whole number |
@@ -511,7 +520,7 @@ story is layer(locked=yes):
   inn is building(name="The Gilded Eel", kind=inn, x=1050, y=330, note=[[The Gilded Eel]])
 ```
 
-The test maps in `ZyxMapsDocs/TestMaps/` are complete, checked examples of every level.
+The repository's test maps (`ZyxMapsDocs/TestMaps/`, copied for the tests to `tests/fixtures/TestMaps/`) are complete, checked examples of every level.
 
 ## 14. Rules of thumb
 
