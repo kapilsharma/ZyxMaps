@@ -12,10 +12,11 @@ This project is **AI-generated and human-guided**: the code and docs are written
 - Worlds and regions: terrain, relief, coasts, rivers, lakes, forests, settlements, roads, and names in several cultures' sounds.
 - Cities: districts, a wall with gates, main roads and streets, around the coast and rivers of the world they are in.
 - Generation follows what the file says: named features, hints like `place=river-mouth` or `hint="south bank"`, and `generate settlement(count=30)`. The same file and seed always give the same map.
+- Lock a map once you like it: what was generated is saved next to it and never changes again, while you go on editing by hand.
 
 **Draw**
 - Tools for rivers, roads, walls, borders, labels, a land/water/forest/region brush, map symbols (stamps) and journeys.
-- An inspector for any feature.
+- An inspector for any feature. Move a whole island, and everything on it comes along.
 - Every edit becomes plain text in the file, including changes to generated features.
 
 **Zoom through levels**

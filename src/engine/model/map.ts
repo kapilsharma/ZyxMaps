@@ -50,6 +50,8 @@ export interface Terrain { starts: Int32Array; polys: Float32Array; height: Floa
 
 export interface MapModel {
   name: string; level: string; seed: number;
+  /** `generation: locked` (ADR 0008): the generated part comes from the map's snapshot file. */
+  locked?: boolean; lockedLine?: number;
   /** `style:` in the frontmatter, a built-in style's name; the plugin fills in the project's default when it is not set. */
   style?: string;
   width: number; height: number; scale?: string;
@@ -123,6 +125,8 @@ export function buildModel(doc: ZyxmDoc): MapModel {
     area: fm.has("area") ? rect(fm.get("area")!) : undefined,
     intent: [], layers: [], features: [], submaps: [], generate: [], pendingOverrides: [],
   };
+  const lockEntry = doc.front?.find((f) => f.kind === "entry" && f.key === "generation");
+  if (lockEntry && lockEntry.kind === "entry" && lockEntry.value.trim() === "locked") { m.locked = true; m.lockedLine = lockEntry.pos.line; }
   const byId = new Map<string, Feature>();
   const add = (s: Stmt, section: Section, layer: Layer | null, prefix: string) => {
     const type = s.type!; if (!TYPES[type] || type === "layer" || type === "submap") return;

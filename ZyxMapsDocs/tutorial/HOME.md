@@ -16,8 +16,8 @@ Zyx Maps draws fantasy maps inside Obsidian, from a whole world down to a city d
 ## Chapters
 
 1. [Your first map](01-first-map.md): install, create a project, look around.
-2. [Describe your world and generate it](02-describe-and-generate.md): the intent, named places, and what to do when you don't like the result.
-3. [Change the map by hand](03-edit-on-the-map.md): select, rename, move, draw and paint.
+2. [Describe your world and generate it](02-describe-and-generate.md): the intent, named places, what to do when you don't like the result, and locking the map once you do.
+3. [Change the map by hand](03-edit-on-the-map.md): select, rename, move (whole islands too), draw and paint.
 4. [Work with an AI assistant](04-working-with-ai.md): let an AI write or change a map, and fix what it gets wrong.
 5. [Cities and other maps inside maps](05-cities-and-sub-maps.md): make a city from an area of the world and zoom into it.
 6. [Notes, journeys, styles and export](06-notes-journeys-export.md): link places to your notes, draw a character's journey, put a map in a note, export pictures.
@@ -33,6 +33,7 @@ Reference: [the tools](tools.md), every button and key on the map.
 | Intent | The sentences at the top of a map that say what it should be like |
 | Generate | Let Zyx Maps make what you have not drawn or placed yourself. The same text and *seed* always give the same map |
 | Seed | A number in the map's text. Change it for a different map from the same description |
+| Lock | Fix what the generator made, so that it never changes again; you can still change the map by hand |
 | Override | A change you made to something the generator made (a new name, a move, a deletion), kept when the map is generated again |
 | Sub-map | A map of an area of another map: a city in a world, a district in a city |
 

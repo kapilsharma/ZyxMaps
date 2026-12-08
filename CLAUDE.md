@@ -17,7 +17,7 @@ If the PRD, an ADR and the code disagree, stop and ask rather than guess.
 
 ## Current phase
 
-**M6 City generation and polish in progress** (6.1–6.4 done; acceptance passed except the plugin review; the owner is following the tutorial for feedback; publishing waits for the owner). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0007 are accepted. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
+**M6 City generation and polish in progress** (6.1–6.4 done; acceptance passed except the plugin review; the owner is following the tutorial for feedback; publishing waits for the owner). Status and decisions per milestone: `ZyxMapsDocs/milestones/`. ADRs 0001–0008 are accepted. The M0 spike code was removed in M6 (it is in the git history); its findings stay in `ZyxMapsDocs/spike/`.
 
 ## Planned layout
 

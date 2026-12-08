@@ -7,70 +7,110 @@
     "Eldmoor/Eldmoor.zyxmaps"
    ],
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 86858,
-   "generated": 151,
+   "seed": 8164,
+   "generated": 150,
    "land": 5,
    "problems": []
   },
   {
    "name": "Describe the world: two continents, a range; saved and generated again",
-   "before": 151,
+   "before": 150,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 86858,
+   "seed": 8164,
    "generated": 182,
    "land": 4,
    "problems": [],
    "saved": true
   },
   {
+   "name": "Change only the intent: the map stays, and a notice says to change the lines or ask an AI",
+   "intentNotice": true,
+   "same": true,
+   "notice": "The intent is saved, but the generator reads only a few words in it (archipelago, islands, isles, one continent, pangea, supercontinent), so the map stays the same. To change the map, change the lines under the intent, or run \"Copy map for an AI assistant\" and ask an AI to do it."
+  },
+  {
    "name": "New seed for this map: same description, another map",
-   "seedBefore": 86858,
+   "seedBefore": 8164,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 150291,
-   "generated": 174,
-   "land": 4,
+   "seed": 553127,
+   "generated": 184,
+   "land": 5,
    "problems": [],
-   "inFile": "seed: 150291"
+   "inFile": "seed: 553127"
   },
   {
    "name": "Ctrl+Z brings the previous seed back",
-   "seed": 86858,
+   "seed": 8164,
    "back": true
+  },
+  {
+   "name": "Lock generated map: a snapshot file; another seed in the text changes nothing generated",
+   "snapshot": 778037,
+   "line": true,
+   "source": "locked",
+   "same": true,
+   "seedRefused": "This map is locked. Unlock it first to try another seed.",
+   "problems": []
   },
   {
    "name": "Click a generated village, rename it in the inspector: an override in the text",
    "village": {
     "id": "generated.settlement.41",
-    "x": 401.5156768068354,
-    "y": 926.2010976012323,
-    "name": "Sabqirat"
+    "x": 1105.4638110918354,
+    "y": 338.6416373427485,
+    "name": "Silbrynnor"
    },
    "selected": "generated.settlement.41",
-   "override": "edit generated.settlement.41(at=\"401.5,926.2\", name=\"Hollow Ferry\")"
+   "override": "edit generated.settlement.41(at=\"1105.5,338.6\", name=\"Hollow Ferry\")"
   },
   {
    "name": "Brush (B): paint a new island in open sea",
    "at": [
-    2050,
-    1000
+    1800,
+    1700
    ],
    "landBefore": 2,
    "landAfter": 3,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 86858,
-   "generated": 184,
+   "seed": 8164,
+   "generated": 182,
    "land": 5,
    "problems": []
   },
   {
+   "name": "Move an island (select, then drag): its towns, rivers and relief come along",
+   "island": "generated.landmass.2",
+   "expected": [
+    277,
+    111
+   ],
+   "settlementsMoved": [
+    [
+     277,
+     111
+    ],
+    [
+     277,
+     111
+    ],
+    [
+     277,
+     111
+    ]
+   ],
+   "override": "edit generated.landmass.2(at=\"2239.8,1125.5\", shift=\"277.2,110.9\")",
+   "problems": []
+  },
+  {
    "name": "Sub-map (M) around the capital: a city map and a submap line",
-   "city": true
+   "city": true,
+   "line": "submap(map=[[capital]], area=\"862 377.5 48 30\", level=city)"
   },
   {
    "name": "The city opens generated, inside the world's coast and rivers",
    "file": "Eldmoor/cities/capital.zyxm",
-   "seed": 836122,
-   "generated": 74,
+   "seed": 211089,
+   "generated": 75,
    "land": 1,
    "problems": []
   },
@@ -83,6 +123,12 @@
    "problems": [
     "ZYXM022 kind must be one of: house, inn, temple, shop, tower, palace"
    ]
+  },
+  {
+   "name": "Unlock generated map: the line goes, and the map is generated from its text",
+   "line": false,
+   "source": "worker",
+   "snapshotKept": true
   },
   {
    "name": "Export dialog",

@@ -24,7 +24,14 @@ What the inspector offers:
 | Show in text | Jump to its line in the text |
 | Delete | Remove it (the **Delete** key does the same) |
 
-**Move** something by dragging it. When a river, road or coast is selected and you are zoomed in enough, its points show as handles: drag a handle to move that point, or **Alt-click** a handle to remove it.
+**Move** something by dragging it: click it first, then drag. When a river, road or coast is selected and you are zoomed in enough, its points show as handles: drag a handle to move that point, or **Alt-click** a handle to remove it.
+
+**Move an island or a continent** the same way: click the land, then drag it. Everything on it comes along: its towns, rivers, roads, forests, mountains and the colours of its land.
+
+![An island moved with everything on it](images/07b-move-island.png)
+
+- Hold **Alt** while dragging to move only the coastline, and leave what is on it where it is.
+- In the text, the move is one setting on the land, `shift="235,94"`: how far it moved, east and south. Moving it again changes that setting. Delete the setting to put the land back.
 
 **Undo** with **Ctrl+Z**, redo with **Ctrl+Y** (Cmd on a Mac). Click the map first, so that it has the keyboard.
 

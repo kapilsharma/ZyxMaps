@@ -7,6 +7,7 @@ import { LinkIndex } from "./LinkIndex.ts";
 import { MapService } from "./MapService.ts";
 import { MapEmbed } from "./MapEmbed.ts";
 import { JourneyView, JOURNEY_VIEW } from "./JourneyView.ts";
+import { lockedPath } from "../engine/lock.ts";
 
 export default class ZyxMapsPlugin extends Plugin {
   generator!: Generator;
@@ -30,6 +31,12 @@ export default class ZyxMapsPlugin extends Plugin {
       this.maps.forgetProjectStyles();
       for (const leaf of this.app.workspace.getLeavesOfType(MAP_VIEW)) if (leaf.view instanceof MapView) leaf.view.rebuild();
     }));
+    // a locked map's snapshot follows the map when it is renamed or moved (ADR 0008)
+    this.registerEvent(this.app.vault.on("rename", (f, oldPath) => {
+      if (!(f instanceof TFile) || f.extension !== "zyxm") return;
+      const old = this.app.vault.getAbstractFileByPath(lockedPath(oldPath));
+      if (old instanceof TFile && !this.app.vault.getAbstractFileByPath(lockedPath(f.path))) void this.app.fileManager.renameFile(old, lockedPath(f.path));
+    }));
     // maps in Obsidian's link index (backlinks, graph), and links kept through renames (M5, O3, ADR 0007)
     this.links = new LinkIndex(this); this.links.start();
     this.registerHoverLinkSource("zyx-maps", { display: "Zyx Maps", defaultMod: true });
@@ -49,6 +56,8 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "refresh-inherited", name: "Refresh outlines inherited from the parent map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v?.model?.parent) return false; if (!checking) void v.refreshInherited(); return true; } });
     this.addCommand({ id: "show-journeys", name: "Show journeys", callback: () => void this.showJourneys() });
     this.addCommand({ id: "copy-for-ai", name: "Copy map for an AI assistant", checkCallback: withMap((v) => { void navigator.clipboard.writeText(v.aiRequestText()); new Notice("Map and request copied: paste them into an AI chat"); }) });
+    this.addCommand({ id: "lock", name: "Lock generated map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v || v.isLocked()) return false; if (!checking) void v.lock(); return true; } });
+    this.addCommand({ id: "unlock", name: "Unlock generated map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v || !v.isLocked()) return false; if (!checking) v.unlock(); return true; } });
     this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
   }
 

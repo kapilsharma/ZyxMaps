@@ -8,6 +8,7 @@ import { CACHE_DIR, checkProjectFile, projectFileIn, projectOf } from "../engine
 import { GENERATOR_VERSION, generatesAt, withGenerated } from "../engine/generate/pipeline.ts";
 import { cacheKey, deserializeResult, generationText, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import type { Generator } from "./generator.ts";
+import { lockedPath, readSnapshot, snapshotText, type Snapshot } from "../engine/lock.ts";
 
 export class MapService {
   /** Generated results by cache key, shared by all views, exports and embeds. */
@@ -65,6 +66,25 @@ export class MapService {
     } catch (e) { console.warn("Zyx Maps: could not write the generation cache", e); }
   }
 
+  /** Snapshots of locked maps (ADR 0008), by map path, with the file's modification time when read. */
+  private snapshots = new Map<string, { mtime: number; snap: Snapshot | null }>();
+  /** The snapshot of a locked map, or null when its file is missing or unreadable. */
+  async readSnapshot(path: string): Promise<Snapshot | null> {
+    const f = this.app.vault.getAbstractFileByPath(lockedPath(path));
+    if (!(f instanceof TFile)) { this.snapshots.delete(path); return null; }
+    const c = this.snapshots.get(path); if (c && c.mtime === f.stat.mtime) return c.snap;
+    const snap = readSnapshot(await this.app.vault.read(f));
+    this.snapshots.set(path, { mtime: f.stat.mtime, snap }); return snap;
+  }
+  /** Save what a map shows now as its snapshot (Lock), replacing an older one. */
+  async writeSnapshot(path: string, res: GenResult, authored: MapModel) {
+    const p = lockedPath(path); const text = snapshotText(res, authored);
+    const f = this.app.vault.getAbstractFileByPath(p);
+    if (f instanceof TFile) await this.app.vault.modify(f, text); else await this.app.vault.create(p, text);
+    this.snapshots.delete(path);
+  }
+  forgetSnapshot(path: string) { this.snapshots.delete(path); }
+
   /** A custom stamp of a map's project: `stamps/<set>/<symbol>.svg` (D8), or null. */
   async stampSvg(mapPath: string, set: string, symbol: string): Promise<string | null> {
     const d = this.projectDir(mapPath); const f = this.app.vault.getAbstractFileByPath(`${d ? d + "/" : ""}stamps/${set}/${symbol}.svg`);
@@ -95,6 +115,7 @@ export class MapService {
     const authored = buildModel(parse(text).doc);
     if (!authored.style) authored.style = await this.loadProjectStyle(path);
     if (!generatesAt(authored.level)) return authored;
+    if (authored.locked) { const snap = await this.readSnapshot(path); if (snap) return withGenerated(authored, snap); } // ADR 0008
     const key = cacheKey(generationText(text), GENERATOR_VERSION);
     let res = this.memCache.get(key) ?? null;
     if (!res) {

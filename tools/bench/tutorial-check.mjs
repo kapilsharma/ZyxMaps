@@ -1,6 +1,7 @@
 // The tutorial, walked through in a sandboxed Obsidian (ZyxMapsDocs/tutorial/HOME.md): a new project from
-// the command, describing the world, a new seed, renaming a generated place, painting land, a city
-// sub-map, an edit from outside (as an AI agent makes it), a mistake in the text, and the export dialog.
+// the command, describing the world, an intent-only change (the notice), a new seed, locking, renaming a
+// generated place on the locked map, painting land, moving an island with what is on it, a city sub-map,
+// an edit from outside (as an AI agent makes it), a mistake in the text, unlocking, and the export dialog.
 // Checks each step does what the tutorial says, and writes its screenshots to ZyxMapsDocs/tutorial/images/.
 // Usage: npm run build && node tools/bench/tutorial-check.mjs
 import fs from "node:fs";
@@ -54,6 +55,15 @@ try {
   step("Describe the world: two continents, a range; saved and generated again", { before, ...(await state()), saved: (read(MAP) ?? "").includes("Varra") });
   await shot("04-described.png");
 
+  // ---- 3b. only the intent changes: the generator cannot follow it, and a notice says what to do instead
+  const ids0 = await c.eval(`return window.__v.model.features.filter(f => f.section === 'generated').map(f => f.id + ':' + Math.round(f.points[0])).join(' ')`);
+  await c.eval(`document.querySelectorAll('.notice').forEach(n => n.remove()); const v = window.__v; v.setMode('source'); const e = v.editor; const t = e.state.doc.toString(); const i = t.indexOf('divided by a narrow sea.') + 'divided by a narrow sea.'.length; e.dispatch({ changes: { from: i, insert: ' There are no islands in between.' } });`);
+  await sleep(600); await c.eval(`window.__v.setMode('map')`);
+  const intentNotice = await waitFor(() => c.eval(`return [...document.querySelectorAll('.notice')].some(n => n.textContent.includes('reads only a few words'))`), 8000);
+  step("Change only the intent: the map stays, and a notice says to change the lines or ask an AI", { intentNotice, same: ids0 === (await c.eval(`return window.__v.model.features.filter(f => f.section === 'generated').map(f => f.id + ':' + Math.round(f.points[0])).join(' ')`)), notice: await c.eval(`return [...document.querySelectorAll('.notice')].map(n => n.textContent).find(t => t.includes('intent'))`) });
+  await shot("04b-intent-notice.png");
+  await c.eval(`document.querySelectorAll('.notice').forEach(n => n.remove())`);
+
   // ---- 4. a new seed
   const seed0 = (await state()).seed;
   await c.eval(`app.commands.executeCommandById('zyx-maps:new-seed')`); await sleep(500);
@@ -62,6 +72,17 @@ try {
   await shot("05-new-seed.png");
   await c.eval(`window.__v.mapEditor.undo()`); await sleep(2500);
   step("Ctrl+Z brings the previous seed back", { seed: (await state()).seed, back: (await state()).seed === seed0 });
+
+  // ---- 4b. lock the map: a snapshot next to it; a new seed in the text changes nothing generated
+  const genIds = () => c.eval(`return window.__v.model.features.filter(f => f.section === 'generated').map(f => f.id + ':' + Math.round(f.points[0]) + ',' + Math.round(f.points[1])).join(' ')`);
+  const beforeLock = await genIds();
+  await c.eval(`app.commands.executeCommandById('zyx-maps:lock')`);
+  await waitFor(() => read("Eldmoor/eldmoor.locked.json") !== null && /generation: locked/.test(read(MAP) ?? ""), 8000); await sleep(1500);
+  await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; const t = e.state.doc.toString(); const m = /seed: (\\d+)/.exec(t); e.dispatch({ changes: { from: m.index, to: m.index + m[0].length, insert: 'seed: 1' } });`);
+  await sleep(600); await c.eval(`window.__v.setMode('map')`); await sleep(3000);
+  const seedRefused = await c.eval(`document.querySelectorAll('.notice').forEach(n => n.remove()); app.commands.executeCommandById('zyx-maps:new-seed'); return [...document.querySelectorAll('.notice')].map(n => n.textContent).join(' | ')`);
+  step("Lock generated map: a snapshot file; another seed in the text changes nothing generated", { snapshot: (read("Eldmoor/eldmoor.locked.json") ?? "").length, line: /generation: locked/.test(read(MAP) ?? ""), source: await c.eval(`return window.__v.genInfo.source`), same: beforeLock === (await genIds()), seedRefused, problems: (await state()).problems });
+  await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; const t = e.state.doc.toString(); const i = t.search(/^seed: 1$/m); e.dispatch({ changes: { from: i, to: i + 7, insert: 'seed: ${seed0}' } }); v.setMode('map');`); await sleep(1500);
 
   // ---- 5. rename a generated village from the inspector
   const village = await c.eval(`const f = window.__v.model.features.find(f => f.section === 'generated' && f.type === 'settlement' && f.attrs.kind === 'village'); return f ? { id: f.id, x: f.points[0], y: f.points[1], name: f.label } : null`);
@@ -77,6 +98,7 @@ try {
 
   // ---- 6. paint land with the brush
   await key("Escape", "Escape", 27); await c.eval(`window.__v.fit()`); await sleep(400);
+  { const [qx, qy] = await screen(60, 60); await mouse("mousePressed", qx, qy, 1); await mouse("mouseReleased", qx, qy); await sleep(200); } // a click on the map, as a person would before a key
   await key("b", "KeyB", 66); await sleep(300); await c.eval(`window.__v.mapEditor.brushSize = 40`);
   // open sea: the point of the map farthest from any land
   const sea = await c.eval(`const v = window.__v; const land = v.model.features.filter(f => f.type === 'landmass' && f.kind === 'area'); let best = null, bd = 0; for (let x = 600; x < 3500; x += 50) for (let y = 300; y < 1750; y += 50) { let d = Infinity; for (const f of land) for (let i = 0; i < f.points.length; i += 4) d = Math.min(d, Math.hypot(f.points[i] - x, f.points[i + 1] - y)); const ins = land.some((f) => { const p = f.points; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }); if (!ins && d > bd) { bd = d; best = [x, y]; } } return best;`);
@@ -87,6 +109,29 @@ try {
   step("Brush (B): paint a new island in open sea", { at: sea, landBefore, landAfter: ((read(MAP) ?? "").match(/is landmass\(/g) ?? []).length, ...(await state()) });
   await shot("07-brush.png");
   await key("v", "KeyV", 86);
+
+  // ---- 6b. move an island: what is on it comes along (select tool, drag the selected island)
+  const isl = await c.eval(`const v = window.__v; const fs = v.model.features; const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+    let best = null; for (const l of fs.filter(f => f.type === 'landmass' && f.section === 'generated' && f.kind === 'area')) { const on = fs.filter(f => f.type === 'settlement' && inside(f.points[0], f.points[1], l.points)); if (on.length && (!best || on.length > best.on.length)) best = { id: l.id, on: on.map(f => ({ id: f.id, x: f.points[0], y: f.points[1] })), pts: l.points }; }
+    if (!best) return null; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < best.pts.length; i += 2) { x0 = Math.min(x0, best.pts[i]); x1 = Math.max(x1, best.pts[i]); y0 = Math.min(y0, best.pts[i + 1]); y1 = Math.max(y1, best.pts[i + 1]); }
+    const cand = []; for (let gx = 1; gx < 12; gx++) for (let gy = 1; gy < 12; gy++) { const x = x0 + (x1 - x0) * gx / 12, y = y0 + (y1 - y0) * gy / 12; if (inside(x, y, best.pts)) cand.push([x, y]); }
+    return { id: best.id, on: best.on, box: [x0, y0, x1, y1], cand };`);
+  let moveIsland = { island: null };
+  if (isl) {
+    await c.eval(`const v = window.__v; const [x0, y0, x1, y1] = ${JSON.stringify(isl.box)}; v.fit(); const s = Math.min(v.cam.w / (x1 - x0), v.cam.h / (y1 - y0)) / 3 / v.cam.scale; const [sx, sy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.zoomAt(s, sx, sy); const [cx, cy] = v.cam.toScreen((x0 + x1) / 2, (y0 + y1) / 2); v.cam.panBy(v.cam.w / 2 - cx, v.cam.h / 2 - cy); v.dirty = true;`); await sleep(700);
+    let at = null;
+    for (const [x, y] of isl.cand) { const [px, py] = await screen(x, y); await mouse("mousePressed", px, py, 1); await mouse("mouseReleased", px, py); await sleep(150); if ((await c.eval(`return window.__v.mapEditor.selected`)) === isl.id) { at = [px, py]; break; } }
+    if (at) {
+      const scale = await c.eval(`return window.__v.cam.scale`);
+      await drag(at[0], at[1], at[0] + 150, at[1] + 60, 16);
+      await waitFor(() => /shift="/.test(read(MAP) ?? ""), 8000); await sleep(1500);
+      const moved = await c.eval(`const fs = window.__v.model.features; return ${JSON.stringify(isl.on)}.map(o => { const f = fs.find(f => f.id === o.id); return f ? [Math.round(f.points[0] - o.x), Math.round(f.points[1] - o.y)] : null; })`);
+      moveIsland = { island: isl.id, expected: [Math.round(150 / scale), Math.round(60 / scale)], settlementsMoved: moved, override: (read(MAP) ?? "").split("\n").find((l) => l.includes("shift="))?.trim().slice(0, 90), problems: (await state()).problems };
+      await shot("07b-move-island.png");
+    } else moveIsland = { island: isl.id, selected: false };
+  }
+  step("Move an island (select, then drag): its towns, rivers and relief come along", moveIsland);
+  await key("Escape", "Escape", 27);
 
   // ---- 7. a city: sub-map around the capital
   const cap = await c.eval(`const f = window.__v.model.features.find(f => f.id === 'capital'); return f ? [f.points[0], f.points[1]] : null`);
@@ -101,7 +146,8 @@ try {
   await key("Enter", "Enter", 13);
   const CITY = `${DIR}/cities/capital.zyxm`;
   await waitFor(() => read(CITY) !== null);
-  step("Sub-map (M) around the capital: a city map and a submap line", { city: read(CITY) !== null, line: (read(MAP) ?? "").split("\n").find((l) => l.startsWith("submap(")) });
+  await waitFor(() => (read(MAP) ?? "").includes("submap("), 6000); // the world is saved a moment after the city file
+  step("Sub-map (M) around the capital: a city map and a submap line", { city: read(CITY) !== null, line: (read(MAP) ?? "").split("\n").find((l) => l.includes("submap("))?.trim() });
   await c.eval(`const f = app.vault.getAbstractFileByPath('${CITY}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
   await waitFor(() => c.eval(`return window.__v.genInfo?.source !== 'none'`), 30000); await sleep(1500); await c.eval(`window.__v.fit()`); await sleep(500);
   step("The city opens generated, inside the world's coast and rivers", await state());
@@ -117,6 +163,13 @@ try {
   step("A mistake in the text: listed under the map", { problems: (await state()).problems });
   await shot("10-problems.png");
   write(CITY, read(CITY).replace('kind=tavern', 'kind=inn')); await sleep(1200);
+
+  // ---- 8b. unlock the world: generated from its text again
+  await c.eval(`const f = app.vault.getAbstractFileByPath('${MAP}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
+  await waitFor(() => c.eval(`return window.__v.genInfo?.source === 'locked'`), 15000);
+  await c.eval(`app.commands.executeCommandById('zyx-maps:unlock')`);
+  await waitFor(() => c.eval(`return window.__v.genInfo?.source !== 'locked'`), 30000); await sleep(1000);
+  step("Unlock generated map: the line goes, and the map is generated from its text", { line: /generation: locked/.test(read(MAP) ?? ""), source: await c.eval(`return window.__v.genInfo.source`), snapshotKept: read("Eldmoor/eldmoor.locked.json") !== null });
 
   // ---- 9. export
   await c.eval(`app.commands.executeCommandById('zyx-maps:export-svg')`); await sleep(700);

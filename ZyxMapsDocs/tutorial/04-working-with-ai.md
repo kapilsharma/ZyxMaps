@@ -6,7 +6,11 @@ A map is a text file, so an AI assistant can write it or change it: Claude, Chat
 
 ## Give the assistant the format
 
-The assistant needs to know how `.zyxm` files are written. Give it [the .zyxm reference](../zyxm-for-ai.md), which was written for this:
+The assistant needs to know how `.zyxm` files are written. Give it [the .zyxm reference](../zyxm-for-ai.md), which was written for this.
+
+**The quickest way:** run **Zyx Maps: Copy map for an AI assistant** (Ctrl+P, type `copy map`). It copies your map's text with a link to the reference and a request to make the map's lines match its intent. Paste it into the chat, and add anything else you want changed.
+
+Or do it yourself:
 
 - **In a chat (Claude, ChatGPT):** attach the file `zyxm-for-ai.md`, or paste its link: <https://github.com/kapilsharma/ZyxMaps/blob/main/ZyxMapsDocs/zyxm-for-ai.md>. Then paste your map's text: press **</>**, select all, copy.
 - **An AI that works in your vault folder** (Claude Code and similar): tell it where the map is, for example `Eldmoor/eldmoor.zyxm`, and point it at the reference.
@@ -21,6 +25,8 @@ Then ask in plain words. For example:
 - **The AI answered in a chat:** open the text with **</>**, select all, paste its new text over it, and go back to the map. Or copy only the lines it added into the right layer.
 
 The map is generated again from the new text, with the same seed. Places the AI added without coordinates are placed by the generator. Your overrides (renamed villages, painted land) are kept.
+
+On a **locked** map (chapter 2), nothing generated changes. What the AI draws with positions of its own appears, and so do its renames and other overrides. What it asks the generator for does not: a problem under the map says so. Unlock the map if you want those generated.
 
 ## When something is wrong
 

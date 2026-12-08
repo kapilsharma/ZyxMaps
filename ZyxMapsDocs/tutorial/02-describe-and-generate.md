@@ -32,6 +32,14 @@ There is no save button: Obsidian saves as you type. The map is generated again 
 
 ![Two continents and a mountain range](images/04-described.png)
 
+### The sentences and the lines
+
+The generator follows the **lines** under the intent, not your sentences. Of the sentences, it reads only a few words (see below); the rest is for you, and for an AI assistant that turns them into lines (chapter 4). That is why step 3 above changes the lines as well: "two continents, east and west" became `region=west` and `region=east`.
+
+If you change only a sentence, the map stays the same, and Zyx Maps tells you so a moment later:
+
+![The intent changed, the map did not](images/04b-intent-notice.png)
+
 ### How to ask for things
 
 - **A place you care about** gets a line with a short id (`varra`, `peaks`) and a `name=`. Without coordinates, the generator places it. Words like `region=west`, `size=large`, `on=heartland` or `place=river-mouth` tell it where and how.
@@ -66,11 +74,37 @@ Run it as many times as you like. When a world appears that you like, keep it; t
 
 Change any line of the text and the map follows: a bigger continent (`size=huge`), another region (`region=south`), more villages (`count=60`), a new named place. The seed stays the same, so parts you didn't change stay much the same.
 
+For example, to make the sea between the continents wide and empty:
+
+- **Wide:** the continents are `region=west` and `region=east`. Make them smaller (`size=medium`) and the sea between them grows. Or put them in opposite corners: `region=northwest` and `region=southeast`.
+- **No islands in between:** delete the line `generate landmass(count=2, size=small)`. The generator then makes only the land you asked for.
+
+### Let an AI change the lines for you
+
+When you would rather write sentences than lines, let an AI assistant do the translating:
+
+1. Write what you want in the intent, as sentences.
+2. Run **Zyx Maps: Copy map for an AI assistant** (Ctrl+P, type `copy map`). It copies your map's text, with a request to make its lines match its intent and a link to the format reference.
+3. Paste it into a chat with an AI (Claude, ChatGPT), and paste its answer over your text (**</>**, select all, paste).
+
+Chapter 4 says more about working with an AI.
+
 ### Make it again exactly: Regenerate map
 
 **Zyx Maps: Regenerate map** throws away the saved result and generates again from the same text and seed. You get the same map. Use it only when the map looks out of date, for example after updating the plugin.
 
 > Generated maps are saved in a hidden `.zyxmaps-cache` folder inside your project, so they open quickly next time. You can delete it at any time; maps are generated again from their text.
+
+## Happy with it? Lock it
+
+Once you like the world, and certainly before you write chapters about it, **lock** it: run **Zyx Maps: Lock generated map**.
+
+- What the generator made is saved in a file next to your map, `eldmoor.locked.json`. Keep that file with the map: copy, sync and back it up together.
+- From now on, nothing the generator made moves: not when you change the text, and not when a new version of Zyx Maps generates differently.
+- Everything else still works: rename, move and delete places, paint, draw, add labels and notes (chapter 3). Moving an island still takes everything on it along.
+- What you ask for after locking, such as a new `generate` line or a new place without a position, is not generated. A problem under the map says so.
+
+To generate again, run **Zyx Maps: Unlock generated map**. The map is then made from its text again, and may change. If you change your mind, press **Ctrl+Z** on the map: it is locked again, exactly as it was.
 
 ## Mistakes in the text
 

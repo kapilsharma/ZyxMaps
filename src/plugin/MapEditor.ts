@@ -495,7 +495,10 @@ export class MapEditor {
   deleteSelected() { const f = this.feature(); if (!f) return; this.apply(deleteFeatureOnMap(this.host.text(), f)); this.selected = null; this.refresh(); }
 
   private renderPanel() {
+    // the panel is drawn again after each edit: keys must keep reaching the map (B, V, Esc...) when what had focus goes
+    const hadFocus = this.panel.contains(activeDocument.activeElement);
     const p = this.panel; p.empty(); const f = this.feature();
+    if (hadFocus) this.host.mapEl.focus({ preventScroll: true });
     p.toggle(!!f); if (!f) return;
     const head = p.createDiv({ cls: "zyx-maps-inspector-head" });
     head.createSpan({ text: TYPE_NAMES[f.type] ?? f.type });

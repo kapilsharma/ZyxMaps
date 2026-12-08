@@ -13,5 +13,6 @@ Status values: Proposed, Accepted, Superseded by NNNN.
 | [0005](0005-generation-pipeline.md) | Generation pipeline and the AI constraint layer | Accepted |
 | [0006](0006-overrides.md) | Overrides: hand edits as ID-keyed edits that survive regeneration | Accepted (matching tuned in M3: lines by start, middle and end) |
 | [0007](0007-projects-in-the-vault.md) | Map projects in the vault: one folder per project | Accepted |
+| [0008](0008-locked-maps.md) | Locked maps keep a snapshot of what was generated | Accepted |
 
 0001–0006 are based on the M0 spike: [spike/findings.md](../spike/findings.md).

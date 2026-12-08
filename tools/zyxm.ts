@@ -17,6 +17,7 @@ import { toResult } from "../src/engine/generate/result.ts";
 import { parse } from "../src/engine/format/parser.ts";
 import { inheritedInfo, refreshInherited } from "../src/engine/submap.ts";
 import { STYLE_NAMES, styleNamed } from "../src/engine/style.ts";
+import { lockProblems, lockedPath, readSnapshot, type Snapshot } from "../src/engine/lock.ts";
 
 const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm refresh <child.zyxm>\n       zyxm render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area \"x y w h\"] [--style atlas|parchment] [--no-generate]";
 
@@ -24,7 +25,12 @@ const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm refresh <c
 function shownModel(file: string, text = fs.readFileSync(file, "utf8")) {
   const m = buildModel(parse(text).doc);
   if (!generatesAt(m.level)) return m;
+  const snap = m.locked ? snapshotOf(file) : null; // a locked map: its snapshot (ADR 0008)
+  if (snap) return withGenerated(m, snap);
   return withGenerated(m, m.level === "city" ? generateCity(m) : toResult(generate(m)));
+}
+function snapshotOf(file: string): Snapshot | null {
+  const p = lockedPath(file); return fs.existsSync(p) ? readSnapshot(fs.readFileSync(p, "utf8")) : null;
 }
 
 /** The project's default style, from the .zyxmaps file in the nearest folder above `file` that has one. */
@@ -52,7 +58,10 @@ function projectPaths(file: string): { paths: string[]; rel: string } {
 function checkFile(file: string) {
   const text = fs.readFileSync(file, "utf8");
   const { paths, rel } = projectPaths(file);
-  return check(text, { resolveMap: (t) => resolveMapLink(t, rel, paths).result });
+  const r = check(text, { resolveMap: (t) => resolveMapLink(t, rel, paths).result });
+  const m = buildModel(r.doc); // a locked map: is its snapshot there, and does it hold all that is asked for?
+  if (m.locked && generatesAt(m.level)) r.problems = [...r.problems, ...lockProblems(m, snapshotOf(file), path.basename(lockedPath(file)))].sort((a, b) => a.line - b.line || a.col - b.col);
+  return r;
 }
 
 const [cmd, ...args] = process.argv.slice(2);

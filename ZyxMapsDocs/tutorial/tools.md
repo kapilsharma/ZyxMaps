@@ -18,7 +18,7 @@ Every tool, button, key and command of the map view. The tutorial chapters show 
 
 | Tool | Key | How it works | Options in its panel |
 | --- | --- | --- | --- |
-| Select and move | V | Click to select; drag to move; drag a point handle to move one point; **Alt-click** a handle to remove it; **Delete** deletes | — |
+| Select and move | V | Click to select; drag the selected thing to move it (land takes everything on it along; **Alt-drag** moves only the coastline); drag a point handle to move one point; **Alt-click** a handle to remove it; **Delete** deletes | — |
 | River | R | Drag to draw, or click points and press **Enter**; **Esc** cancels | *Flow downhill*: click the source only; the river runs downhill to the sea |
 | Road (Street on city maps) | O | As River | Kind: highway, road, path, sea route (city: street, alley, road, path) |
 | Border (Wall on city maps) | D | As River | Kind: national, regional, disputed |
@@ -57,8 +57,11 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 | Command | Does |
 | --- | --- |
 | New map project | A folder with a project file and a world map, generated from a starting description |
-| New seed for this map | Another map from the same description (Ctrl+Z goes back) |
-| Regenerate map | Generate again from the same text and seed (the same map, freshly made) |
+| New seed for this map | Another map from the same description (Ctrl+Z goes back). Not on a locked map |
+| Regenerate map | Generate again from the same text and seed (the same map, freshly made). A locked map reads its saved file again |
+| Lock generated map | Save what the generator made next to the map (`<map>.locked.json`); from then on it never changes. Hand edits still work |
+| Unlock generated map | Generate from the text again (Ctrl+Z locks it again as it was) |
+| Copy map for an AI assistant | Copy the map's text with a request to make its lines match its intent, to paste into an AI chat |
 | Switch between map and text | Same as **</>** |
 | Fit map to view | Show the whole map |
 | Copy problems of this map | Copy the problem list, to paste to an AI assistant |
@@ -72,3 +75,5 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 Each problem shows its line and a message saying what to write instead. Click one to jump to the line. Some have buttons:
 - **Re-attach** or **Remove**: for an override that lost its feature.
 - **Refresh**: for outlines that are out of date with the parent map.
+
+On a locked map, two warnings are about the lock: its saved file is missing (put it back next to the map, or lock again), or a line asks for something new that is not generated while the map is locked.

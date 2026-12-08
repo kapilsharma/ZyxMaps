@@ -10,6 +10,7 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 | Model | `src/engine/model/map.ts`: `buildModel`, `Feature`, `defaultRank`, `applyEdit` |
 | World and region generation | `src/engine/generate/pipeline.ts`: `generate`, `withGenerated`, `matchOverride`, `GENERATOR_VERSION`, `generatesAt`. Its steps are in the files next to it: `graph.ts`, `heightmap.ts`, `climate.ts`, `rivers.ts`, `biomes.ts`, `cultures.ts`, `settlements.ts`, `roads.ts`, `names.ts` |
 | City generation | `src/engine/generate/city.ts`: `generateCity` |
+| Land moves and locks | `src/engine/generate/shift.ts` (`shift=`: land carries what is on it, applied in `withGenerated`); `src/engine/lock.ts` (ADR 0008: `generation: locked`, the `<map>.locked.json` snapshot, ZYXM039/040) |
 | Dispatch | `src/worker/run.ts`: city maps go to `generateCity`, the rest to `generate`. The worker and the main-thread fallback both go through it |
 | Child maps | `src/engine/submap.ts`: `inheritedStatements`, `refreshInherited` (also adds a missing section), `inheritedUpToDate`, `newSubmapText` |
 | Styles | `src/engine/style.ts`: `ATLAS`, `PARCHMENT`, `styleNamed`, `cellColor`, line and river widths |
@@ -26,7 +27,7 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 - Tests and bench checks use `tests/fixtures/TestMaps/`, not the vault's `ZyxMapsDocs/TestMaps/` (the owner edits those). After an intended change to a test map, change the fixture and the committed vault copy. Never commit the owner's uncommitted vault edits.
 - In real Obsidian: `npm run build`, then `node tools/bench/m4-check.mjs` (drill-down and frame times), `m5-check.mjs` (links, export, embeds, journeys) and `m6-check.mjs` (city generation, styles). They drive a sandboxed Obsidian on a throwaway copy of the vault and write screenshots and JSON into `ZyxMapsDocs/milestones/mN-data/`.
 - Looking at an SVG: render it with the CLI, then screenshot it with headless Edge: `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --screenshot="C:/…/out.png" --window-size=1600,1000 "file:///C:/…/map.svg"`. Use forward slashes in both paths.
-- The tutorial: `node tools/bench/tutorial-check.mjs` follows `ZyxMapsDocs/tutorial/` step by step (new project, describe, new seed, rename, brush, city, outside edit, problems, export) and rewrites its screenshots. Run it after any change a user would see.
+- The tutorial: `node tools/bench/tutorial-check.mjs` follows `ZyxMapsDocs/tutorial/` step by step (new project, describe, intent notice, new seed, lock, rename, brush, move an island, city, outside edit, problems, unlock, export) and rewrites its screenshots. Run it after any change a user would see.
 - When a child map's parent changes, run `node tools/zyxm.ts refresh child.zyxm`, or check with `inheritedUpToDate` against the parent as shown (generated).
 
 ## Easy to get wrong
@@ -38,6 +39,8 @@ For whoever picks up the code next, a person or a new Claude session. It covers 
 - **Inherited sections are hashed:** changing what a parent shows (generation, clipping, types inherited) makes children stale (ZYXM036). Refresh the test children (Zyx, Old Town) and check them with the bench.
 - **Pixi:** bitmap fonts are global, so they are named per renderer and per style. `addChild()` with no arguments throws. Canvases are transparent outside the map; the sea behind them is the view's CSS variable `--zyx-maps-sea`.
 - **Overrides** match generated features by `at=` (ADR 0006), never by id alone: ids change when the map regenerates.
+- **Shifted features** (on land with `shift=`) are shown moved, but overrides are matched and applied before the shift. Any edit that writes a generated feature's position or points must subtract `f.shift` (`unshifted`); `overrideAnchor` already does.
+- **Locked maps** never call the generator while their snapshot is there. Code that shows a map must go through `MapService.displayModel` (or read the snapshot like `MapView.generateFor` and the CLI), not generate on its own.
 - **Plugin review rules:** no `innerHTML`, no direct `element.style` (use `setCssStyles`/`setCssProps`), no `console.log`, no default hotkeys.
 - **GPL:** do not use or paraphrase Watabou's TownGeneratorOS or other GPL generators. Azgaar's generator is MIT; credit it where an idea is used.
 

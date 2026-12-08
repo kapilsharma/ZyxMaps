@@ -62,6 +62,7 @@ scale: 1 unit = 10 km
 | `parent` | child maps | The parent map: `[[thettana]]` (see [child maps](#9-child-maps-regions-cities-districts)) |
 | `area` | child maps | This map's area on the parent, `"x y width height"` in the parent's units |
 | `style` | no | `atlas` or `parchment` (see [styles](#11-styles)) |
+| `generation` | no | `locked`: the generated part comes from the snapshot file next to the map, `<map>.locked.json`, not from the generator (see [locked maps](#locked-maps)) |
 | `description`, `author`, `license`, `tags` | no | Free text |
 
 ## 4. Sections and layers
@@ -148,6 +149,15 @@ Attributes the generator reads:
 `hint="..."` is free text on any feature. Where the generator does not read it, it is still a note for whoever reads the file.
 
 Generated features get ids such as `generated.settlement.12`. They are not written into the file: they are made again each time from the seed. To change one, use an override.
+
+### Locked maps
+
+`generation: locked` in the frontmatter fixes the generated part of a map. It is read from a snapshot file next to the map (`world.zyxm` → `world.locked.json`), which the plugin writes when the user runs **Lock generated map**. Never write or edit that file yourself. On a locked map:
+- changing the seed, intent or `generate` lines changes nothing that was generated; a `generate` line or a named place without points added after locking is not generated (warning ZYXM040);
+- everything else works: features with points of their own, overrides (rename, move, delete, `shift=`), labels, notes;
+- if the snapshot file is missing, the map is generated from its text (warning ZYXM039).
+
+To change a locked map, edit it like a hand-drawn one: add features with points, and use overrides for what was generated. Remove the `generation:` line only if the user asks to unlock it.
 
 ## 7. Feature types
 
@@ -442,6 +452,8 @@ journeys is layer():
 | ZYXM036 | The inherited outlines are out of date (in Obsidian: Refresh) |
 | ZYXM037 | A journey stop that is not a place on the map |
 | ZYXM038 | Unknown style |
+| ZYXM039 | A locked map whose snapshot file is missing: it is generated from its text (warning) |
+| ZYXM040 | On a locked map, a `generate` line or a place without points added after locking: not generated (warning) |
 
 ## 13. Complete examples
 
