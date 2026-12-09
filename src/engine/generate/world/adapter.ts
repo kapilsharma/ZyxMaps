@@ -11,6 +11,7 @@ import { BIOME, type Biomes } from "../biomes.ts";
 import type { World } from "./context.ts";
 import { MIN_FLUX_TO_FORM_RIVER, Rivers } from "./rivers.ts";
 import { clipPoly, type Point } from "./utils.ts";
+import { chaikin } from "../coast.ts";
 
 /** Azgaar's biome ids (biomes.ts) to ours (../biomes.ts). */
 const BIOME_OF: number[] = [
@@ -65,6 +66,8 @@ export interface EngineWorld {
   religionOf: Uint16Array;
   /** roads, trails and sea routes */
   routes: { kind: string; name?: string; points: number[] }[];
+  /** relief icons (relief.ts, issue #9): set by generateWorld */
+  relief?: { type: string; x: number; y: number; s: number }[];
   /** points of interest, with Azgaar's type, name and legend */
   markers: { type: string; kind: string; icon: string; name: string; note: string; x: number; y: number }[];
 }
@@ -153,8 +156,13 @@ function packGraph(w: World): CellGraph {
   return { width: w.options.width, height: w.options.height, n, spacing, x, y, nbrStart, nbr: Int32Array.from(nbr), border, vx, vy, cellStart, cellVerts: Int32Array.from(verts), cellEdgeNbr: Int32Array.from(edgeNbr) };
 }
 
-const ring = (w: World, vs: number[]): number[] =>
-  clipPoly(vs.map((v) => w.pack.vertices.p[v] as Point), w.options.width, w.options.height).flat();
+/** A feature's outline from its vertices, smoothed into curves as Azgaar draws coasts (his curveBasisClosed; here
+ * two passes of Chaikin's corner cutting, issue #9), then clipped to the map */
+const ring = (w: World, vs: number[]): number[] => {
+  const smooth = chaikin(vs.flatMap((v) => w.pack.vertices.p[v] as Point), 2);
+  const pts: Point[] = []; for (let i = 0; i < smooth.length; i += 2) pts.push([smooth[i], smooth[i + 1]]);
+  return clipPoly(pts, w.options.width, w.options.height).flat();
+};
 
 export function toEngine(w: World): EngineWorld {
   const { pack, grid, options } = w;
@@ -188,7 +196,9 @@ export function toEngine(w: World): EngineWorld {
       cells: r.cells.filter((c) => c >= 0),
       points: pts.flatMap(([px, py]) => [px, py]),
       // Azgaar's half-width (in map pixels of a ~10-unit cell) as our width factor (1 = a normal river)
-      widths: offsets.map((o) => 0.35 + o * 1.2),
+      // full widths in map units (issue #9): twice Azgaar's half-width, scaled from his usual cell size (about 14
+      // units on a 1920 x 1080 map of 10,000 cells) to this map's
+      widths: offsets.map((o) => 2 * o * (w.grid.spacing / 14.4)), mapWidths: true,
       flow: r.discharge / MIN_FLUX_TO_FORM_RIVER,
       mouth: end < 0 || endFeature?.type === "ocean" ? "sea" : endFeature?.type === "lake" ? "lake" : "river",
       ...(r.name && { name: r.name }),
@@ -225,18 +235,18 @@ export function toEngine(w: World): EngineWorld {
   });
   const states: Realm[] = pack.states.filter((s) => s.i).map((s) => ({
     id: s.i, name: s.name,
-    attrs: { ...(s.form && { form: s.form }), ...(s.formName && { "form-name": s.formName }), "full-name": s.fullName ?? s.name },
+    attrs: { ...(s.form && { form: s.form }), ...(s.formName && { "form-name": s.formName }), "full-name": s.fullName ?? s.name, ...(s.color && { color: s.color }) },
     refs: { capital: s.capital, culture: s.culture, religion: cells.religion[s.center] || undefined }
   }));
   const provinces: Realm[] = pack.provinces.filter((p) => p?.i).map((p) => ({
-    id: p.i, name: p.name, attrs: { "form-name": p.formName, "full-name": p.fullName }, refs: { state: p.state, capital: p.burg || undefined }
+    id: p.i, name: p.name, attrs: { "form-name": p.formName, "full-name": p.fullName, ...(p.color && { color: p.color }) }, refs: { state: p.state, capital: p.burg || undefined }
   }));
   const cultureRealms: Realm[] = pack.cultures.filter((c) => c.i).map((c) => ({
-    id: c.i, name: c.name, attrs: { language: c.base, kind: c.type.toLowerCase() }, refs: {}
+    id: c.i, name: c.name, attrs: { language: c.base, kind: c.type.toLowerCase(), ...(c.color && { color: c.color }) }, refs: {}
   }));
   const religionRealms: Realm[] = pack.religions.filter((r) => r.i).map((r) => ({
     id: r.i, name: r.name,
-    attrs: { kind: r.type.toLowerCase(), form: r.form, ...(r.deity && { deity: r.deity }) },
+    attrs: { kind: r.type.toLowerCase(), form: r.form, ...(r.deity && { deity: r.deity }), ...(r.color && { color: r.color }) },
     refs: { ...(r.type === "Heresy" && r.origins?.[0] ? { origin: r.origins[0] } : {}), culture: r.culture || undefined }
   }));
 

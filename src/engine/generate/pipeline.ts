@@ -24,7 +24,7 @@ import { fbm } from "./noise.ts";
 import { generateWorld, readWorldSettings } from "./world/index.ts";
 import { SHOW_DEFAULT, SHOW_KINDS } from "../format/validator.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.10.0";
+export const GENERATOR_VERSION = "zyx-gen 0.11.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -51,7 +51,7 @@ export interface Generated {
 }
 
 /** Geometry made for an authored feature that had none (a landmass, range or river asked for by name). */
-export interface Filled { kind: "area" | "line" | "point"; points: number[]; widths?: number[]; }
+export interface Filled { kind: "area" | "line" | "point"; points: number[]; widths?: number[]; mapWidths?: boolean; }
 
 export interface GenerateOptions {
   cells?: number;
@@ -356,9 +356,9 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
       if (toPts.length > 2) score += distanceToLine(r.points[n2 - 2], r.points[n2 - 1], toPts);
       if (score < bestScore) { bestScore = score; best = k; }
     });
-    if (best >= 0) { const r = rivers.splice(best, 1)[0]; filled.set(f.id, { kind: "line", points: r.points, widths: r.widths }); }
+    if (best >= 0) { const r = rivers.splice(best, 1)[0]; filled.set(f.id, { kind: "line", points: r.points, widths: r.widths, ...(r.mapWidths ? { mapWidths: true } : {}) }); }
   }
-  rivers.forEach((r, k) => { const f: Feature = { ...genFeature("river", k + 1, r.points, {}), kind: "line", rank: r.flow >= 8 ? 2 : r.flow >= 3 ? 3 : 4, widths: r.widths }; features.push(f); if (r.name) givenNames.set(f.id, r.name); });
+  rivers.forEach((r, k) => { const f: Feature = { ...genFeature("river", k + 1, r.points, {}), kind: "line", rank: r.flow >= 8 ? 2 : r.flow >= 3 ? 3 : 4, widths: r.widths, ...(r.mapWidths ? { mapWidths: true } : {}) }; features.push(f); if (r.name) givenNames.set(f.id, r.name); });
   const lakesFromRivers = components(g, world ? new Uint8Array(g.n) : w.lake); // a random world's lakes are features already
   for (let k = 0; k < lakesFromRivers.count; k++) {
     const mask = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) if (lakesFromRivers.id[i] === k) mask[i] = 1;
@@ -543,6 +543,16 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
       if (r.points.length < 4) continue;
       features.push({ ...genFeature("road", ++nRoad, r.points, { kind: r.kind }), kind: "line", label: r.name ?? "", rank: r.kind === "road" ? 4 : 5 });
     }
+    // relief icons (#9): one stamp feature per symbol and size, its points at each icon's foot
+    const RELIEF_SYMBOL: Record<string, string> = { mountSnow: "snowy-mountain", mount: "mountain", hill: "hill" };
+    const groups = new Map<string, number[]>();
+    for (const r of world.engine.relief ?? []) {
+      const size = Math.max(4, Math.round(r.s / 4) * 4);
+      const key = RELIEF_SYMBOL[r.type] + "|" + size; const list = groups.get(key) ?? []; groups.set(key, list);
+      list.push(Math.round((r.x + r.s / 2) * 10) / 10, Math.round((r.y + r.s) * 10) / 10);
+    }
+    let nStamp = 0;
+    for (const [key, points] of groups) { const [symbol, size] = key.split("|"); features.push({ ...genFeature("stamp", ++nStamp, points, { symbol, size }), kind: "points", rank: 3 }); }
     let nMarker = 0;
     for (const mk of world.engine.markers) {
       features.push({ ...genFeature("marker", ++nMarker, [mk.x, mk.y], { kind: mk.kind, icon: mk.icon, text: mk.note }), kind: "point", label: mk.name, rank: 3 });
@@ -714,7 +724,7 @@ const GOVERNED = new Set(Object.values(SHOW_KINDS));
 
 export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "filled" | "names" | "terrain">): MapModel {
   const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
-  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, filled: true, ...(x.widths ? { widths: x.widths } : {}) } : { ...f }); });
+  const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, filled: true, ...(x.widths ? { widths: x.widths } : {}), ...(x.mapWidths ? { mapWidths: true } : {}) } : { ...f }); });
   // copies: overrides must never change the (possibly cached) generation result itself
   let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs }, points: f.points.slice(), ...(f.parts ? { parts: f.parts.map((p) => p.slice()) } : {}) }));
   const orphans: Stmt[] = [];

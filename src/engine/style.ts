@@ -100,8 +100,10 @@ export function townRiverWidth(m: { width: number; height: number }, f: { attrs:
   const k = Number(f.attrs.width ?? 1.2); return Math.min(m.width, m.height) * 0.02 * (Number.isFinite(k) && k > 0 ? k : 1.2);
 }
 /** Widths along a river as the renderers draw it, in map units (px = map units per screen px). */
-export function riverDrawWidths(s: Style, m: { width: number; height: number; level: string }, f: { points: number[]; widths?: number[]; attrs: Record<string, string> }, px: number): number[] {
+export function riverDrawWidths(s: Style, m: { width: number; height: number; level: string }, f: { points: number[]; widths?: number[]; mapWidths?: boolean; attrs: Record<string, string> }, px: number): number[] {
   if (isTown(m.level)) { const w = townRiverWidth(m, f); return Array.from({ length: f.points.length / 2 }, () => w); }
+  // a random world's rivers (issue #9): their own widths in map units, never thinner than half a pixel at the overview
+  if (f.mapWidths && f.widths && f.widths.length === f.points.length / 2) return f.widths.map((v) => Math.max(v, 0.5 * px));
   return riverWidths(f).map((v) => v * s.riverPx * px);
 }
 /** Width of a road, wall or route line, in map units. */
@@ -110,7 +112,42 @@ export function lineDrawWidth(s: Style, type: string, kind: string | undefined, 
 }
 
 /** Road width factor by kind (x roadPx). */
-export const ROAD_WIDTH: Record<string, number> = { highway: 1.6, road: 1.1, path: 0.7, street: 1, alley: 0.6, "sea-route": 0.8 };
+export const ROAD_WIDTH: Record<string, number> = { highway: 1.6, road: 1.1, trail: 0.8, path: 0.7, street: 1, alley: 0.6, "sea-route": 0.8 };
+/** Roads drawn dashed, and their dash in screen px at the overview: [dash, gap] (issue #9) */
+export const ROAD_DASH: Record<string, [number, number]> = { trail: [4, 2.5], path: [3, 2.5], "sea-route": [5, 4] };
+/** Sea routes are drawn in a blue of the style's river, roads in its road colour */
+export const roadColor = (s: Style, kind: string | undefined) => (kind === "sea-route" ? s.river : s.road);
+
+/** A colour made darker (k < 1) or lighter (k > 1), as #rrggbb */
+export function shade(hex: string, k: number): string {
+  const c = [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+/** How a realm is drawn (issue #9, as Azgaar draws them): a fill, and an edge (solid when dash is null). Hand-drawn
+ * regions keep their light tint and dashed edge (D5) */
+export interface RealmLook { fill: string; fillAlpha: number; edge: string; edgePx: number; dash: [number, number] | null; clipToLand: boolean }
+export function realmLook(f: { type: string; id: string; attrs: Record<string, string> }): RealmLook {
+  const c = regionColor(f);
+  switch (f.type) {
+    case "state": return { fill: c, fillAlpha: 0.32, edge: shade(c, 0.55), edgePx: 1.3, dash: null, clipToLand: true };
+    case "province": return { fill: c, fillAlpha: 0.24, edge: shade(c, 0.5), edgePx: 0.8, dash: [1.5, 2], clipToLand: true };
+    case "culture": case "religion": return { fill: c, fillAlpha: 0.3, edge: shade(c, 0.6), edgePx: 0.8, dash: null, clipToLand: true };
+    default: return { fill: c, fillAlpha: 0.16, edge: c, edgePx: 1.6, dash: borderDash(f.attrs.kind ?? "regional"), clipToLand: false };
+  }
+}
+
+/** Each marker kind's symbol (Azgaar's marker icons), and one for each of the icons drawn by hand */
+export const MARKER_SYMBOL: Record<string, string> = {
+  volcano: "🌋", "hot-spring": "♨️", "water-source": "💧", bridge: "🌉", inn: "🍻", lighthouse: "🚨", waterfall: "💦",
+  battlefield: "⚔️", dungeon: "🗝️", "lake-monster": "🐉", "sea-monster": "🦑", "hill-monster": "👹", "sacred-mountain": "🗻",
+  "sacred-forest": "🌳", "sacred-pinery": "🌲", "sacred-palm-grove": "🌴", brigands: "💰", pirates: "🏴‍☠️", statue: "🗿",
+  ruins: "🏺", library: "📚", circus: "🎪", joust: "🤺", fair: "🎠", canoe: "🛶", migration: "🐗", dance: "💃", mirage: "🏜️",
+  cave: "🦇", portal: "🌀", rift: "🎆", "disturbed-burial": "💀", necropolis: "🪦", encounter: "🧙",
+  pin: "📍", star: "⭐", flag: "🚩", skull: "💀", chest: "💰", camp: "⛺", ruin: "🏛️", tower: "🗼"
+};
+/** The symbol a marker is drawn with: its kind's, else its icon's, else a pin */
+export const markerSymbol = (attrs: Record<string, string>) => MARKER_SYMBOL[attrs.kind ?? ""] ?? MARKER_SYMBOL[attrs.icon ?? ""] ?? MARKER_SYMBOL.pin;
 
 export const AREA_ORDER = ["landmass", "sea", "forest", "culture", "religion", "state", "province", "region", "district", "building"];
 /** Areas drawn as a tint with a dashed edge: hand-drawn regions (D5) and generated realms (ADR 0010) */

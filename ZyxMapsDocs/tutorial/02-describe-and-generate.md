@@ -154,9 +154,12 @@ A random world has more than land and towns:
 - **states**, with their full names ("Kingdom of Preia");
 - **provinces**, **cultures** and **religions**;
 - **roads, trails and sea routes**;
-- **markers** for places with a story.
+- **markers** for places with a story, each drawn with its own symbol (an inn 🍻, a volcano 🌋, a sea monster 🦑);
+- **mountains and hills** drawn as symbols.
 
-A `show:` line in the frontmatter chooses which of them are drawn, like the layer buttons of other map makers. `show: states, towns, roads, religions` adds the religions and leaves the markers out. Without the line you see states, towns, roads, rivers, lakes and markers. Changing it never generates the map again, and **Ctrl+Z** undoes it.
+Each state, province, culture and religion has its own colour, and a state's name curves along it, growing as you zoom in. Rivers widen toward the sea and grow with the zoom; trails and sea routes are dashed.
+
+A `show:` line in the frontmatter chooses which of them are drawn, like the layer buttons of other map makers. `show: states, towns, roads, religions` adds the religions and leaves the markers and the mountain symbols out (`relief`). Without the line you see states, towns, roads, rivers, lakes, markers and relief. Changing it never generates the map again, and **Ctrl+Z** undoes it.
 
 ## Mistakes in the text
 

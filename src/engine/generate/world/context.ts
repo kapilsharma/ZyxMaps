@@ -81,6 +81,7 @@ export interface Culture {
   development?: number;
   ancestry?: string;
   shield?: string;
+  color?: string;
 }
 
 /** A town (Azgaar's burgs-generator.ts `Burg`, the fields generation sets) */
@@ -127,6 +128,7 @@ export interface State {
   formName?: string;
   fullName?: string;
   provinces?: number[];
+  color?: string;
 }
 
 /** A province (Azgaar's provinces-generator.ts `Province`, the fields generation sets) */
@@ -138,6 +140,7 @@ export interface Province {
   name: string;
   formName: string;
   fullName: string;
+  color?: string;
 }
 
 /** A road, trail or sea route (Azgaar's routes-generator.ts `Route`) */
@@ -167,6 +170,7 @@ export interface Religion {
   code?: string;
   origins?: number[] | null;
   removed?: boolean;
+  color?: string;
 }
 
 /** A marker (Azgaar's markers-generator.ts `Marker`, the fields generation sets) */

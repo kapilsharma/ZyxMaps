@@ -23,9 +23,9 @@ export const MARKER_ICONS = ["pin", "star", "flag", "skull", "chest", "camp", "r
 /** Marker kinds: Azgaar's marker types (ADR 0010), each drawn with its own symbol */
 export const MARKER_KINDS = ["volcano", "hot-spring", "water-source", "bridge", "inn", "lighthouse", "waterfall", "battlefield", "dungeon", "lake-monster", "sea-monster", "hill-monster", "sacred-mountain", "sacred-forest", "sacred-pinery", "sacred-palm-grove", "brigands", "pirates", "statue", "ruins", "library", "circus", "joust", "fair", "canoe", "migration", "dance", "mirage", "cave", "portal", "rift", "disturbed-burial", "necropolis", "encounter"];
 /** What `show:` can list, and the generated types each stands for (ADR 0010) */
-export const SHOW_KINDS: Record<string, string> = { states: "state", provinces: "province", cultures: "culture", religions: "religion", towns: "settlement", roads: "road", rivers: "river", lakes: "lake", markers: "marker" };
+export const SHOW_KINDS: Record<string, string> = { states: "state", provinces: "province", cultures: "culture", religions: "religion", towns: "settlement", roads: "road", rivers: "river", lakes: "lake", markers: "marker", relief: "stamp" };
 /** Shown when the map has no `show:` line */
-export const SHOW_DEFAULT = ["states", "towns", "roads", "rivers", "lakes", "markers"];
+export const SHOW_DEFAULT = ["states", "towns", "roads", "rivers", "lakes", "markers", "relief"];
 /** The world types (Azgaar's heightmap templates), as the `world:` section writes them */
 export const WORLD_TYPES = ["volcano", "high-island", "low-island", "continents", "archipelago", "atoll", "mediterranean", "peninsula", "pangea", "isthmus", "shattered", "taklamakan", "old-world", "fractious"];
 export const CULTURE_SETS = ["all-world", "european", "oriental", "english", "antique", "high-fantasy", "dark-fantasy", "random-names"];

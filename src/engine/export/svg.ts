@@ -3,8 +3,9 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { labelScale, BORDER_COLOR, borderDash, regionColor, styleNamed, cellColor, isTown, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, REALM_TYPES, realmDash, areaParts, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../style.ts";
+import { labelScale, BORDER_COLOR, borderDash, realmLook, ROAD_DASH, roadColor, markerSymbol, styleNamed, cellColor, isTown, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, REALM_TYPES, realmDash, areaParts, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
+import { realmLabelPath, realmLabelSize } from "../geometry/labelpath.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
 import { stopsOf } from "../journey.ts";
 
@@ -42,9 +43,17 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     if (t === "sea" && m.terrain) out.push(reliefSvg(m, vis, s));
     const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
     if (t === "landmass" && s.ripples.length) out.push(ripplesSvg(s, fs.flatMap((f) => outlineRuns(f.points, W, H)), px));
+    if (REALM_TYPES.has(t)) { // a fill and an edge on every part (ADR 0010); generated realms clipped to the land (issue #9)
+      if (t !== "region" && !out.some((l) => l.startsWith('<clipPath id="realm-land">'))) out.push(`<clipPath id="realm-land">${vis.filter((f) => f.type === "landmass" && f.kind === "area").map((f) => `<polygon points="${pts(f.points)}"/>`).join("")}</clipPath>`);
+      out.push(`<g id="${t}"${t !== "region" ? ' clip-path="url(#realm-land)"' : ""} stroke-linejoin="round" stroke-linecap="round">`);
+      for (const f of fs) {
+        const look = realmLook(f);
+        out.push(`<path data-id="${esc(f.id)}" d="${areaParts(f).map((p) => `M${pts(p)}Z`).join("")}" fill="${look.fill}" fill-opacity="${look.fillAlpha}" fill-rule="evenodd" stroke="${look.edge}" stroke-opacity="0.9" stroke-width="${n(look.edgePx * px)}"${look.dash ? ` stroke-dasharray="${n(look.dash[0] * px)} ${n(look.dash[1] * px)}"` : ""}/>`);
+      }
+      out.push(`</g>`); continue;
+    }
     out.push(`<g id="${t}">`);
     for (const f of fs) {
-      if (REALM_TYPES.has(t)) { const c = regionColor(f), [on, off] = realmDash(f); out.push(`<path data-id="${esc(f.id)}" d="${areaParts(f).map((p) => `M${pts(p)}Z`).join("")}" fill="${c}" fill-opacity="0.16" fill-rule="evenodd" stroke="${c}" stroke-width="${n(1.6 * px)}" stroke-dasharray="${n(on * px)} ${n(off * px)}"/>`); continue; }
       out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ` fill-opacity="${s.forestAlpha}"` : ""}/>`);
       if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) for (const r of outlineRuns(f.points, W, H)) out.push(`<polyline points="${pts(r)}" fill="none" stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"/>`);
     }
@@ -68,8 +77,9 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
         continue;
       }
       const w = lineDrawWidth(s, t, f.attrs.kind, px);
-      const dash = t === "road" && (f.attrs.kind === "path" || f.attrs.kind === "sea-route") ? ` stroke-dasharray="${n(4 * px)} ${n(3 * px)}"` : t === "route" ? ` stroke-dasharray="${n(6 * px)} ${n(3 * px)}"` : "";
-      out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${t === "route" ? "#b0306a" : lineColor(s, t)}" stroke-width="${n(w)}"${dash}/>`);
+      const rd = t === "road" ? ROAD_DASH[f.attrs.kind ?? ""] : undefined;
+      const dash = rd ? ` stroke-dasharray="${n(rd[0] * px)} ${n(rd[1] * px)}"` : t === "route" ? ` stroke-dasharray="${n(6 * px)} ${n(3 * px)}"` : "";
+      out.push(`<polyline data-id="${esc(f.id)}" points="${pts(f.points)}" stroke="${t === "route" ? "#b0306a" : t === "road" ? roadColor(s, f.attrs.kind) : lineColor(s, t)}" stroke-width="${n(w)}"${dash}/>`);
     }
     out.push(`</g>`);
   }
@@ -81,8 +91,13 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   if (points.length) {
     out.push(`<g id="points" stroke="${s.halo}" stroke-width="${n(1.2 * pxL)}">`);
     for (const f of points) {
-      const d = (f.type === "settlement" ? s.settlementPx[f.attrs.kind ?? "town"] ?? 5 : 6) * pxL;
-      out.push(`<circle data-id="${esc(f.id)}" cx="${n(f.points[0])}" cy="${n(f.points[1])}" r="${n(d / 2)}" fill="${f.type === "marker" ? "#b0306a" : s.label}"/>`);
+      if (f.type === "marker") { // its kind's symbol in a disc (issue #9)
+        const r = 11 * pxL, x = f.points[0], y = f.points[1];
+        out.push(`<g data-id="${esc(f.id)}"><circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${s.halo}" stroke="${s.label}"/><text x="${n(x)}" y="${n(y + 5 * pxL)}" font-size="${n(14 * pxL)}" text-anchor="middle" stroke="none">${esc(markerSymbol(f.attrs))}</text></g>`);
+        continue;
+      }
+      const d = (s.settlementPx[f.attrs.kind ?? "town"] ?? 5) * pxL;
+      out.push(`<circle data-id="${esc(f.id)}" cx="${n(f.points[0])}" cy="${n(f.points[1])}" r="${n(d / 2)}" fill="${s.label}"/>`);
     }
     out.push(`</g>`);
   }
@@ -99,6 +114,15 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     if (f.hidden || !f.label || !shown(f) || f.type === "building" || !inArea(f)) continue;
     const area = f.type === "landmass" || f.type === "sea" || REALM_TYPES.has(f.type);
     const size = (f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1]) * pxL;
+    if (f.type === "state") { // along its length, as large as it fits, in map units (issue #9)
+      const lp = realmLabelPath(f.points);
+      if (lp) {
+        const ms = realmLabelSize(f.label, lp.length, W); const id = "zyx-curve-" + curves.length;
+        curves.push(`<path id="${id}" d="M${pts(lp.path).replace(/ /g, " L")}" fill="none"/>`);
+        labels.push(`<text font-size="${n(ms)}" dy="${n(ms * 0.35)}" letter-spacing="0.12em" stroke-width="${n(ms * 0.18)}" fill="${s.label}"><textPath href="#${id}" startOffset="50%">${esc(f.label)}</textPath></text>`);
+        continue;
+      }
+    }
     let curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;
     if (curve && curve.length >= 4) { // along a curve (D6), read left to right
       if (curve[curve.length - 2] < curve[0]) { const r: number[] = []; for (let i = curve.length - 2; i >= 0; i -= 2) r.push(curve[i], curve[i + 1]); curve = r; }

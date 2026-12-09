@@ -42,6 +42,8 @@ A map can be drawn in two styles:
 - **atlas** (the default): colours, relief, blue sea.
 - **parchment**: sepia ink on old paper, with ripple lines along the coasts.
 
+In both styles a random world's states, provinces, cultures and religions keep their own colours, markers show their symbols, and the export draws them as the map does.
+
 For one map, add `style: parchment` to its header, between the `---` lines. For the whole project, open the project file `<name>.zyxmaps` in a text editor and set `"style": "parchment"`. Maps without a `style:` of their own follow it.
 
 ## Export a picture

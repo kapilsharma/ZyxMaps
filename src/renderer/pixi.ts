@@ -6,9 +6,10 @@ import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, R
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { BORDER_COLOR, borderDash, regionColor, REALM_TYPES, realmDash, areaParts, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, riverDrawWidths, lineDrawWidth, cellColor, isTown, styleNamed, type Style } from "../engine/style.ts";
+import { BORDER_COLOR, borderDash, REALM_TYPES, realmLook, areaParts, ROAD_DASH, roadColor, markerSymbol, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, riverDrawWidths, lineDrawWidth, cellColor, isTown, styleNamed, type Style } from "../engine/style.ts";
 import { dashed, taperPolygon } from "../engine/geometry/line.ts";
 import { placeAlong } from "../engine/geometry/textpath.ts";
+import { realmLabelPath, realmLabelSize } from "../engine/geometry/labelpath.ts";
 import { stopsOf } from "../engine/journey.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../engine/stamps.ts";
 import type { Camera } from "./camera.ts";
@@ -34,9 +35,11 @@ class Fader {
   }
 }
 
-interface ScreenItem { obj: Container; x: number; y: number; threshold: number; dy: number; scales: boolean; dx?: number; }
+/** A dot, symbol or label in screen space. A label is made the first time it comes into view (`make`): a world of
+ * 800 towns spent most of a second making labels nobody could see yet. */
+interface ScreenItem { obj: Container | null; make?: () => Container; x: number; y: number; threshold: number; dy: number; scales: boolean; dx?: number; }
 /** A label that follows a curve (D6): one glyph per letter, placed along the path on every frame. */
-interface CurveItem { path: number[]; box: [number, number, number, number]; glyphs: BitmapText[]; adv: number[]; threshold: number; }
+interface CurveItem { path: number[]; box: [number, number, number, number]; glyphs: BitmapText[]; adv: number[]; threshold: number; /** a size in map units (a state's name, issue #9): it grows with the map; `size` is the font size it was measured at */ mapSize?: number; size?: number; }
 
 export class PixiRenderer implements MapRenderer {
   private app = new Application();
@@ -109,17 +112,31 @@ export class PixiRenderer implements MapRenderer {
     const vis = m.features.filter((f) => !f.hidden && f.kind !== "none");
     const bg = new Graphics().rect(0, 0, m.width, m.height).fill(hex(s.sea));
     this.world.addChild(bg);
+    // generated realms (states, provinces, cultures, religions) are clipped to the land (issue #9)
+    let realmLayer: Container | null = null;
+    const landOnly = () => {
+      if (realmLayer) return realmLayer;
+      const mask = new Graphics(); for (const f of vis) if (f.type === "landmass" && f.kind === "area") mask.poly(f.points, true).fill(0xffffff);
+      realmLayer = new Container(); realmLayer.mask = mask; this.world.addChild(mask, realmLayer); return realmLayer;
+    };
     for (const t of AREA_ORDER) {
       if (t === "sea" && m.terrain) { mark("areasBeforeRelief"); this.world.addChild(...this.relief(m, vis)); mark("relief"); }
       const fs = vis.filter((f) => f.type === t && f.kind === "area"); if (!fs.length) continue;
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
       if (t === "landmass" && s.ripples.length) this.world.addChild(this.ripples(s, fs.flatMap((f) => outlineRuns(f.points, m.width, m.height)), px));
-      for (const f of fs) {
-        if (REALM_TYPES.has(t)) { // a tint and a dashed edge (D5), on every part of the area (ADR 0010)
-          const c = hex(regionColor(f)); const [on, off] = realmDash(f);
-          for (const part of areaParts(f)) { fill.poly(part, true).fill({ color: c, alpha: 0.16 }); for (const d of dashed(part, true, on * px, off * px)) edge.poly(d, false); }
-          edge.stroke({ width: 1.6 * px, color: c, alpha: 0.9, cap: "round" }); continue;
+      if (REALM_TYPES.has(t)) { // a fill and an edge on every part of the area (ADR 0010); a hand-drawn region's edge is dashed (D5)
+        for (const f of fs) {
+          const look = realmLook(f); const g = new Graphics(), e = new Graphics();
+          for (const part of areaParts(f)) {
+            g.poly(part, true).fill({ color: hex(look.fill), alpha: look.fillAlpha });
+            if (look.dash) for (const d of dashed(part, true, look.dash[0] * px, look.dash[1] * px)) e.poly(d, false); else e.poly(part, true);
+          }
+          e.stroke({ width: look.edgePx * px, color: hex(look.edge), alpha: 0.9, cap: "round", join: "round" });
+          (look.clipToLand ? landOnly() : this.world).addChild(g, e);
         }
+        continue;
+      }
+      for (const f of fs) {
         fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? s.forestAlpha : 1 });
         if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) { for (const r of outlineRuns(f.points, m.width, m.height)) edge.poly(r, false); edges = true; }
       }
@@ -144,30 +161,44 @@ export class PixiRenderer implements MapRenderer {
           continue;
         }
         const w = lineDrawWidth(s, t, f.attrs.kind, px);
-        g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : hex(lineColor(s, t)), cap: "round", join: "round" });
+        const dash = t === "road" ? ROAD_DASH[f.attrs.kind ?? ""] : undefined;
+        if (dash) { const d = new Graphics(); for (const run of dashed(f.points, false, dash[0] * px, dash[1] * px)) d.poly(run, false); d.stroke({ width: w, color: hex(roadColor(s, f.attrs.kind)), cap: "round", join: "round" }); this.world.addChild(d); continue; }
+        g.poly(f.points, false).stroke({ width: w, color: t === "route" ? 0xb0306a : t === "road" ? hex(roadColor(s, f.attrs.kind)) : hex(lineColor(s, t)), cap: "round", join: "round" });
       }
       this.world.addChild(g);
     }
     const stamps = this.stamps(m, vis); if (stamps.length) this.world.addChild(...stamps); // addChild() with nothing throws
     if (s.paper > 0) this.world.addChild(this.paper(m, px, s.paper));
     mark("areasAndLines");
+    // every letter the labels use, so each font is built once (building one again for each new letter cost about a
+    // second on a world of 800 towns)
+    const letters = vis.map((f) => f.label).join("");
+    for (const kind of ["normal", "bold", "italic"] as const) for (const color of [s.label, s.seaLabel]) this.font(0, kind, color, letters);
+    this.font(0, "realm", s.label, vis.filter((f) => f.type === "state").map((f) => f.label).join(""));
+    mark("fonts");
     // screen space: settlement dots, markers, labels
     for (const f of vis) {
-      if (f.kind === "point" && (f.type === "settlement" || f.type === "marker")) {
-        const d = f.type === "settlement" ? s.settlementPx[f.attrs.kind ?? "town"] ?? 5 : 7;
-        const spr = new Sprite(this.dot(d, f.type === "marker" ? "#b0306a" : s.label)); spr.anchor.set(0.5); spr.scale.set(1 / this.dpr);
+      if (f.kind === "point" && f.type === "settlement") {
+        const spr = new Sprite(this.dot(s.settlementPx[f.attrs.kind ?? "town"] ?? 5, s.label)); spr.anchor.set(0.5); spr.scale.set(1 / this.dpr);
+        this.addItem(spr, f, f.points[0], f.points[1], 0, false);
+      }
+      if (f.kind === "point" && f.type === "marker") { // its kind's symbol in a disc (issue #9)
+        const spr = new Sprite(this.symbol(markerSymbol(f.attrs))); spr.anchor.set(0.5); spr.scale.set(1 / this.dpr);
         this.addItem(spr, f, f.points[0], f.points[1], 0, false);
       }
       if (f.label && f.type !== "building") {
         const area = f.type === "landmass" || f.type === "sea" || REALM_TYPES.has(f.type);
         const size = f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1];
         const font = this.font(Math.round(size), area ? "italic" : f.rank === 1 ? "bold" : "normal", f.type === "sea" ? s.seaLabel : s.label, f.label);
+        if (f.type === "state") { // along its length, as large as it fits (issue #9)
+          const lp = realmLabelPath(f.points);
+          if (lp) { const fsz = PixiRenderer.BASE; this.addCurve(f, lp.path, this.font(fsz, "realm", s.label, f.label), fsz, realmLabelSize(f.label, lp.length, m.width)); continue; }
+        }
         const curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;
         if (curve && curve.length >= 4) { this.addCurve(f, curve, font, Math.round(size)); continue; }
         const at = f.type === "label" && f.attrs.x ? [+f.attrs.x, +f.attrs.y] : labelPoint(f); if (!at) continue;
-        const txt = new BitmapText({ text: f.label, style: { fontFamily: font, fontSize: Math.round(size) } });
-        txt.anchor.set(0.5, f.kind === "point" && f.type !== "label" ? 1 : 0.5);
-        this.addItem(txt, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
+        const make = () => { const txt = new BitmapText({ text: f.label, style: { fontFamily: font, fontSize: Math.round(size) } }); txt.anchor.set(0.5, f.kind === "point" && f.type !== "label" ? 1 : 0.5); return txt; };
+        this.addLazy(make, f, at[0], at[1], f.kind === "point" && f.type !== "label" ? -5 : 0, true);
       }
     }
     // journeys (O4): each stop of a route numbered, in screen space
@@ -250,10 +281,11 @@ export class PixiRenderer implements MapRenderer {
     const run = () => {
       if (id !== this.prewarmId || !this.app.renderer) return;
       const rt = RenderTexture.create({ width: 1, height: 1 });
-      const was = this.items.map((it) => it.obj.visible);
-      for (const it of this.items) it.obj.visible = true;
+      const made = this.items.filter((it) => it.obj); // labels not made yet are made and drawn when they come into view
+      const was = made.map((it) => it.obj!.visible);
+      for (const it of made) it.obj!.visible = true;
       this.app.renderer.render({ container: this.screen, target: rt });
-      this.items.forEach((it, k) => (it.obj.visible = was[k]));
+      made.forEach((it, k) => (it.obj!.visible = was[k]));
       rt.destroy(true);
     };
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
@@ -311,20 +343,39 @@ export class PixiRenderer implements MapRenderer {
     return [mask, sprite];
   }
 
-  private addCurve(f: Feature, path: number[], font: string, size: number) {
+  private addCurve(f: Feature, path: number[], font: string, size: number, mapSize?: number) {
     const glyphs: BitmapText[] = [], adv: number[] = [];
+    const spacing = mapSize ? size * 0.12 : 0; // a realm's name is spaced out, as on old maps
     for (const ch of f.label) {
       const g = new BitmapText({ text: ch, style: { fontFamily: font, fontSize: size } }); g.anchor.set(0.5, 0.5);
-      glyphs.push(g); adv.push(ch === " " ? size * 0.3 : g.width * 0.92); this.screen.addChild(g); // a little tighter: the halo widens each glyph
+      glyphs.push(g); adv.push((ch === " " ? size * 0.3 : g.width * 0.92) + spacing); this.screen.addChild(g); // a little tighter: the halo widens each glyph
     }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < path.length; i += 2) { x0 = Math.min(x0, path[i]); x1 = Math.max(x1, path[i]); y0 = Math.min(y0, path[i + 1]); y1 = Math.max(y1, path[i + 1]); }
-    this.curves.push({ path, box: [x0, y0, x1, y1], glyphs, adv, threshold: f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1] });
+    this.curves.push({ path, box: [x0, y0, x1, y1], glyphs, adv, threshold: f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1], ...(mapSize ? { mapSize, size } : {}) });
   }
 
   private addItem(obj: Container, f: Feature, x: number, y: number, dy: number, scales: boolean, dx = 0) {
     const threshold = f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1];
     this.screen.addChild(obj); this.items.push({ obj, x, y, threshold, dy, scales, ...(dx ? { dx } : {}) });
+  }
+  private addLazy(make: () => Container, f: Feature, x: number, y: number, dy: number, scales: boolean) {
+    const threshold = f.minZoom ?? this.style.rankZoom[Math.min(5, Math.max(1, f.rank)) - 1];
+    this.items.push({ obj: null, make, x, y, threshold, dy, scales });
+  }
+  /** A symbol (an emoji) in a light disc with a dark rim, 22 px across: a marker (issue #9) */
+  private symbol(ch: string): Texture {
+    const key = "sym" + ch; let t = this.dots.get(key);
+    if (!t) {
+      const D = 22, c = document.createElement("canvas"); const n = Math.ceil((D + 2) * this.dpr); c.width = c.height = n;
+      const x = c.getContext("2d")!; x.scale(this.dpr, this.dpr);
+      x.fillStyle = this.style.halo; x.strokeStyle = this.style.label; x.lineWidth = 1.2;
+      x.beginPath(); x.arc(D / 2 + 1, D / 2 + 1, D / 2, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.font = "14px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillStyle = this.style.label; x.fillText(ch, D / 2 + 1, D / 2 + 2);
+      t = Texture.from(c); this.dots.set(key, t);
+    }
+    return t;
   }
   private dot(d: number, color: string): Texture {
     const key = d + color; let t = this.dots.get(key);
@@ -344,14 +395,14 @@ export class PixiRenderer implements MapRenderer {
    */
   private static readonly BASE = 24;
   private fontChars = new Map<string, Set<string>>();
-  private font(_size: number, kind: "normal" | "bold" | "italic", color: string, text: string): string {
+  private font(_size: number, kind: "normal" | "bold" | "italic" | "realm", color: string, text: string): string {
     const name = `zyx${this.uid}-${this.style.name}-${kind}-${color.slice(1)}`; // per renderer: fonts are global in Pixi, and a neighbour map (M4) has its own renderer
     const have = this.fontChars.get(name);
     const need = [...new Set(text)].filter((ch) => !have?.has(ch));
     if (!have || need.length) {
       const chars = new Set([...(have ?? []), ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-.,", ...need]);
       if (have) BitmapFont.uninstall(name);
-      BitmapFont.install({ name, chars: [...chars].join(""), resolution: this.dpr * 1.5, style: {
+      BitmapFont.install({ name, chars: [...chars].join(""), resolution: this.dpr * (kind === "realm" ? 3 : 1.5), style: { // a realm's name is drawn large: a sharper font
         fontFamily: this.style.font, fontSize: PixiRenderer.BASE, fill: hex(color), fontWeight: kind === "bold" ? "bold" : "normal",
         fontStyle: kind === "italic" ? "italic" : "normal", stroke: { color: hex(this.style.halo), width: 3 * PixiRenderer.BASE / 14, join: "round" },
       } });
@@ -413,22 +464,25 @@ export class PixiRenderer implements MapRenderer {
     for (const it of this.items) {
       const a = this.fader.get(it.threshold, zoom);
       const vis = a > 0 && it.x > vx0 - pad && it.x < vx1 + pad && it.y > vy0 - pad && it.y < vy1 + pad;
-      it.obj.visible = vis; if (!vis) continue;
+      if (!vis) { if (it.obj) it.obj.visible = false; continue; }
+      if (!it.obj) { it.obj = it.make!(); this.screen.addChild(it.obj); }
+      it.obj.visible = true;
       it.obj.alpha = a; if (it.scales) it.obj.scale.set(ls);
       it.obj.position.set((it.x - cam.ox) * s + (it.dx ?? 0), (it.y - cam.oy) * s + it.dy);
     }
     for (const c of this.curves) {
       const a = this.fader.get(c.threshold, zoom); const [bx0, by0, bx1, by1] = c.box;
-      const vis = a > 0 && bx1 > vx0 - pad && bx0 < vx1 + pad && by1 > vy0 - pad && by0 < vy1 + pad;
+      const k = c.mapSize ? Math.min(c.mapSize * s, 72) / c.size! : ls; // a realm's name grows with the map, up to 72 px; other curved labels keep their screen size
+      const vis = a > 0 && bx1 > vx0 - pad && bx0 < vx1 + pad && by1 > vy0 - pad && by0 < vy1 + pad && (!c.mapSize || c.mapSize * s >= 7);
       for (const g of c.glyphs) g.visible = vis; if (!vis) continue;
       const sp: number[] = []; for (let i = 0; i < c.path.length; i += 2) sp.push((c.path[i] - cam.ox) * s, (c.path[i + 1] - cam.oy) * s);
-      const adv = c.adv.map((w) => w * ls);
+      const adv = c.adv.map((w) => w * k);
       let at = placeAlong(sp, adv);
       if (!at) { // the curve is shorter than the text at this zoom: straight, centred on the curve's middle
         const mid = Math.floor(sp.length / 4) * 2; const total = adv.reduce((p, q) => p + q, 0); let x = sp[mid] - total / 2; at = [];
         for (const w of adv) { at.push(x + w / 2, sp[mid + 1], 0); x += w; }
       }
-      c.glyphs.forEach((g, i) => { g.alpha = a; g.scale.set(ls); g.position.set(at![i * 3], at![i * 3 + 1]); g.rotation = at![i * 3 + 2]; });
+      c.glyphs.forEach((g, i) => { g.alpha = a; g.scale.set(k); g.position.set(at![i * 3], at![i * 3 + 1]); g.rotation = at![i * 3 + 2]; });
     }
     this.drawSelection(cam);
     this.app.renderer.render(this.app.stage);

@@ -225,6 +225,42 @@ Rules from the ADRs and the PRD:
     - lock writes the resolved `world:` lines and keeps the written ones;
     - overrides on a locked map have no `at=`;
     - the guide's new complete example is valid.
+- **#9, drawing generated worlds** (2026-12-09, generator 0.11.0). In both styles and in the SVG export:
+  - **Colours** (`world/colors.ts`, adapted from Azgaar's colour utilities and colour choices):
+    - states: Azgaar's six base colours, none shared with a neighbour, mixed when used again;
+    - provinces: a shade of their state's colour;
+    - cultures: his 12 pastels, then rainbow hues;
+    - religions: from their culture's colour, mixed by kind;
+    - assigned last, on their own random sequence, as `color=`.
+  - **d3's rainbow and colour arithmetic** are written out as plain HSL and RGB maths of ours, so hues are close to Azgaar's, not equal.
+  - **Realms:** a fill clipped to the land, with an edge in a darker shade: solid for states, cultures and religions, dotted for provinces. Hand-drawn regions keep their light tint and dashed edge.
+  - **State names** follow a gentle curve along the state's long axis, tilted no more than 25°, in spaced letters sized to the state in map units, so they grow as you zoom in. `geometry/labelpath.ts` is ours: Azgaar casts rays from the state's pole of inaccessibility instead.
+  - **Rivers:** a random world's rivers have widths in map units: twice Azgaar's half-width, scaled from his usual cell size (14.4) to ours. They grow with the zoom and are never thinner than half a pixel at the overview.
+  - **Coasts and lake shores:** smoothed with two passes of corner cutting, as Azgaar draws coasts with a curve.
+  - **Relief** (`world/relief.ts`, adapted from his relief generator): mountain, snowy-mountain and hill symbols by his three height rules, as `stamp` features. Two changes from Azgaar:
+    - spacing and sizes are scaled to our map, at a density of 0.25 rather than his 0.4, since our symbols are bolder;
+    - his biome pools of trees, grass and dunes are left out: up to about 190,000 icons on a world map, and our forests and biome colours show them.
+  - **`show:`** has a new kind, `relief`.
+  - **Routes:** trails, paths and sea routes are dashed; sea routes are drawn in the river colour.
+  - **Markers:** a symbol per kind (Azgaar's emoji) in a disc; markers drawn by hand show their `icon`'s symbol. This changes the look of existing maps' markers: the two SVG snapshots were updated for it.
+  - **Left for later:**
+    - ice and icebergs: glaciers show as the Glacier biome;
+    - Azgaar's biome trees;
+    - labels avoiding each other;
+    - colours toned for parchment.
+  - **Speed, found in Obsidian:** drawing a world of 800 towns spent about a second on its labels.
+    - Labels outside the view are now made when they first come into view.
+    - Each font is built once, with every letter the map uses.
+    - Long outlines (a smoothed coast of 4,000 points) are thinned to about 400 for placing a name.
+    - Overall: labels from 1.1 s to 0.5 s, the whole draw from 1.3 s to 0.75 s.
+  - **Sharp names:** a state's name is drawn from a sharper font, and stops growing at 72 px on screen.
+  - **Flaky check:** the tutorial check failed once on the coastline-handles step (`stillShifted`), as it read the file before the edit was written, and passed on the rerun.
+  - **Tests in `tests/drawing.test.ts`:**
+    - every realm has a colour, and neighbouring states differ;
+    - a state's name path stays inside, reads left to right, tilts no more than 25°, and is sized within limits;
+    - rivers widen downstream in map units;
+    - relief stamps exist in sensible numbers;
+    - the export clips realms, colours states, curves their names, dashes routes and has a symbol for every marker kind.
 
 ## Ideas for later
 

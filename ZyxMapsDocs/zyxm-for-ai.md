@@ -63,7 +63,7 @@ scale: 1 unit = 10 km
 | `area`                                     | child maps | This map's area on the parent, `"x y width height"` in the parent's units                                                                                           |
 | `style`                                    | no         | `atlas` or `parchment` (see [styles](#11-styles))                                                                                                                   |
 | `generation`                               | no         | `locked`: the generated part comes from the snapshot file next to the map, `<map>.locked.json`, not from the generator (see [locked maps](#locked-maps)). `none`: the map was started empty; nothing is generated |
-| `show`                                     | no         | The generated kinds drawn, from `states`, `provinces`, `cultures`, `religions`, `towns`, `roads`, `rivers`, `lakes`, `markers`: `show: states, towns, roads`. Without it: states, towns, roads, rivers, lakes and markers. Your own features always show |
+| `show`                                     | no         | The generated kinds drawn, from `states`, `provinces`, `cultures`, `religions`, `towns`, `roads`, `rivers`, `lakes`, `markers`, `relief`: `show: states, towns, roads`. Without it: states, towns, roads, rivers, lakes, markers and relief. Your own features always show |
 | `description`, `author`, `license`, `tags` | no         | Free text                                                                                                                                                           |
 
 ## 4. Sections and layers
@@ -142,9 +142,11 @@ Zyx Maps fills in what the file does not pin down. It does this from the seed, t
 - **Provinces:** `province` features with `state`, `form-name`, `full-name` and `capital`.
 - **Cultures and religions:** `culture` and `religion` features.
 - **Roads:** `road` features of kind `road` (main roads between capitals), `trail` (between towns) and `sea-route`, with names. A `road(from=..., to=...)` the file names is still laid between its towns.
-- **Markers:** `marker` features with a `kind` (inn, volcano, sea-monster…), a name and the legend in `text`.
+- **Markers:** `marker` features with a `kind` (inn, volcano, sea-monster…), a name and the legend in `text`. Each kind is drawn with its own symbol in a disc; a marker you draw yourself shows its `icon`.
+- **Relief:** mountain and hill symbols on the high land, as `stamp` features (one for each symbol and size).
+- **How it is drawn:** each state, province, culture and religion has its own `color`, and is drawn as a fill clipped to the land with an edge in a darker shade (dotted for provinces). A state's name follows a gentle curve along its length, in letters sized to it, which grow as you zoom in. Rivers widen downstream and grow with the zoom. Trails, paths and sea routes are dashed.
 
-They point at each other by id, like `capital=generated.settlement.12` or `state=generated.state.3`. Which of them are drawn is set by `show:` in the frontmatter: by default states, towns, roads, rivers, lakes and markers; provinces, cultures and religions start hidden. On other maps, names come from the sound of the culture whose land they are on: `aurelic`, `northern`, `steppe`, `isles`, `desert` or `sylvan`. Each culture's sound is chosen by the climate of its homeland. The climate follows the latitude down the map: cold at the top and bottom edges, hot in the middle. A map whose land is all in the middle therefore gets hot-country names, whatever the intent says; intent words do not change the climate yet. To be sure of a name, give it with `name="..."`.
+They point at each other by id, like `capital=generated.settlement.12` or `state=generated.state.3`. Which of them are drawn is set by `show:` in the frontmatter: by default states, towns, roads, rivers, lakes, markers and relief; provinces, cultures and religions start hidden. On other maps, names come from the sound of the culture whose land they are on: `aurelic`, `northern`, `steppe`, `isles`, `desert` or `sylvan`. Each culture's sound is chosen by the climate of its homeland. The climate follows the latitude down the map: cold at the top and bottom edges, hot in the middle. A map whose land is all in the middle therefore gets hot-country names, whatever the intent says; intent words do not change the climate yet. To be sure of a name, give it with `name="..."`.
 
 What each level generates:
 

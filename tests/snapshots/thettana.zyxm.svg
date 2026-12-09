@@ -50,7 +50,7 @@
 <circle data-id="zyx" cx="1211.5" cy="622.1" r="8.96" fill="#2b2b2b"/>
 <circle data-id="harrow" cx="1216.4" cy="858.3" r="6.4" fill="#2b2b2b"/>
 <circle data-id="osk_port" cx="679.6" cy="1497.5" r="7.68" fill="#2b2b2b"/>
-<circle data-id="wreck" cx="2580" cy="690" r="7.68" fill="#b0306a"/>
+<g data-id="wreck"><circle cx="2580" cy="690" r="28.16" fill="#f7f3e6" stroke="#2b2b2b"/><text x="2580" y="702.8" font-size="35.84" text-anchor="middle" stroke="none">💀</text></g>
 </g>
 <g id="journey-stops">
 <circle cx="1233.96" cy="363.96" r="19.2" fill="#ffffff" stroke="#b0306a" stroke-width="3.84"/><text x="1233.96" y="374.2" font-size="28.16" font-weight="bold" fill="#b0306a" text-anchor="middle" font-family="Georgia, serif">1</text>

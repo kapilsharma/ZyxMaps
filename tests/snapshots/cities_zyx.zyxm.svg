@@ -15,7 +15,7 @@
 <polyline data-id="zoey_arrives" points="560,180 1050,330" stroke="#b0306a" stroke-width="1.92" stroke-dasharray="9.6 4.8"/>
 </g>
 <g id="points" stroke="#f7f3e6" stroke-width="1.92">
-<circle data-id="arrival" cx="560" cy="180" r="4.8" fill="#b0306a"/>
+<g data-id="arrival"><circle cx="560" cy="180" r="17.6" fill="#f7f3e6" stroke="#2b2b2b"/><text x="560" y="188" font-size="22.4" text-anchor="middle" stroke="none">📍</text></g>
 </g>
 <g id="journey-stops">
 <circle cx="577.6" cy="197.6" r="12" fill="#ffffff" stroke="#b0306a" stroke-width="2.4"/><text x="577.6" y="204" font-size="17.6" font-weight="bold" fill="#b0306a" text-anchor="middle" font-family="Georgia, serif">1</text>

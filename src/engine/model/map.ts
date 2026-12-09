@@ -29,6 +29,8 @@ export interface Feature {
   attrs: Record<string, string>; // unquoted values
   /** Width factor per point, for rivers that taper (1 = a normal river). */
   widths?: number[];
+  /** `widths` are full widths in map units (a random world's rivers, issue #9), not factors of the style's river width. */
+  mapWidths?: boolean;
   line: number;
   /** In a layer with locked=yes: shown and selectable, never changed on the map. */
   locked?: boolean;

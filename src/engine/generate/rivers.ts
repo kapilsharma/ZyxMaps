@@ -11,8 +11,10 @@ export interface River {
   cells: number[];
   /** Flat x,y list, smoothed. */
   points: number[];
-  /** Width factor per point (1 = a normal river). */
+  /** Width factor per point (1 = a normal river); with `mapWidths`, full widths in map units. */
   widths: number[];
+  /** A random world's rivers (issue #9): `widths` are in map units, so a river grows as the map is zoomed in. */
+  mapWidths?: boolean;
   /** Flow at the mouth, in multiples of the river threshold. */
   flow: number;
   /** Where it ends. */

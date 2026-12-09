@@ -30,6 +30,8 @@ import { Routes } from "./routes.ts";
 import { Development } from "./development.ts";
 import { Religions } from "./religions.ts";
 import { Markers } from "./markers.ts";
+import { assignColors } from "./colors.ts";
+import { Relief } from "./relief.ts";
 import { toEngine, type EngineWorld } from "./adapter.ts";
 import { applySettings, worldLines, type WorldSettings } from "./settings.ts";
 export { readWorldSettings, type WorldSettings } from "./settings.ts";
@@ -162,5 +164,7 @@ export function generateWorld(width: number, height: number, cells: number, seed
   States.defineStateForms(w, random("state-forms"));
   Provinces.generate(w, random("provinces"));
   Markers.generate(w, random("markers"));
-  return { world: w, type: template, engine: toEngine(w), settings: worldLines(w.options) };
+  assignColors(w, random("colors")); // drawing (#9): on a sequence of their own, last
+  const relief = Relief.generate(w, random("relief")); // mountain and hill icons (#9)
+  return { world: w, type: template, engine: { ...toEngine(w), relief }, settings: worldLines(w.options) };
 }

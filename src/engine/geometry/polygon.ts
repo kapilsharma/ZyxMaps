@@ -23,7 +23,12 @@ function edgeDistance(x: number, y: number, p: ArrayLike<number>) {
  * A point well inside a polygon, for its label: the sampled point farthest from the edges
  * (an approximate "pole of inaccessibility"). Coarse grid, then two finer passes around the best cell.
  */
-export function labelAnchor(p: ArrayLike<number>): [number, number] {
+export function labelAnchor(outline: ArrayLike<number>): [number, number] {
+  // a long outline (a smoothed coast of thousands of points) is thinned to about 400: a label needs no more, and
+  // each of the 1,875 probes below tests every point
+  const stride = Math.max(1, Math.ceil(outline.length / 2 / 400));
+  let p: ArrayLike<number> = outline;
+  if (stride > 1) { const q: number[] = []; for (let i = 0; i < outline.length; i += 2 * stride) q.push(outline[i], outline[i + 1]); p = q; }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
   let best: [number, number] = [(x0 + x1) / 2, (y0 + y1) / 2], bestD = -1;
