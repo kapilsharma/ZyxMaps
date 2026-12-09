@@ -5,6 +5,7 @@
   "description": "Generate and hand-draw fantasy maps in Obsidian, from world to district, stored as .zyxm text.",
   "type": "module",
   "license": "MIT",
+  "sideEffects": false,
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs production",
     "dev": "node esbuild.config.mjs",

@@ -1,7 +1,8 @@
 // Adapted from Azgaar's Fantasy Map Generator: src/model/physical/river-generator.ts (MIT; notice in
 // THIRD-PARTY-NOTICES.md). Changes (ADR 0009): `grid`, `pack` and `options` come from the World passed
 // in; `Math.random` is the step's seeded random function; d3's mean, min and sum come from ./utils.ts.
-// Left out: river names (Toponyms: issue #5), locked rivers kept through a regeneration (a locked map is
+// Names are given by toponyms.ts (issue #5). Ports (issue #6) use isNavigable, resolveLakeDrainFeature and
+// resolveDrainFeature. Left out: locked rivers kept through a regeneration (a locked map is
 // never generated again, ADR 0009), the editing API (add, create, remove, rename, set...), the SVG path
 // of a river (getRiverPath: our renderer draws rivers) and logging.
 import type { Random } from "../random.ts";
@@ -533,6 +534,62 @@ class RiverModule {
   getBasin(r: number, byId: Map<number, River>): number {
     const parent = this.getParent(r, byId);
     return parent === r ? r : this.getBasin(parent, byId);
+  }
+
+  /** Whether a cell has a river big enough for boats */
+  isNavigable(w: World, cellId: number): boolean {
+    const { r, fl } = w.pack.cells;
+    return Boolean(r[cellId]) && fl[cellId] >= MIN_NAVIGABLE_FLUX;
+  }
+
+  // Walk an outlet chain starting from a lake feature
+  resolveLakeDrainFeature(w: World, lakeFeatureId: number): number | null {
+    const { features, cells } = w.pack;
+    const lake = features[lakeFeatureId];
+    if (lake?.type !== "lake") return null;
+    if (!lake.outlet) return lakeFeatureId; // closed lake: return itself
+
+    const riverById = this.byId(w);
+    const visited = new Set<number>();
+    let river = riverById.get(lake.outlet);
+    while (river && !visited.has(river.i)) {
+      visited.add(river.i);
+      const lastCell = river.cells[river.cells.length - 1];
+      if (lastCell < 0) return null; // outlet exits the map
+
+      const feature = features[cells.f[lastCell]];
+      if (!feature) return null;
+      if (feature.type === "ocean") return feature.i;
+      if (feature.type !== "lake") return null;
+      if (!feature.outlet) return feature.i; // closed downstream lake
+      river = riverById.get(feature.outlet);
+    }
+    return null;
+  }
+
+  // Walk a river chain downstream through lakes until we reach the final receiving body
+  resolveDrainFeature(w: World, cellId: number): number | null {
+    const { cells, features } = w.pack;
+    const startRiver = cells.r[cellId];
+    if (!startRiver) return null;
+
+    const riverById = this.byId(w);
+    let river = riverById.get(startRiver);
+    const visited = new Set<number>();
+    while (river && !visited.has(river.i)) {
+      visited.add(river.i);
+      const lastCell = river.cells[river.cells.length - 1];
+      if (lastCell < 0) return null; // off-map exit
+
+      const feature = features[cells.f[lastCell]];
+      if (!feature) return null;
+      if (feature.type === "ocean") return feature.i;
+      if (feature.type !== "lake") return null;
+
+      if (!feature.outlet) return feature.i; // closed lake terminus
+      river = riverById.get(feature.outlet);
+    }
+    return null;
   }
 
   private byId(w: World): Map<number, River> {

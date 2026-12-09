@@ -17,6 +17,8 @@ export interface River {
   flow: number;
   /** Where it ends. */
   mouth: "sea" | "lake" | "river";
+  /** A name the generator gave it (random worlds: Azgaar's river names, issue #5). */
+  name?: string;
 }
 
 export interface Water {

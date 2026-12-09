@@ -35,11 +35,11 @@
    "dice": true,
    "seedBefore": 48213,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 600183,
-   "generated": 177,
-   "land": 5,
+   "seed": 687016,
+   "generated": 182,
+   "land": 4,
    "problems": [],
-   "inFile": "seed: 600183"
+   "inFile": "seed: 687016"
   },
   {
    "name": "Ctrl+Z brings the previous seed back",
@@ -48,7 +48,7 @@
   },
   {
    "name": "Lock generated map: a snapshot file; another seed in the text changes nothing generated",
-   "snapshot": 979492,
+   "snapshot": 979518,
    "line": true,
    "source": "locked",
    "same": true,
@@ -158,7 +158,7 @@
   {
    "name": "The city opens generated, inside the world's coast and rivers",
    "file": "Eldmoor/cities/capital.zyxm",
-   "seed": 309381,
+   "seed": 695636,
    "generated": 75,
    "land": 1,
    "problems": []

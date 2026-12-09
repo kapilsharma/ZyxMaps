@@ -140,3 +140,111 @@ test("physical world: colder toward the poles and up high, as Azgaar's temperatu
   let high = -1; for (let i = 0; i < h.length; i++) if (high < 0 || h[i] > h[high]) high = i;
   const row = Math.floor(high / cellsX); assert.ok(temp[high] <= rowMean(row), "the highest peak is no warmer than the sea on its row");
 });
+
+// --- #5: population, cultures and names ---
+
+test("people: the same seed gives the same cultures and names, and every culture speaks a shipped base", async () => {
+  const { ALL_BASES } = await import("../src/engine/generate/world/names.ts");
+  const ids = new Set(ALL_BASES.map((b) => b.id));
+  const a = generateWorld(4096, 2048, 10000, 33, "continents"), b = generateWorld(4096, 2048, 10000, 33, "continents");
+  assert.deepEqual(a.world.pack.cultures, b.world.pack.cultures);
+  assert.deepEqual(a.world.pack.rivers.map((r) => r.name), b.world.pack.rivers.map((r) => r.name));
+  assert.deepEqual(a.world.pack.features.map((f) => f?.name), b.world.pack.features.map((f) => f?.name));
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const { world: w } = generateWorld(4096, 2048, 8000, seed);
+    const { cultures, cells } = w.pack;
+    assert.equal(cultures[0].name, "Wildlands");
+    assert.ok(cultures.length >= 2 && cultures.length - 1 <= w.options.cultures.limit, `seed ${seed}: ${cultures.length - 1} cultures, limit ${w.options.cultures.limit}`);
+    assert.equal(new Set(cultures.map((c) => c.name)).size, cultures.length, `seed ${seed}: culture names are unique`);
+    for (const c of cultures) {
+      assert.ok(ids.has(c.base), `seed ${seed}: ${c.name} speaks ${c.base}, which is not shipped`);
+      if (!c.i) continue;
+      assert.ok(cells.h[c.center!] >= 20 && cells.s[c.center!] > 0, `seed ${seed}: ${c.name}'s centre is on habitable land`);
+    }
+    for (let i = 0; i < cells.i.length; i++) {
+      if (cells.culture[i]) assert.ok(cells.pop[i] > 0 && cells.h[i] >= 20, `seed ${seed}: cell ${i} has a culture but no people`);
+    }
+    const named = [...w.pack.rivers.map((r) => r.name), ...w.pack.features.filter((f) => f && f.type !== "ocean").map((f) => f.name)];
+    assert.ok(named.every((n) => typeof n === "string" && n.length >= 2), `seed ${seed}: every river, lake and island has a name`);
+  }
+});
+
+test("people: the name lists built on other authors' invented languages are not shipped", async () => {
+  const { ALL_BASES } = await import("../src/engine/generate/world/names.ts");
+  const { getDefault, CULTURE_SETS } = await import("../src/engine/generate/world/culture-sets.ts");
+  const excluded = ["quenya", "sindarin", "dwarven", "orc", "dothraki", "valyrian", "dovahzul"];
+  assert.deepEqual(ALL_BASES.filter((b) => excluded.includes(b.id)).map((b) => b.id), []);
+  assert.equal(ALL_BASES.length, 73 + 6, "Azgaar's 80 lists less 7, and Zyx Maps' own 6");
+  const { world: w } = generateWorld(2048, 1024, 3000, 4, "continents");
+  const canon = ["Quenian", "Eldar", "Khazadur", "Durinn", "Uruk", "Ugluk", "Anor", "Rohand", "Dulandir", "Valyr", "Khalasar", "Aj'Snaga"];
+  const ids = new Set(ALL_BASES.map((b) => b.id));
+  for (const set of Object.keys(CULTURE_SETS)) {
+    for (const c of getDefault(w, () => 0.5, set, 10)) {
+      assert.ok(ids.has(c.base), `${set}: ${c.name} speaks ${c.base}, which is not shipped`);
+      assert.ok(!canon.includes(c.name), `${set}: ${c.name} is a name from another author's world`);
+    }
+  }
+});
+
+test("people: a random world's islands, lakes, rivers and towns get names in their culture's tongue", () => {
+  const m = map("");
+  const g = generate(m);
+  const given = [...g.names.values()];
+  assert.ok(given.length > 50, `${given.length} names`);
+  assert.equal(new Set(given.map((v) => v.name)).size, given.length, "no name is used twice");
+  const cultures = new Set(g.cultures.list.map((c) => c.name));
+  for (const v of given) assert.ok(cultures.has(v.culture) || v.culture === "Wildlands", `${v.name}: ${v.culture} is one of the world's cultures`);
+  for (const f of g.features.filter((x) => ["landmass", "river", "settlement"].includes(x.type))) assert.ok(g.names.get(f.id)?.name, `${f.id} has a name`);
+  const azgaar = g.features.filter((x) => x.type === "landmass" || x.type === "river" || (x.type === "sea" && x.attrs.kind === "lake"));
+  for (const f of azgaar) assert.ok(!/^Isle of |^the |^Lake | Isle$/.test(g.names.get(f.id)!.name), `${g.names.get(f.id)!.name}: islands, lakes and rivers carry Azgaar's names, not the old patterns`);
+});
+
+// --- #6: towns, states and provinces ---
+
+test("politics: towns, states and provinces fit together", () => {
+  const groups = new Set(["capital", "city", "fort", "monastery", "caravanserai", "trading_post", "village", "hamlet", "town"]);
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { world: w } = generateWorld(4096, 2048, 8000, seed);
+    const { cells, burgs, states, provinces, features } = w.pack;
+    const living = burgs.filter((b) => b.i);
+    assert.ok(living.length > 20, `seed ${seed}: ${living.length} towns`);
+    assert.equal(new Set(living.map((b) => b.cell)).size, living.length, `seed ${seed}: one town to a cell`);
+    // Azgaar takes a name already used after 12 draws: a few repeat (the pipeline draws those again)
+    assert.ok(new Set(living.map((b) => b.name)).size > living.length * 0.95, `seed ${seed}: town names are nearly all unique`);
+    for (const b of living) {
+      assert.ok(cells.h[b.cell] >= 20 && cells.culture[b.cell], `seed ${seed}: ${b.name} stands on peopled land`);
+      assert.ok(groups.has(b.group!) && b.population! > 0 && b.name!.length >= 2, `seed ${seed}: ${b.name} has a group, people and a name`);
+      assert.equal(b.state, cells.state[b.cell], `seed ${seed}: ${b.name} belongs to the state of its cell`);
+      if (b.port) assert.ok(cells.harbor[b.cell] || cells.r[b.cell], `seed ${seed}: port ${b.name} is on a coast or a river`);
+    }
+    const capitals = living.filter((b) => b.capital);
+    assert.equal(capitals.length, states.length - 1, `seed ${seed}: a capital for each state`);
+    assert.equal(new Set(states.map((s) => s.name)).size, states.length, `seed ${seed}: state names are unique`);
+    for (const s of states.filter((s) => s.i)) {
+      assert.equal(cells.state[burgs[s.capital].cell], s.i, `seed ${seed}: ${s.name} holds its capital`);
+      assert.ok(s.cells! > 0 && s.formName && s.fullName!.includes(s.formName), `seed ${seed}: ${s.fullName} has land and a form, named in its full name`);
+    }
+    for (let i = 0; i < cells.i.length; i++) {
+      if (cells.h[i] < 20) continue;
+      const p = cells.province[i];
+      if (p) assert.equal(provinces[p].state, cells.state[i], `seed ${seed}: cell ${i}'s province is in its state`);
+      else assert.ok(!states[cells.state[i]].provinces?.length, `seed ${seed}: cell ${i} of a state with provinces has one`);
+    }
+    for (const p of provinces.filter((p) => p?.i)) assert.ok(p.fullName.startsWith(p.name) && p.formName, `seed ${seed}: ${p.fullName}`);
+    void features;
+  }
+});
+
+test("politics: a random world gets Azgaar's towns, and states and provinces as regions", () => {
+  const g = generate(map(""));
+  const towns = g.features.filter((f) => f.type === "settlement");
+  assert.ok(towns.length > 50, `${towns.length} towns`);
+  for (const t of towns) assert.ok(Number(t.attrs.population) > 0 && g.names.get(t.id)?.name, `${t.id} has people and a name`);
+  assert.ok(towns.some((t) => t.attrs.kind === "capital") && towns.some((t) => t.attrs.kind === "village"), "capitals and villages");
+  const regions = g.features.filter((f) => f.type === "region");
+  const states = regions.filter((r) => !r.hidden), provinces = regions.filter((r) => r.hidden);
+  assert.ok(states.length >= 2 && provinces.length > states.length, `${states.length} state parts, ${provinces.length} province parts`);
+  for (const r of states) assert.ok(["empire", "kingdom", "duchy", "realm"].includes(r.attrs.kind) && r.label, `${r.id}: ${r.attrs.kind} ${r.label}`);
+  for (const r of provinces) assert.ok(r.attrs.kind === "province" && r.attrs.display === "none" && r.label, `${r.id} is a hidden province with a name`);
+  assert.ok(!g.names.has(regions[0].id), "regions keep their own names");
+});

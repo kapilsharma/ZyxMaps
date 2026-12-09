@@ -1,10 +1,12 @@
 // Ours, not adapted (ADR 0009): turns the world made by the adapted Azgaar steps into what the rest of the
-// engine uses, until those steps are adapted too (#5–#7): the packed graph as our CellGraph, its heights,
-// the climate, water (lakes and rivers with widths) and biomes in our types, and the outlines of land and
-// lakes for features.
+// engine uses, until those steps are adapted too (#6, #7): the packed graph as our CellGraph, its heights,
+// the climate, water (lakes and rivers with widths, with their names) and biomes in our types, the outlines
+// of land and lakes with their names for features, the cultures (issue #5), and the towns, states and provinces
+// (issue #6).
 import type { CellGraph } from "../graph.ts";
 import type { Climate } from "../climate.ts";
 import type { River as EngineRiver, Water } from "../rivers.ts";
+import type { Cultures } from "../cultures.ts";
 import { BIOME, type Biomes } from "../biomes.ts";
 import type { World } from "./context.ts";
 import { MIN_FLUX_TO_FORM_RIVER, Rivers } from "./rivers.ts";
@@ -33,6 +35,8 @@ export interface Outline {
   /** Azgaar's subtype: continent, island, isle, lake_island; freshwater, salt, dry, frozen… */
   subtype: string;
   cells: number;
+  /** Azgaar's name for it (toponyms.ts) */
+  name?: string;
 }
 
 export interface EngineWorld {
@@ -43,6 +47,44 @@ export interface EngineWorld {
   biomes: Biomes;
   lands: Outline[];
   lakes: Outline[];
+  /** the cultures: list without Azgaar's wildlands (culture 0); `of` is -1 on water and in the wildlands */
+  cultures: Cultures;
+  /** Azgaar's towns (burgs), at their positions (ports at the water's edge) */
+  towns: Town[];
+  /** states (without Azgaar's neutral lands, state 0) and the state of each cell, 0 for none */
+  states: Realm[];
+  stateOf: Uint16Array;
+  /** provinces and the province of each cell, 0 for none */
+  provinces: Realm[];
+  provinceOf: Uint16Array;
+}
+
+export interface Town {
+  cell: number; x: number; y: number; name: string;
+  /** our settlement kind: capital, city, town, village, hamlet, fort or port */
+  kind: string;
+  /** Azgaar's burg group: capital, city, fort, monastery, caravanserai, trading_post, village, hamlet, town */
+  group: string;
+  /** people (Azgaar's population points times 1,000) */
+  population: number;
+  culture: string;
+}
+
+export interface Realm {
+  id: number; name: string; fullName: string;
+  /** our region kind: empire, kingdom, duchy, realm or province */
+  kind: string;
+}
+
+/** Our settlement kind for Azgaar's burg group: groups our format has no kind for yet (issue #8) take the nearest */
+const KIND_OF_GROUP: Record<string, string> = { capital: "capital", city: "city", town: "town", village: "village", hamlet: "hamlet", fort: "fort", monastery: "village", caravanserai: "town", trading_post: "town" };
+
+/** Our region kind for a state's form name */
+function realmKind(formName = ""): string {
+  if (/Empire|Caliphate|Khaganate/.test(formName)) return "empire";
+  if (/Kingdom|Tsardom|Khanate|Shogunate|Sultanate/.test(formName)) return "kingdom";
+  if (/Duchy|Principality|Emirate|Despotate|Ulus|Horde|Satrapy|Beylik|Marches/.test(formName)) return "duchy";
+  return "realm";
 }
 
 /** The packed graph as our CellGraph: cell polygons turned the same way round as ours, with the
@@ -115,6 +157,7 @@ export function toEngine(w: World): EngineWorld {
       widths: offsets.map((o) => 0.35 + o * 1.2),
       flow: r.discharge / MIN_FLUX_TO_FORM_RIVER,
       mouth: end < 0 || endFeature?.type === "ocean" ? "sea" : endFeature?.type === "lake" ? "lake" : "river",
+      ...(r.name && { name: r.name }),
     });
   }
   const water: Water = { filled: h, down: new Int32Array(n).fill(-1), flux: Float32Array.from(cells.fl), lake, rivers, threshold: MIN_FLUX_TO_FORM_RIVER };
@@ -125,11 +168,25 @@ export function toEngine(w: World): EngineWorld {
   const lands: Outline[] = [], lakes: Outline[] = [];
   for (const f of features) {
     if (!f || f.type === "ocean" || f.vertices.length < 3) continue;
-    const o = { points: ring(w, f.vertices), subtype: f.subtype, cells: f.cells };
+    const o: Outline = { points: ring(w, f.vertices), subtype: f.subtype, cells: f.cells, ...(f.name && { name: f.name }) };
     if (o.points.length < 6) continue;
     (f.type === "island" ? lands : lakes).push(o);
   }
   lands.sort((a, b) => b.cells - a.cells);
 
-  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes };
+  // cultures: Azgaar's ids less one, so the wildlands (0) are -1 as water is
+  const of = new Int16Array(n).fill(-1);
+  for (let i = 0; i < n; i++) if (h[i] >= 20 && cells.culture[i]) of[i] = cells.culture[i] - 1;
+  const list = pack.cultures.filter((c) => c.i).map((c) => ({ id: c.i - 1, sound: c.base, centre: c.center ?? 0, name: c.name, base: c.base }));
+
+  // towns, states and provinces
+  const towns: Town[] = pack.burgs.filter((b) => b.i).map((b) => {
+    const group = b.group ?? "town";
+    const kind = b.port && group === "town" ? "port" : KIND_OF_GROUP[group] ?? "town";
+    return { cell: b.cell, x: b.x, y: b.y, name: b.name ?? "", kind, group, population: Math.round((b.population ?? 0) * 1000), culture: pack.cultures[b.culture ?? 0]?.name ?? "Wildlands" };
+  });
+  const states: Realm[] = pack.states.filter((s) => s.i).map((s) => ({ id: s.i, name: s.name, fullName: s.fullName ?? s.name, kind: realmKind(s.formName) }));
+  const provinces: Realm[] = pack.provinces.filter((p) => p?.i).map((p) => ({ id: p.i, name: p.name, fullName: p.fullName, kind: "province" }));
+
+  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes, cultures: { list, of }, towns, states, stateOf: Uint16Array.from(cells.state), provinces, provinceOf: Uint16Array.from(cells.province) };
 }

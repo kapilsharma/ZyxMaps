@@ -202,3 +202,44 @@ export const clipPoly = (points: Point[], width: number, height: number): Point[
   }
   return result;
 };
+
+/** A min-priority queue: what Azgaar's code takes from its FlatQueue (push with a priority, pop the lowest,
+ * `length`). Written for Zyx Maps as a plain binary heap. */
+export class PriorityQueue<T> {
+  private items: T[] = [];
+  private priorities: number[] = [];
+  get length() { return this.items.length; }
+  push(item: T, priority: number): void {
+    const { items, priorities } = this;
+    let i = items.length;
+    items.push(item); priorities.push(priority);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (priorities[parent] <= priority) break;
+      items[i] = items[parent]; priorities[i] = priorities[parent];
+      i = parent;
+    }
+    items[i] = item; priorities[i] = priority;
+  }
+  /** The item with the lowest priority; check `length` first */
+  pop(): T {
+    const { items, priorities } = this;
+    const top = items[0];
+    const lastItem = items.pop()!, last = priorities.pop()!;
+    const n = items.length;
+    if (n) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = -1, mp = last;
+        if (l < n && priorities[l] < mp) { m = l; mp = priorities[l]; }
+        if (r < n && priorities[r] < mp) { m = r; mp = priorities[r]; }
+        if (m < 0) break;
+        items[i] = items[m]; priorities[i] = priorities[m];
+        i = m;
+      }
+      items[i] = lastItem; priorities[i] = last;
+    }
+    return top;
+  }
+}

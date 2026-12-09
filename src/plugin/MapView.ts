@@ -47,7 +47,7 @@ export class MapView extends TextFileView {
   private userMoved = false;
   genMs = 0;
   /** How the last generation was done, for the status line and the bench harness. */
-  genInfo: { ms: number; source: "memory" | "disk" | "worker" | "main thread" | "locked" | "none"; key: string; steps?: Record<string, number> } = { ms: 0, source: "none", key: "" };
+  genInfo: { ms: number; source: "memory" | "disk" | "worker" | "locked" | "none"; key: string; steps?: Record<string, number> } = { ms: 0, source: "none", key: "" };
   private genSeq = 0;
   mapEditor!: MapEditor;
   /** The last generated result, shown (re-merged) while the next one is made, so edits do not flicker. */
@@ -220,7 +220,7 @@ export class MapView extends TextFileView {
     if (!res) res = this.memCache.get(key) ?? null;
     if (!res) { res = await this.readCache(key); source = "disk"; }
     if (!res) {
-      source = this.generator.usingWorker ? "worker" : "main thread";
+      source = "worker";
       this.showProgress("Generating…");
       try { res = await this.generator.generate(authored, (step, done, total) => { if (seq === this.genSeq) this.showProgress(`Generating · ${step} (${done}/${total})`); }); }
       catch (e) {

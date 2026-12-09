@@ -45,7 +45,7 @@ If you change only a sentence, the map stays the same, and Zyx Maps tells you so
 - **A place you care about** gets a line with a short id (`varra`, `peaks`) and a `name=`. Without coordinates, the generator places it. Words like `region=west`, `size=large`, `on=heartland` or `place=river-mouth` tell it where and how.
 - **More of something** is a `generate` line: `generate settlement(count=30, kind=village)`, `generate river(count=40)`, `generate forest(count=8)`, `generate landmass(count=3, size=small)`.
 - **What the generator reads from the intent:** the words *archipelago*, *islands* or *isles* (without *continent*) give a world of islands. *One continent*, *pangea* or *supercontinent* give a single landmass. All other sentences are for you and for an AI assistant (chapter 4): say what the world is for.
-- **Names:** places you name keep their names. Everything else gets a name made up in the sound of the culture living there.
+- **Names:** places you name keep their names. Everything else gets a name made up in the sound of the culture living there. On a random world (no land of your own), the cultures come from one of several sets (all-world, European, oriental, high fantasy and others), each speaking its own name list, so one coast may sound English and the next Japanese or goblin. A random world also gets its towns (hundreds, from capitals to hamlets, each with its population), its states (kingdoms, empires, republics, shown as tinted regions) and their provinces. Provinces start hidden; to show one, change its `display=none` to `display=inline`.
 
 Some useful lines:
 

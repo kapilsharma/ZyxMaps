@@ -1,10 +1,11 @@
-// Runs generation in a Web Worker (built from src/worker/generate.worker.ts and inlined as text), with a
-// fallback to the main thread if workers are unavailable. One worker per plugin, requests by id.
+// Runs generation in a Web Worker (built from src/worker/generate.worker.ts and inlined as text). One worker per
+// plugin, requests by id. Desktop Obsidian always has workers, so there is no main-thread fallback: it would put a
+// second copy of the whole generator into main.js (decided in review of #5). A worker that fails rejects what it
+// was running and is started again for the next request.
 import workerSource from "zyx-worker-source";
 import type { MapModel } from "../engine/model/map.ts";
 import type { GenResult } from "../engine/generate/result.ts";
 import type { GenMessage } from "../worker/run.ts";
-import { runGeneration } from "../worker/run.ts";
 
 type Pending = { model: MapModel; resolve: (r: GenResult) => void; reject: (e: Error) => void; progress?: (step: string, done: number, total: number) => void };
 
@@ -13,24 +14,24 @@ export class Generator {
   private url: string | null = null;
   private nextId = 1;
   private pending = new Map<number, Pending>();
-  usingWorker = false;
+  /** Always true: generation runs in the worker (kept for the view's status text and the bench checks). */
+  readonly usingWorker = true;
 
-  constructor() {
-    try {
-      this.url = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
-      this.worker = new Worker(this.url);
-      this.worker.onmessage = (e: MessageEvent<GenMessage>) => this.receive(e.data);
-      this.worker.onerror = (e) => { console.error("Zyx Maps: generation worker failed, using the main thread", e); this.stopWorker(); };
-      this.usingWorker = true;
-    } catch (e) { console.warn("Zyx Maps: no worker, generating on the main thread", e); this.stopWorker(); }
+  private start(): Worker {
+    if (this.worker) return this.worker;
+    this.url ??= URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+    const worker = new Worker(this.url);
+    worker.onmessage = (e: MessageEvent<GenMessage>) => this.receive(e.data);
+    worker.onerror = (e) => { console.error("Zyx Maps: the generation worker failed", e); this.fail("The generation worker failed: " + (e.message || "unknown error")); };
+    return (this.worker = worker);
   }
 
   generate(model: MapModel, progress?: Pending["progress"]): Promise<GenResult> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { model, resolve, reject, progress });
-      if (this.worker) this.worker.postMessage({ id, model });
-      else setTimeout(() => runGeneration({ id, model }, (m) => this.receive(m)), 0);
+      try { this.start().postMessage({ id, model }); }
+      catch (e) { this.pending.delete(id); reject(e instanceof Error ? e : new Error(String(e))); }
     });
   }
 
@@ -41,12 +42,15 @@ export class Generator {
     if (m.type === "done") p.resolve(m.result); else p.reject(new Error(m.message));
   }
 
-  private stopWorker() {
-    this.worker?.terminate(); this.worker = null; this.usingWorker = false;
-    if (this.url) URL.revokeObjectURL(this.url); this.url = null;
-    // anything sent to the dead worker runs here instead
-    for (const [id, p] of this.pending) setTimeout(() => runGeneration({ id, model: p.model }, (m) => this.receive(m)), 0);
+  // the worker is gone: what it was running fails, and the next request starts a new one
+  private fail(message: string) {
+    this.worker?.terminate(); this.worker = null;
+    for (const p of this.pending.values()) p.reject(new Error(message));
+    this.pending.clear();
   }
 
-  destroy() { for (const p of this.pending.values()) p.reject(new Error("closed")); this.pending.clear(); this.stopWorker(); }
+  destroy() {
+    this.fail("closed");
+    if (this.url) URL.revokeObjectURL(this.url); this.url = null;
+  }
 }

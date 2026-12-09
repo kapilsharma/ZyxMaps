@@ -10,7 +10,11 @@ import { components } from "./coast.ts";
 import { SOUNDS } from "./names.ts";
 import type { Random } from "./random.ts";
 
-export interface Culture { id: number; sound: string; centre: number; }
+export interface Culture {
+  id: number; sound: string; centre: number;
+  /** Random worlds (issue #5): the culture's name and the id of the name base it speaks in (world/names.ts). */
+  name?: string; base?: string;
+}
 export interface Cultures { list: Culture[]; /** Culture id per cell, -1 for water. */ of: Int16Array; }
 
 /** Which sound suits a homeland: from its temperature, moisture and biome. */

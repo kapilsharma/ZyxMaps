@@ -13,6 +13,7 @@ import { climate, type Climate } from "./climate.ts";
 import { water as computeWater, type Water } from "./rivers.ts";
 import { cultures as computeCultures, type Cultures } from "./cultures.ts";
 import { NameChain, SOUNDS, featureName } from "./names.ts";
+import { NamesGenerator } from "./world/names.ts";
 import { applyEdit, labelPoint, defaultRank } from "../model/map.ts";
 import { siteData, pickCell, type Placed } from "./settlements.ts";
 import { travelCost, cheapestPath } from "./roads.ts";
@@ -22,7 +23,7 @@ import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 import { generateWorld } from "./world/index.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.6.0";
+export const GENERATOR_VERSION = "zyx-gen 0.8.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -248,11 +249,13 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   lap("terrain", 1);
   const features: Feature[] = []; const filled = new Map<string, Filled>();
   const landCells = new Map<string, number[]>(); // land cells of each requested or drawn landmass, by feature id
+  const givenNames = new Map<string, string>(); // a random world's names of islands, lakes and rivers (Azgaar's), by feature id
   if (world) {
     // Azgaar's islands and lakes (features-generator.ts), as landmass and lake features
     const SIZE_OF: Record<string, string> = { continent: "large", island: "small", isle: "tiny", lake_island: "tiny" };
-    for (const o of world.engine.lands) features.push(genFeature("landmass", features.filter((f) => f.type === "landmass").length + 1, o.points, { size: SIZE_OF[o.subtype] ?? "small" }));
-    for (const o of world.engine.lakes) features.push(genFeature("sea", features.filter((f) => f.type === "sea").length + 1, o.points, { kind: "lake" }));
+    const add = (f: Feature, name?: string) => { features.push(f); if (name) givenNames.set(f.id, name); };
+    for (const o of world.engine.lands) add(genFeature("landmass", features.filter((f) => f.type === "landmass").length + 1, o.points, { size: SIZE_OF[o.subtype] ?? "small" }), o.name);
+    for (const o of world.engine.lakes) add(genFeature("sea", features.filter((f) => f.type === "sea").length + 1, o.points, { kind: "lake" }), o.name);
   } else {
     // coasts: generated land (not drawn), with enclosed water filled; lakes separately
     const water = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) water[i] = h[i] < SEA_LEVEL ? 1 : 0;
@@ -350,7 +353,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     });
     if (best >= 0) { const r = rivers.splice(best, 1)[0]; filled.set(f.id, { kind: "line", points: r.points, widths: r.widths }); }
   }
-  rivers.forEach((r, k) => features.push({ ...genFeature("river", k + 1, r.points, {}), kind: "line", rank: r.flow >= 8 ? 2 : r.flow >= 3 ? 3 : 4, widths: r.widths }));
+  rivers.forEach((r, k) => { const f: Feature = { ...genFeature("river", k + 1, r.points, {}), kind: "line", rank: r.flow >= 8 ? 2 : r.flow >= 3 ? 3 : 4, widths: r.widths }; features.push(f); if (r.name) givenNames.set(f.id, r.name); });
   const lakesFromRivers = components(g, world ? new Uint8Array(g.n) : w.lake); // a random world's lakes are features already
   for (let k = 0; k < lakesFromRivers.count; k++) {
     const mask = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) if (lakesFromRivers.id[i] === k) mask[i] = 1;
@@ -397,7 +400,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   });
   lap("biomes", 6);
 
-  const cul = computeCultures(g, h, cl, bio.biome, randomFor(seed, "cultures"));
+  const cul = world ? world.engine.cultures : computeCultures(g, h, cl, bio.biome, randomFor(seed, "cultures"));
 
   // settlements (G2, G7): named ones first at their hints, then the rest by score with spacing
   const cellsAlong = (p: number[]) => { const out = new Set<number>(); if (p.length === 2) { out.add(findCell(g, p[0], p[1])); return out; }
@@ -442,16 +445,45 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     placed.push({ cell, kind, id: x.id });
     filled.set(x.id, { kind: "point", points: [g.x[cell], g.y[cell]] });
   }
+  let nSettle = 0;
+  if (world) {
+    // a random world (issue #6): Azgaar's towns, with their names, kinds and populations; a town the file places
+    // keeps its cell. Then his states and provinces as regions: each part of a state over the sea is a region of
+    // its own, with the state's name (a realm in parts waits for the format, issue #8)
+    const taken = new Set(placed.map((p) => p.cell));
+    for (const t of world.engine.towns) {
+      if (taken.has(t.cell)) continue;
+      const f: Feature = { ...genFeature("settlement", ++nSettle, [t.x, t.y], { kind: t.kind, population: String(t.population) }), kind: "point", rank: defaultRank("settlement", t.kind) };
+      features.push(f);
+      placed.push({ cell: t.cell, kind: t.kind, id: f.id });
+      if (t.name) givenNames.set(f.id, t.name);
+    }
+    let nRegion = 0;
+    const addRealms = (realms: typeof world.engine.states, of: Uint16Array, minCells: number, rank: number, hidden: boolean) => {
+      for (const r of realms) {
+        const mask = new Uint8Array(g.n); let count = 0;
+        for (let i = 0; i < g.n; i++) if (of[i] === r.id && h[i] >= SEA_LEVEL) { mask[i] = 1; count++; }
+        if (count < minCells) continue;
+        const rings = maskRings(g, mask, 1).sort((a, b) => b.length - a.length);
+        rings.forEach((ring, k) => {
+          if (k && ring.length < 24) return; // a part of a few cells is left to the main one
+          const attrs: Record<string, string> = hidden ? { kind: r.kind, display: "none" } : { kind: r.kind };
+          features.push({ ...genFeature("region", ++nRegion, ring, attrs), label: r.name, rank: k ? 5 : rank, hidden }); // a state's other parts name it only close in
+        });
+      }
+    };
+    addRealms(world.engine.states, world.engine.stateOf, 3, 1, false); // states at the overview
+    addRealms(world.engine.provinces, world.engine.provinceOf, 3, 4, true); // provinces hidden, as Azgaar shows them only on request: display=inline shows one
+  }
   // the rest: generate lines, or a default hierarchy (a capital per culture, cities and towns by land area)
   let landN = 0; for (let i = 0; i < g.n; i++) if (landComp.id[i] >= 0) landN++;
-  const genLines = m.generate.filter((q) => q.type === "settlement");
+  const genLines = world ? [] : m.generate.filter((q) => q.type === "settlement"); // a random world has Azgaar's towns
   // `generate settlement(kind=..., count=...)` lines; kinds they do not mention keep the default hierarchy
   const wanted: { kind: string; count: number; rank?: number }[] = genLines.map((q) => ({ kind: q.attrs.kind ?? "town", count: Math.min(500, Number(q.attrs.count ?? 1)), rank: q.attrs.rank ? Number(q.attrs.rank) : undefined }));
   const defaults = [{ kind: "capital", count: cul.list.length }, { kind: "city", count: Math.round(landN / 300) }, { kind: "town", count: Math.round(landN / 150) }];
-  for (const d of defaults) if (!wanted.some((x) => x.kind === d.kind)) wanted.push(d);
+  if (!world) for (const d of defaults) if (!wanted.some((x) => x.kind === d.kind)) wanted.push(d);
   const order = ["capital", "city", "port", "town", "fort", "village", "hamlet"];
   wanted.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  let nSettle = 0;
   for (const want of wanted) {
     for (let k = 0; k < want.count; k++) {
       let ok: (i: number) => boolean = () => true;
@@ -510,12 +542,31 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     if (cul.of[c] < 0) { let best = -1, bd = Infinity; for (const q of neighbours(g, c)) for (const r of [q, ...neighbours(g, q)]) if (cul.of[r] >= 0) { const d = (g.x[r] - x) ** 2 + (g.y[r] - y) ** 2; if (d < bd) { bd = d; best = r; } } if (best >= 0) c = best; }
     return cul.of[c] >= 0 ? cul.list[cul.of[c]] : cul.list[0];
   };
+  // a random world (issue #5): islands, lakes and rivers keep Azgaar's names; the rest are named off the name base
+  // of the culture whose land they are on, as Azgaar's plain mode names them (a capital gets a short name)
+  const worldNames = world ? new NamesGenerator(randomFor(seed, "world-names")) : null;
+  const worldName = (f: Feature, base: string): string => {
+    let name = givenNames.get(f.id);
+    for (let k = 0; k < 12 && (!name || usedNames.has(name)); k++) {
+      const word = f.type === "river" || (f.type === "sea" && f.attrs.kind === "lake") ? worldNames!.getWater(base, "chain")
+        : f.type === "settlement" && f.attrs.kind === "capital" ? worldNames!.getBaseShort(base) : worldNames!.getBase(base);
+      name = f.type === "forest" || f.type === "mountain-range" ? featureName(f.type, word, nameRnd, f.attrs) : word;
+    }
+    return name!;
+  };
   const nameOf = (f: Feature) => {
-    if (!cul.list.length || f.label || f.type === "label" || f.type === "marker" || f.type === "road" || f.type === "stamp" || f.type === "border" || f.type === "route") return; // stamps, borders and journeys are named only by the author
+    if ((!cul.list.length && !world) || f.label || f.type === "label" || f.type === "marker" || f.type === "road" || f.type === "stamp" || f.type === "border" || f.type === "route") return; // stamps, borders and journeys are named only by the author
     const pts = filled.get(f.id)?.points ?? f.points; if (!pts.length) return;
     const at = f.type === "river" ? [pts[pts.length - 2], pts[pts.length - 1]] : labelPoint({ ...f, points: pts, kind: filled.get(f.id)?.kind ?? f.kind });
     if (!at) return;
-    const culture = cultureAt(at[0], at[1]);
+    const culture = cul.list.length ? cultureAt(at[0], at[1]) : undefined;
+    if (world) {
+      const name = worldName(f, culture?.base ?? "english"); // no culture: Azgaar's wildlands speak English
+      usedNames.add(name);
+      names.set(f.id, { name, culture: culture?.name ?? "Wildlands" });
+      return;
+    }
+    if (!culture) return;
     const word = chains.get(culture.sound)!.name(nameRnd, usedNames);
     names.set(f.id, { name: featureName(f.type, word, nameRnd, f.attrs), culture: culture.sound });
   };

@@ -126,6 +126,53 @@ Rules from the ADRs and the PRD:
 - **Generation as good as Azgaar's** (observations from comparing with Azgaar's generator, 2026-12-08). Every new world should be a different kind of world, and as good as Azgaar's Fantasy Map Generator, with states, provinces, religions, routes and markers. Generation options go in a right-hand panel; the left edit toolbar stays as it is; the panel is hidden on a locked map. From now on, work is tracked as GitHub issues (#1–#13), and commit messages carry the issue number. [ADR 0009](../adr/0009-azgaar-based-world-generation.md) (accepted, issue #1): every map has two steps, generate (as often as wanted, from options and a seed) then lock and edit (never generated again, no unlock), and world generation is adapted from Azgaar's MIT code. The PRD was updated to match (G1–G4, G7 removed, A3, determinism, success criteria, risks). Issue #11 was closed as no longer needed.
 - **#2 and #3, the first adapted code** (2026-12-08). Azgaar's grid (lattice), heightmap generator and its fourteen world types are adapted into `src/engine/generate/world/` (generator 0.5.0). Mechanical changes only: a seeded random function instead of `Math.random`, sizes passed in instead of global options, two d3 helpers written out, no precreated heightmap images. One choice beyond that: the Voronoi diagram is our `graphFromPoints` (the same Delaunator method, with our own ring of outside points), which keeps Azgaar's row-by-row cell order, so his `findSlot` and `Invert` work unchanged and the rest of our pipeline can use the cells. A map that asks for no land of its own is a random world: the seed picks the type with Azgaar's weights, and its land may reach the map edge. The steps after the heightmap are still ours until #4–#7. `THIRD-PARTY-NOTICES.md` (written by `tools/third-party-notices.mjs`) holds Azgaar's license and those of the 11 bundled packages; Azgaar's full license is also kept in `main.js` by a `/*!` comment. Each world type runs in under 0.1 s for the heightmap and 0.2–0.7 s for the whole world. Tests: `tests/world.test.ts`.
 - **#4, Azgaar's physical steps** (2026-12-09, generator 0.6.0). A random world now takes from adapted Azgaar code: the markup of oceans, lakes and islands with distances from the coast; deep-depression lakes and lakes that break through to the sea; the map's place on the globe and a random climate (Azgaar's rolls for equator and pole temperatures and precipitation); temperature; precipitation by winds; the packed graph (a finer network on land and coasts, with Azgaar's own Voronoi code); rivers (depressions filled, flux, lake outlets, confluences, downcutting, meandering, widths); biomes. Left out, as they belong elsewhere: names (#5), Azgaar's editing APIs (a locked map is edited with our tools), locked-river merging, ice (glaciers come as the Glacier biome; icebergs and coastline curves are drawing, #9), relief icons (#9). `adapter.ts` hands the result to our cultures, settlements, roads and names: the packed graph as our CellGraph (polygons turned to our orientation, neighbours across each edge), Azgaar's precipitation divided by 12 into our scale, his biomes mapped onto ours, river half-widths as our width factors (0.35 + 1.2 × offset). Rivers are drawn at a fixed width on screen until #9; a random world shows all of Azgaar's rivers (100–200), and `generate river(count=)` does not limit them. One file differs from Azgaar's layout: `climate.ts` holds his three short coordinates, temperature and precipitation files. Tests in `tests/world.test.ts`: no `Math.random`, the same seed gives the same world, features cover every cell, rivers step between neighbours (or through a lake) and widen downstream, glaciers only where it freezes, colder toward the poles and up high. A whole world takes 0.1–0.6 s.
+- **#5, Azgaar's cultures, population and names** (2026-12-09, generator 0.7.0). A random world now takes from adapted Azgaar code: how well each cell suits people and its population; about 12 cultures from a culture set rolled with Azgaar's weights (all-world, European, oriental, English, antique, high fantasy, dark fantasy, random), placed by each culture's homeland preferences, typed (naval, highland, river, lake, nomadic, hunting, generic) and spread by their costs; names of cultures, rivers, lakes and islands. Settlements and forests are named off the base of the culture whose land they are on (a capital gets a short name), as Azgaar's plain mode does, until #6 adapts his towns.
+  - **Decided in review:**
+    - **Name lists:** 73 of Azgaar's 80 are shipped. The 7 built from the vocabularies of other authors' invented languages are left out: Quenya, Sindarin, Khuzdul (`dwarven`), Black Speech (`orc`), Dothraki, High Valyrian and Dovahzul. Halfling, goblin and human-generic are kept, as they only imitate a style. Zyx Maps' own six lists (`aurelic`, `northern`, `steppe`, `isles`, `desert`, `sylvan`) are bases too.
+    - **Name engine:** Azgaar's classic, sound-only generator (his plain "chain" mode). His meaning layer (grammar, dictionaries, names such as "Blackwater Keep") would have added about 1.5 MB of data; it can come later as its own issue.
+  - **Replacements in the culture sets**, for the dropped lists: quenya and sindarin speak `sylvan`, dwarven `northern`, orc `goblin`, dovahzul `serpents`, dothraki `mongolian` and valyrian `aurelic`. Culture names from other authors' worlds are renamed: Quenian is Aelvar, Eldar Sylvaine, Khazadur Stonvar, Durinn Dunmar, Uruk Grakhul, Ugluk Ogrund, Anor Aster, Rohand Rodmark, Dulandir Tarkhai, Valyr Velmir, Khalasar Kharvan, Aj'Snaga Aj'Sseth.
+  - **Moved:** religions to #6/#7. Azgaar generates them after towns, states and roads, which they spread along.
+  - **Left out:**
+    - sea names, as seas are not map features yet;
+    - personal names and deities, which come with religions;
+    - the goods bonus to population (Azgaar's economy);
+    - culture colours and emblems (#9);
+    - locked cultures and the editing APIs.
+  - **Files:** `world/population.ts`, `cultures.ts`, `culture-sets.ts`, `names.ts` (three short Azgaar files in one, like `climate.ts`), `corpora.ts`, `toponyms.ts` and `name-bases.ts`. The data file is written by `node tools/name-bases.mjs` from the clone. A feature's `culture` attribute is now the culture's name, such as `Angshire`.
+  - **Tests in `tests/world.test.ts`:**
+    - the same seed gives the same cultures and names;
+    - every culture speaks a shipped base, has its centre on habitable land, and has a unique name;
+    - only peopled land has a culture;
+    - every river, lake and island has a name;
+    - the 7 lists and the canon culture names are absent;
+    - a random world's features get unique names in their cultures' tongues.
+  - **Bundle:** `main.js` grew from 1.09 to 1.66 MB. The name lists counted twice, because the generator was bundled for both the worker and the main-thread fallback.
+- **Main-thread fallback removed** (2026-12-09, decided in review of #5). Desktop Obsidian always has Web Workers, so the fallback in `src/plugin/generator.ts` only put a second copy of the generator into `main.js`. A worker that fails now rejects its requests, which the view lists as a problem, and the next request starts a new worker. `package.json` marks the code free of side effects (`"sideEffects": false`), so esbuild drops the generator steps that plugin code does not use. `main.js`: 1.66 MB to 1.26 MB.
+- **#6, Azgaar's towns, states and provinces** (2026-12-09, generator 0.8.0). A random world now takes from adapted Azgaar code:
+  - **Towns (his burgs):** a capital for each state, then his automatic number of towns (about 200–900 by land), and ports. Each town gets its population, citadel, walls, shanty town and temple, then its group (capital, city, fort, monastery, village, hamlet, town) and a name in its culture's tongue.
+  - **States:** about 18, grown from their capitals, normalized, with their neighbours, statistics and forms (duchy to empire, republic, union, anarchy, with his special names by culture, such as khanate, shogunate, caliphate) and full names ("Kingdom of Preia", "Oglawakpian Empire").
+  - **Provinces:** about one for five towns, with wild territories, islands and colonies.
+  - **Options rolled as Azgaar does:** state count gauss(18, 5), province ratio gauss(20, 10), automatic town count.
+  - **Naming:** states and provinces are named as in Azgaar's classic code, from his history (commit 9db40a52): his current naming of lands needs the meaning layer we did not port.
+  - **In our map:** towns are settlements with `kind` and `population`; groups our format lacks take the nearest kind (monastery → village; caravanserai and trading post → town; a town that is a port → port) until #8. States are `region` features (empire, kingdom, duchy or realm by their form), one per part over the sea; the other parts carry the name at rank 5. Provinces are `region` features of kind `province` with `display=none`, as Azgaar hides them by default: a region's tint is drawn at every zoom, and a hundred provinces on top of the states made the map unreadable.
+  - **Name lists:** Zyx Maps' own six lists had only about 30 names each, so a culture speaking them repeated town names. `world/own-bases.ts` adds about 70 invented names to each, for random worlds only; other maps keep their names.
+  - **Waits for #7:**
+    - roads (the connectivity that raises a town's population, plazas, caravanserais and trading posts);
+    - religions (theocracies, temples in them);
+    - Azgaar's development (tribal forms).
+  - **Left out:**
+    - vassals and diplomacy, past wars, economy, military, emblems;
+    - state colours and poles (#9);
+    - the links to Watabou's city generators, which would be network calls.
+  - **Tests in `tests/world.test.ts`:**
+    - one town to a cell, on peopled land, in the state of its cell, with a group, people and a name;
+    - nearly all town names unique: Azgaar accepts a repeat after 12 draws, and the pipeline draws those again;
+    - ports on a coast or a river;
+    - a capital for each state, held by it;
+    - state names unique, each with a form;
+    - every land cell of a state with provinces has one in that state;
+    - a random world's map has towns with populations, state regions and hidden province regions.
+  - **Speed:** a whole world takes 0.24–0.63 s.
 
 ## Ideas for later
 
