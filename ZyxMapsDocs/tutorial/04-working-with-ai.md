@@ -26,7 +26,7 @@ Then ask in plain words. For example:
 
 The map is generated again from the new text, with the same seed. Places the AI added without coordinates are placed by the generator. Your overrides (renamed villages, painted land) are kept.
 
-On a **locked** map (chapter 2), nothing generated changes. What the AI draws with positions of its own appears, and so do its renames and other overrides. What it asks the generator for does not: a problem under the map says so. Unlock the map if you want those generated.
+On a **locked** map (chapter 2), nothing generated changes. What the AI draws with positions of its own appears, and so do its renames and other overrides. What it asks the generator for does not, as a locked map is never generated again: ask the AI to draw those things with positions instead. Useful requests on a locked world: "rename the kingdom of Preia to Varrenmark", "make Saltby a monastery", "show the religions". Each is one line of text.
 
 ## When something is wrong
 

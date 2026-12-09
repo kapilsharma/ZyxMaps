@@ -35,15 +35,39 @@ export function readSnapshot(text: string): Snapshot | null {
   return { ...r, requests: Array.isArray(j.requests) ? j.requests : [] };
 }
 
-/** Warnings for a locked map: its snapshot is missing (ZYXM039), or it asks for things added after locking (ZYXM040). */
+/** Warnings for a locked map: its snapshot is missing or unreadable (ZYXM039). Nothing asked for after locking is
+ * warned about: a locked map is never generated again (ADR 0009, 0010). */
 export function lockProblems(m: MapModel, snap: Snapshot | null, file: string): Problem[] {
-  if (!m.locked) return [];
-  if (!snap) return [{ line: m.lockedLine ?? 1, col: 1, severity: "warning", code: "ZYXM039", message: `This map is locked, but its snapshot \`${file}\` is missing or unreadable, so it is generated from its text. Put the file back next to the map, or lock the map again.` }];
-  const had = new Set(snap.requests);
-  return requestsOf(m).filter((r) => !had.has(r.key) && !(r.key.startsWith("place ") && snap.filled.has(r.key.slice(6)))).map((r) => ({
-    line: r.line, col: 1, severity: "warning" as const, code: "ZYXM040",
-    message: `This map is locked, so ${r.what} is not generated. Unlock the map to generate it, or draw it yourself.`,
-  }));
+  if (!m.locked || snap) return [];
+  return [{ line: m.lockedLine ?? 1, col: 1, severity: "warning", code: "ZYXM039", message: `This map is locked, but its snapshot \`${file}\` is missing or unreadable, so it is generated from its text and may differ from the world that was locked. Put the file back next to the map.` }];
+}
+
+/**
+ * The text with its `world:` section saying what each setting rolled (ADR 0010, at lock): a line written as
+ * something other than `random` stays as written; a `random` or missing one gets its value. The section is added
+ * after the intent (or after the frontmatter) if the map has none.
+ */
+export function setWorldLines(text: string, resolved: Record<string, string>): string {
+  const nl = text.includes("\r\n") ? "\r\n" : "\n";
+  const ls = text.split(/\r?\n/);
+  const start = ls.findIndex((l) => /^world:\s*(#.*)?$/.test(l));
+  const written = new Map<string, string>(); let end = start;
+  if (start >= 0) {
+    for (end = start + 1; end < ls.length && (ls[end].trim() === "" || /^\s/.test(ls[end])); end++) {
+      const m = /^\s+([a-z][a-z0-9-]*)\s*:\s*(.*?)\s*$/.exec(ls[end]); if (m) written.set(m[1], m[2]);
+    }
+    while (end > start + 1 && ls[end - 1].trim() === "") end--;
+  }
+  const body = Object.keys(resolved).map((k) => { const w = written.get(k); return `  ${k}: ${w && w !== "random" ? w : resolved[k]}`; });
+  for (const [k, v] of written) if (!(k in resolved)) body.push(`  ${k}: ${v}`); // a key this version does not know stays
+  if (start >= 0) { ls.splice(start + 1, end - start - 1, ...body); return ls.join(nl); }
+  const fmEnd = ls[0] === "---" ? ls.indexOf("---", 1) : -1;
+  const intent = ls.findIndex((l) => /^intent:\s*(#.*)?$/.test(l));
+  let at = fmEnd + 1;
+  if (intent >= 0) { at = intent + 1; while (at < ls.length && (ls[at].trim() === "" || /^\s/.test(ls[at]))) at++; while (at > intent + 1 && ls[at - 1].trim() === "") at--; }
+  const add = ["", "world:", ...body]; if (at < ls.length && ls[at].trim() !== "") add.push("");
+  ls.splice(at, 0, ...add);
+  return ls.join(nl).replace(/\n\n\n+/g, "\n\n");
 }
 
 /** The text with `generation: locked` added to or removed from the frontmatter. */

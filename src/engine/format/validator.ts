@@ -16,6 +16,36 @@ const SIZES = ["tiny", "small", "medium", "large", "huge"];
 const S: VT = { t: "string" }, L: VT = { t: "link" }, R: VT = { t: "ref" }, N: VT = { t: "number" }, B: VT = { t: "bool" };
 const E = (...values: string[]): VT => ({ t: "enum", values });
 
+/** Settlement kinds: the generator's town groups (ADR 0010) and port, kept for older files */
+export const SETTLEMENT_KINDS = ["capital", "city", "town", "village", "hamlet", "fort", "port", "monastery", "caravanserai", "trading-post"];
+/** Marker icons for markers drawn by hand */
+export const MARKER_ICONS = ["pin", "star", "flag", "skull", "chest", "camp", "ruin", "tower"];
+/** Marker kinds: Azgaar's marker types (ADR 0010), each drawn with its own symbol */
+export const MARKER_KINDS = ["volcano", "hot-spring", "water-source", "bridge", "inn", "lighthouse", "waterfall", "battlefield", "dungeon", "lake-monster", "sea-monster", "hill-monster", "sacred-mountain", "sacred-forest", "sacred-pinery", "sacred-palm-grove", "brigands", "pirates", "statue", "ruins", "library", "circus", "joust", "fair", "canoe", "migration", "dance", "mirage", "cave", "portal", "rift", "disturbed-burial", "necropolis", "encounter"];
+/** What `show:` can list, and the generated types each stands for (ADR 0010) */
+export const SHOW_KINDS: Record<string, string> = { states: "state", provinces: "province", cultures: "culture", religions: "religion", towns: "settlement", roads: "road", rivers: "river", lakes: "lake", markers: "marker" };
+/** Shown when the map has no `show:` line */
+export const SHOW_DEFAULT = ["states", "towns", "roads", "rivers", "lakes", "markers"];
+/** The world types (Azgaar's heightmap templates), as the `world:` section writes them */
+export const WORLD_TYPES = ["volcano", "high-island", "low-island", "continents", "archipelago", "atoll", "mediterranean", "peninsula", "pangea", "isthmus", "shattered", "taklamakan", "old-world", "fractious"];
+export const CULTURE_SETS = ["all-world", "european", "oriental", "english", "antique", "high-fantasy", "dark-fantasy", "random-names"];
+type WorldKey = { values?: string[]; min?: number; max?: number; auto?: boolean; triple?: [number, number][]; doc: string };
+/** The keys of the `world:` section (ADR 0010); every one may also be `random` */
+export const WORLD_KEYS: Record<string, WorldKey> = {
+  type: { values: WORLD_TYPES, doc: "the kind of world" },
+  "culture-set": { values: CULTURE_SETS, doc: "where the cultures and their name lists come from" },
+  cultures: { min: 1, max: 30, doc: "how many cultures" },
+  states: { min: 0, max: 30, doc: "how many states" },
+  provinces: { min: 0, max: 100, doc: "the share of towns that head a province, in %" },
+  towns: { min: 0, max: 5000, auto: true, doc: "how many towns, or auto" },
+  religions: { min: 0, max: 10, doc: "organized religions and cults" },
+  "size-variety": { min: 0, max: 10, doc: "how unequal cultures and states are in size" },
+  growth: { min: 0.1, max: 2, doc: "how far cultures and states spread" },
+  temperature: { triple: [[-50, 50], [-50, 50], [-50, 50]], doc: "\"equator, north pole, south pole\" in °C" },
+  rain: { min: 0, max: 500, doc: "rain, as a % of normal" },
+  globe: { triple: [[1, 100], [0, 100], [0, 100]], doc: "\"size, latitude, longitude\" in %: how much of the planet the map shows and where" },
+};
+
 const COMMON: Record<string, VT> = { name: S, note: L, hint: S, rank: { t: "int", min: 1, max: 5 }, "min-zoom": { t: "number", min: 0 }, tags: S, display: E("none", "inline"), points: { t: "points" }, color: S };
 const AREA = 3, LINE = 2, MULTI = 1, POINT = 0;
 interface TypeSpec { attrs: Record<string, VT>; geom: number | null; levels?: string[]; doc: string; }
@@ -26,15 +56,19 @@ export const TYPES: Record<string, TypeSpec> = {
   "mountain-range": { attrs: { on: R, height: E("low", "medium", "high", "towering"), region: E(...REGIONS) }, geom: LINE, doc: "a mountain range along a line" },
   forest: { attrs: { on: R, kind: E("broadleaf", "conifer", "jungle", "mixed", "dead"), size: E(...SIZES), region: E(...REGIONS) }, geom: AREA, doc: "a forest area" },
   settlement: {
-    attrs: { kind: E("capital", "city", "town", "village", "hamlet", "fort", "port"), x: N, y: N, on: R, near: R, place: E("river-bank", "river-mouth", "coast", "valley", "hill", "crossroads", "island", "plain", "pass", "lake-shore"), region: E(...REGIONS), population: { t: "int", min: 0 }, culture: S, submap: L },
+    attrs: { kind: E(...SETTLEMENT_KINDS), x: N, y: N, on: R, near: R, place: E("river-bank", "river-mouth", "coast", "valley", "hill", "crossroads", "island", "plain", "pass", "lake-shore"), region: E(...REGIONS), population: { t: "int", min: 0 }, culture: S, submap: L, port: B, state: R, religion: R, walls: B, citadel: B, temple: B, shanty: B, plaza: B },
     geom: POINT, doc: "a city, town or village",
   },
-  road: { attrs: { from: R, to: R, kind: E("highway", "road", "path", "sea-route", "street", "alley") }, geom: LINE, doc: "a road, path, street or sea route" },
+  road: { attrs: { from: R, to: R, kind: E("highway", "road", "trail", "path", "sea-route", "street", "alley") }, geom: LINE, doc: "a road, path, street or sea route" },
   label: { attrs: { x: N, y: N, along: R, for: R, size: { t: "number", min: 1 } }, geom: null, doc: "a text label; the text comes first: label(\"Inner Sea\", x=10, y=20)" },
-  marker: { attrs: { x: N, y: N, icon: E("pin", "star", "flag", "skull", "chest", "camp", "ruin", "tower"), text: S }, geom: POINT, doc: "a point of interest" },
+  marker: { attrs: { x: N, y: N, icon: E(...MARKER_ICONS), kind: E(...MARKER_KINDS), text: S }, geom: POINT, doc: "a point of interest" },
   district: { attrs: { kind: E("market", "harbour", "noble", "slums", "temple", "craft", "residential", "castle", "farmland"), on: R }, geom: AREA, levels: ["city", "district"], doc: "a city district" },
   wall: { attrs: { gates: { t: "int", min: 0 } }, geom: LINE, levels: ["city", "district"], doc: "a city wall" },
   building: { attrs: { kind: E("house", "inn", "temple", "shop", "tower", "palace", "warehouse"), x: N, y: N }, geom: AREA, levels: ["city", "district"], doc: "a single building" },
+  state: { attrs: { form: E("Monarchy", "Republic", "Union", "Theocracy", "Anarchy"), "form-name": S, "full-name": S, capital: R, culture: R, religion: R }, geom: AREA, doc: "a state, such as a kingdom or a republic, made by the generator or drawn; its area may have several parts, separated by |" },
+  province: { attrs: { state: R, "form-name": S, "full-name": S, capital: R }, geom: AREA, doc: "a province of a state; its area may have several parts, separated by |" },
+  culture: { attrs: { language: { t: "word" }, kind: E("generic", "naval", "highland", "river", "lake", "nomadic", "hunting") }, geom: AREA, doc: "the land of a people and the name list they speak; its area may have several parts, separated by |" },
+  religion: { attrs: { kind: E("folk", "organized", "cult", "heresy"), form: S, deity: S, origin: R }, geom: AREA, doc: "where a religion is followed; its area may have several parts, separated by |" },
   region: { attrs: { kind: E("empire", "kingdom", "realm", "duchy", "province", "county", "territory", "wilds"), on: R }, geom: AREA, doc: "a named region such as a kingdom or province; color=\"#rrggbb\" sets its tint" },
   border: { attrs: { kind: E("national", "regional", "disputed") }, geom: LINE, doc: "a border line" },
   stamp: { attrs: { symbol: { t: "word" }, set: { t: "word" }, size: { t: "number", min: 0 } }, geom: MULTI, doc: "map symbols at one or more points: stamp(symbol=mountain, size=24) with a block of points; set= names a folder of SVG symbols under stamps/" },
@@ -47,11 +81,12 @@ const SECTIONS: Record<string, { attrs: Record<string, VT>; doc: string }> = {
   intent: { attrs: {}, doc: "written instructions for the generator, one quoted line each" },
   overrides: { attrs: {}, doc: "hand edits to generated or inherited features: edit name(...) and delete name" },
   generated: { attrs: { seed: { t: "int" }, by: S }, doc: "content made by the generator; regenerated from the seed" },
+  world: { attrs: {}, doc: "how a random world is generated: one `key: value` line each (type, culture-set, cultures, states, provinces, towns, religions…)" },
   inherited: { attrs: { from: L, area: { t: "rect" }, scale: N, "parent-hash": S }, doc: "outlines copied from the parent map; read-only" },
 };
 const FRONT: Record<string, { req?: boolean; vt: VT }> = {
   zyxm: { req: true, vt: S }, name: { req: true, vt: S }, level: { req: true, vt: E(...LEVELS) }, seed: { req: true, vt: { t: "int" } },
-  size: { req: true, vt: S }, scale: { vt: S }, parent: { vt: L }, area: { vt: { t: "rect" } }, style: { vt: S }, generation: { vt: E("locked") },
+  size: { req: true, vt: S }, scale: { vt: S }, parent: { vt: L }, area: { vt: { t: "rect" } }, style: { vt: S }, generation: { vt: E("locked", "none") }, show: { vt: S },
   description: { vt: S }, author: { vt: S }, license: { vt: S }, tags: { vt: S },
 };
 
@@ -90,15 +125,19 @@ function checkValue(vt: VT, raw: string, what: string): string | null {
   }
 }
 
-function parsePoints(text: string): { pts: number[]; bad?: string } {
-  const pts: number[] = [];
+/** Points from text; `parts` counts the points of each part of an area, between `|` marks (ADR 0010). */
+function parsePoints(text: string): { pts: number[]; bad?: string; parts: number[] } {
+  const pts: number[] = []; const parts: number[] = [];
+  let inPart = 0;
   for (const tok of text.trim().split(/\s+/)) {
     if (!tok) continue;
+    if (tok === "|") { parts.push(inPart); inPart = 0; continue; }
     const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(tok);
-    if (!m) return { pts, bad: tok };
-    pts.push(+m[1], +m[2]);
+    if (!m) return { pts, bad: tok, parts };
+    pts.push(+m[1], +m[2]); inPart++;
   }
-  return { pts };
+  parts.push(inPart);
+  return { pts, parts };
 }
 
 /** How a map link resolved inside its project (ADR 0007). */
@@ -126,6 +165,14 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
     if (f.key === "zyxm") { if (!/^\d+\.\d+$/.test(v)) err(f.pos, "ZYXM003", `zyxm is the format version, like 0.1. Got \`${v}\`.`); else if (+v.split(".")[0] > 0 || +v > +FORMAT_VERSION) err(f.pos, "ZYXM005", `This file needs .zyxm ${v}; this reader knows ${FORMAT_VERSION}. Some features may be ignored.`, undefined, "warning"); continue; }
     if (f.key === "size") { if (!/^\d+(\.\d+)?\s*x\s*\d+(\.\d+)?$/.test(v)) err(f.pos, "ZYXM003", `size is "width x height" in map units, like 4096 x 2048. Got \`${v}\`.`); continue; }
     if (f.key === "style") { const st = v.trim().toLowerCase(); if (!STYLE_NAMES.includes(st)) { const dm = didYouMean(st, STYLE_NAMES); err(f.pos, "ZYXM038", `Unknown style \`${v}\`; the map is drawn in atlas.${dm ? ` Did you mean \`${dm}\`?` : ""} Built-in styles: ${STYLE_NAMES.join(", ")}.`, dm, "warning"); } continue; }
+    if (f.key === "show") {
+      for (const w of v.split(",").map((x) => x.trim()).filter(Boolean)) {
+        if (SHOW_KINDS[w]) continue;
+        const dm = didYouMean(w, Object.keys(SHOW_KINDS));
+        err(f.pos, "ZYXM003", `show lists what is drawn, from: ${Object.keys(SHOW_KINDS).join(", ")}. Got \`${w}\`.${dm ? ` Did you mean \`${dm}\`?` : ""}`, dm);
+      }
+      continue;
+    }
     if (f.key === "level" || f.key === "seed" || f.key === "parent" || f.key === "area" || f.key === "generation") { const m = checkValue(spec.vt, v, f.key); if (m) err(f.pos, "ZYXM003", m); }
   }
   const checkMapLink = (raw: string, pos: { line: number; col: number }, what: string) => {
@@ -139,6 +186,8 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
   if (fm.has("parent")) checkMapLink(fm.get("parent")!.value, fm.get("parent")!.pos, "parent");
   for (const [k, s] of Object.entries(FRONT)) if (s.req && doc.front && !fm.has(k)) err({ line: 1, col: 1 }, "ZYXM002", `The frontmatter needs \`${k}:\`.${k === "seed" ? " Any whole number; the same seed always gives the same map." : k === "level" ? ` One of: ${LEVELS.join(", ")}.` : ""}`);
   const level = fm.get("level")?.value ?? "world";
+  // step 2 (ADR 0009, 0010): a locked map's generated part never changes, so overrides find their feature by id alone
+  const stepTwo = ["locked", "none"].includes(fm.get("generation")?.value.trim() ?? "");
   if (fm.has("parent") !== fm.has("area")) err((fm.get("parent") ?? fm.get("area"))!.pos, "ZYXM030", "A child map needs both `parent: [[Parent map]]` and `area: \"x y width height\"` (its area on the parent map).");
   if (fm.has("parent") && fm.has("area") && !doc.body.some((n) => n.kind === "stmt" && n.type === "inherited"))
     err(fm.get("parent")!.pos, "ZYXM036", "This child map has no `inherited(...)` section: its parent's coasts, water and rivers in the area are missing. Run `zyxm refresh` on this file, or open it in Obsidian and press Refresh.", undefined, "warning");
@@ -165,9 +214,10 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
   const allNames = [...names.keys()];
   const checkRef = (raw: string, pos: { line: number; col: number }, what: string, isEdit = false) => {
     if (names.has(raw)) return;
-    // generated features are not listed in the file (ADR 0002): an override names them generated.<type>.<n>
+    // generated features are not listed in the file (ADR 0002): an override names them generated.<type>.<n>, and an
+    // attribute may point at one too (capital=generated.settlement.12)
     const gen = /^generated\.([a-z-]+)\.(\d+)$/.exec(raw);
-    if (isEdit && gen) {
+    if (gen) {
       if (!TYPES[gen[1]]) err(pos, "ZYXM025", `${what}: \`${gen[1]}\` is not a feature type. Generated features are named generated.<type>.<number>, like generated.forest.3.`);
       return;
     }
@@ -182,6 +232,11 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
       if (n.kind !== "stmt") continue;
       if (n.form === "text") { if (ctx.section !== "intent") err(n.pos, "ZYXM027", "A quoted line on its own belongs in the `intent:` section."); continue; }
       if (n.form === "coords") continue; // checked with their feature
+      if (n.form === "entry") {
+        if (ctx.section === "world") checkWorldEntry(n);
+        else err(n.pos, "ZYXM027", `\`${n.name}: ${n.text}\` is a setting of the \`world:\` section. Put it under \`world:\`, or write a feature as \`name is type(...)\`.`);
+        continue;
+      }
       if (n.form === "edit" || n.form === "delete") {
         if (ctx.section !== "overrides") err(n.pos, "ZYXM027", `\`${n.form}\` is only allowed inside the \`overrides:\` section.`);
         checkRef(n.name!, n.pos, `\`${n.form} ${n.name}\``, true);
@@ -190,7 +245,7 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
         const at = n.attrs.find((a) => a.key === "at");
         const P = "-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?";
         if (at && !new RegExp(`^"${P}( ${P} ${P})?"$`).test(at.raw)) err(at.pos, "ZYXM022", `at= is where the feature is, as "x,y" in quotes, like at="1702,655", or for a line its start, middle and end, like at="10,20 40,35 80,30". Got ${at.raw}.`);
-        if (!at && n.name!.startsWith("generated.")) err(n.pos, "ZYXM032", `Add at="x,y" (where \`${n.name}\` is), so this override stays attached when the map is regenerated.`, undefined, "warning");
+        if (!at && n.name!.startsWith("generated.") && !stepTwo) err(n.pos, "ZYXM032", `Add at="x,y" (where \`${n.name}\` is), so this override stays attached when the map is regenerated.`, undefined, "warning");
         continue;
       }
       const isSection = n.type! in SECTIONS && (n.form === "section" || n.type === "generated" || n.type === "inherited");
@@ -207,6 +262,7 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
         err(n.pos, "ZYXM020", `Unknown section \`${n.type}:\`. Sections are ${Object.keys(SECTIONS).join(", ")}.${dm ? ` Did you mean \`${dm}\`?` : ""}`, dm);
         continue;
       }
+      if (ctx.section === "world") { err(n.pos, "ZYXM027", "The world section holds only `key: value` lines, like `type: archipelago` or `states: 12`."); continue; }
       if (ctx.section === "intent") { err(n.pos, "ZYXM027", "The intent section holds only quoted lines of text, like \"A crescent continent in the north.\""); continue; }
       if (ctx.section === "overrides") { err(n.pos, "ZYXM027", "The overrides section holds only `edit name(...)` and `delete name` lines. New hand-drawn features go in a layer."); continue; }
       const spec = TYPES[n.type!];
@@ -253,17 +309,43 @@ export function validate(doc: ZyxmDoc, opts: ValidateOptions = {}): Validated {
       if (coordLines.length && pAttr) err(pAttr.pos, "ZYXM026", "Give the points either in points=\"...\" or as lines under the feature, not both.");
       const other = n.children.filter((c) => c.kind === "stmt" && c.form !== "coords");
       for (const o of other) err((o as Stmt).pos, "ZYXM027", `Only lines of points (like 120,40 130,52) can be indented under \`${n.type}\`. Put other features at the same indent as \`${n.type}\`.`);
-      let pts: number[] = []; let badPts = false;
-      for (const cl of coordLines) { const r = parsePoints(cl.text!); if (r.bad) badPts = true; if (r.bad) err(cl.pos, "ZYXM026", `\`${r.bad}\` is not a point. Points are x,y pairs separated by spaces, like 120,40 130.5,52.`); for (const q of r.pts) pts.push(q); }
+      let pts: number[] = []; let badPts = false; let parts: number[] = [];
+      for (const cl of coordLines) { const r = parsePoints(cl.text!); if (parts.length) parts[parts.length - 1] += r.parts.shift()!; parts.push(...r.parts); if (r.bad) badPts = true; if (r.bad) err(cl.pos, "ZYXM026", `\`${r.bad}\` is not a point. Points are x,y pairs separated by spaces, like 120,40 130.5,52.`); for (const q of r.pts) pts.push(q); }
       if (pAttr) { const unq = pAttr.raw.replace(/^"|"$/g, ""); const r = parsePoints(unq); if (r.bad) err(pAttr.pos, "ZYXM026", `\`${r.bad}\` is not a point. Points are x,y pairs separated by spaces, like points="120,40 130.5,52".`); pts = r.pts; }
+      if (pAttr) parts = parsePoints(pAttr.raw.replace(/^"|"$/g, "")).parts;
       const np = pts.length / 2;
+      if (parts.length > 1 && spec.geom !== AREA) err(n.pos, "ZYXM026", `Only an area can have parts separated by |; a ${n.type} has one line of points.`);
+      else if (parts.length > 1 && !badPts && parts.some((k) => k < 3)) err(n.pos, "ZYXM026", `Each part of an area needs at least 3 points between the | marks; \`${n.name ?? n.type}\` has a part with ${Math.min(...parts)}.`);
       if (np && spec.geom === POINT) err(n.pos, "ZYXM026", `A ${n.type} is a single point: use x= and y=, not a list of points.`);
-      if (np && !badPts && spec.geom && np < spec.geom) err(n.pos, "ZYXM026", `A ${n.type} needs at least ${spec.geom} points; it has ${np}.`);
+      if (np && !badPts && spec.geom && parts.length < 2 && np < spec.geom) err(n.pos, "ZYXM026", `A ${n.type} needs at least ${spec.geom} points; it has ${np}.`);
       for (let k = 0; k < pts.length; k += 2) if (pts[k] < 0 || pts[k + 1] < 0 || pts[k] > W || pts[k + 1] > H) { err(n.pos, "ZYXM028", `Point ${pts[k]},${pts[k + 1]} of \`${n.name ?? n.type}\` is outside the map (size ${W} x ${H}).`, undefined, "warning"); break; }
       for (const xy of ["x", "y"]) { const a = n.attrs.find((q) => q.key === xy); if (a && /^-?\d/.test(a.raw) && (+a.raw < 0 || +a.raw > (xy === "x" ? W : H))) err(a.pos, "ZYXM028", `${xy}=${a.raw} is outside the map (size ${W} x ${H}).`, undefined, "warning"); }
       const hasX = n.attrs.some((a) => a.key === "x"), hasY = n.attrs.some((a) => a.key === "y");
       if (hasX !== hasY) err(n.pos, "ZYXM023", `Give both x= and y=, or neither (then the generator places \`${n.name ?? n.type}\` from its hints).`);
     }
+  };
+  const checkWorldEntry = (n: Stmt) => {
+    const spec = WORLD_KEYS[n.name!];
+    if (!spec) {
+      const dm = didYouMean(n.name!, Object.keys(WORLD_KEYS));
+      err(n.pos, "ZYXM021", `\`${n.name}\` is not a world setting.${dm ? ` Did you mean \`${dm}\`?` : ""} Settings: ${Object.keys(WORLD_KEYS).join(", ")}.`, dm);
+      return;
+    }
+    const v = n.text!.trim();
+    if (v === "random" || (spec.auto && v === "auto")) return;
+    if (spec.values) {
+      if (spec.values.includes(v)) return;
+      const dm = didYouMean(v, spec.values);
+      err(n.pos, "ZYXM022", `${n.name} must be random or one of: ${spec.values.join(", ")}. Got \`${v}\`.${dm ? ` Did you mean \`${dm}\`?` : ""}`, dm);
+      return;
+    }
+    if (spec.triple) {
+      const nums = v.replace(/^"|"$/g, "").split(",").map((x) => x.trim());
+      const ok = /^".*"$/.test(v) && nums.length === 3 && nums.every((x, i) => /^-?\d+(\.\d+)?$/.test(x) && +x >= spec.triple![i][0] && +x <= spec.triple![i][1]);
+      if (!ok) err(n.pos, "ZYXM022", `${n.name} is random, or three numbers in quotes: ${spec.doc}, each from ${spec.triple.map(([a, b]) => `${a} to ${b}`).join(", ")}. Got \`${v}\`.`);
+      return;
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(v) || +v < spec.min! || +v > spec.max!) err(n.pos, "ZYXM022", `${n.name} is random${spec.auto ? ", auto" : ""} or a number from ${spec.min} to ${spec.max}: ${spec.doc}. Got \`${v}\`.`);
   };
   const checkAttrs = (n: Stmt, type: string) => {
     const spec = TYPES[type]; if (!spec) return;

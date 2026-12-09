@@ -62,7 +62,8 @@ scale: 1 unit = 10 km
 | `parent`                                   | child maps | The parent map: `[[thettana]]` (see [child maps](#9-child-maps-regions-cities-districts))                                                                           |
 | `area`                                     | child maps | This map's area on the parent, `"x y width height"` in the parent's units                                                                                           |
 | `style`                                    | no         | `atlas` or `parchment` (see [styles](#11-styles))                                                                                                                   |
-| `generation`                               | no         | `locked`: the generated part comes from the snapshot file next to the map, `<map>.locked.json`, not from the generator (see [locked maps](#locked-maps))            |
+| `generation`                               | no         | `locked`: the generated part comes from the snapshot file next to the map, `<map>.locked.json`, not from the generator (see [locked maps](#locked-maps)). `none`: the map was started empty; nothing is generated |
+| `show`                                     | no         | The generated kinds drawn, from `states`, `provinces`, `cultures`, `religions`, `towns`, `roads`, `rivers`, `lakes`, `markers`: `show: states, towns, roads`. Without it: states, towns, roads, rivers, lakes and markers. Your own features always show |
 | `description`, `author`, `license`, `tags` | no         | Free text                                                                                                                                                           |
 
 ## 4. Sections and layers
@@ -87,6 +88,7 @@ overrides:
 
 | Section            | Holds                                                                                                                                                                                                                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `world:`           | How a random world is generated, one `key: value` line each, like `type: archipelago` or `states: 12`. See [the world section](#the-world-section). |
 | `intent:`          | What the map should be, one quoted line each. The generator reads words in it: `archipelago`/`islands`/`isles` (without `continent`) gives an island world; `pangea`/`supercontinent`/`one continent` gives one landmass. Everything else is for people and for you: say what the map is for. |
 | `name is layer():` | A group of features. Layers keep a map readable: terrain, water, political, labels, story. `locked=yes` makes the plugin's tools leave the layer alone.                                                                                                                                       |
 | `overrides:`       | Changes to generated or inherited features: `edit` and `delete`. See [overrides](#8-overrides-changing-generated-features).                                                                                                                                                                   |
@@ -110,6 +112,12 @@ Each type has one kind of geometry (see the [types](#7-feature-types)):
   `points="1240,380 1236,450"` as an attribute works too, but not both at once.
 - **Lines** need 2 points or more and run in order: a river from its source to its mouth.
 - **Areas** need 3 points or more. They are closed polygons: do not repeat the first point at the end.
+- **An area in parts**, such as a state on a mainland and an island: put `|` between the parts, each with 3 points or more. The name is drawn once, on the largest part.
+
+  ```text
+  preia is state(name="Preia"):
+    1200,400 1300,410 1320,500 1210,520 | 1400,600 1440,610 1430,650
+  ```
 - **Points outside the map** (beyond `size`) get a warning. A coastline may run along the map's edge: put its points on `0` or on the width or height.
 - **No coordinates** at all, for any type: the generator places the feature. See the next section.
 
@@ -124,11 +132,19 @@ Zyx Maps fills in what the file does not pin down. It does this from the seed, t
 2. **`generate type(count=N, ...)` lines.** They add N unnamed features of that type, with the other attributes as a guide: `generate settlement(count=30, kind=village)`, `generate river(count=40)`, `generate forest(count=8)`, `generate landmass(count=2, size=small)`. On city maps: `generate district(count=5)`, `generate road(kind=street, count=80)`.
 3. **Nothing at all.** The generator gives a world a default set of settlements, rivers and forests where you asked for none of that type.
 
-**Land.** A world or region map without a parent that asks for no land of its own (no `landmass` line, named or drawn, and no `generate landmass`) is a **random world**: the seed picks one of fourteen world types, with these odds out of 100: high island 19, archipelago 18, continents 16, low island 9, old world 8, shattered 7, mediterranean 5, pangea 5, volcano 3, peninsula 3, fractious 3, isthmus 2, atoll 1, taklamakan 1. Its land may reach the map edge. Another seed can give another kind of world. A random world also gets Azgaar's lakes, climate (the map's place on the globe, its temperatures and rain), rivers (all that the water makes, widening downstream; `generate river(count=...)` does not limit them) and biomes. A map that names or draws land gets only the land it asks for. (These world types are adapted from Azgaar's Fantasy Map Generator, ADR 0009. A `world:` section to choose the type is coming.)
+**Land.** A world or region map without a parent that asks for no land of its own (no `landmass` line, named or drawn, and no `generate landmass`) is a **random world**: the seed picks one of fourteen world types, with these odds out of 100: high island 19, archipelago 18, continents 16, low island 9, old world 8, shattered 7, mediterranean 5, pangea 5, volcano 3, peninsula 3, fractious 3, isthmus 2, atoll 1, taklamakan 1. Its land may reach the map edge. Another seed can give another kind of world. A random world also gets Azgaar's lakes, climate (the map's place on the globe, its temperatures and rain), rivers (all that the water makes, widening downstream; `generate river(count=...)` does not limit them) and biomes. A map that names or draws land gets only the land it asks for. The [`world:` section](#the-world-section) chooses the type and the rest. (These world types are adapted from Azgaar's Fantasy Map Generator, ADR 0009.)
 
 `count=` adds to these defaults; it does not replace them. `generate settlement(count=6, kind=village)` gives 6 villages. The capitals (one per culture), cities and towns still come with them, because the line does not mention those kinds. To control them, add lines for those kinds too, such as `generate settlement(count=0, kind=town)`. For rivers and forests, `count=` is the most to generate.
 
-**Names** in a random world (a map that asks for no land of its own) come from the name list of the culture whose land they are on, one of 79: real places of many countries, invented tongues, and Zyx Maps' own six. The cultures and their lists are chosen from the seed, and a feature's `culture` is the culture's name, such as `Angshire`. A random world also gets Azgaar's towns, states and provinces. Towns: about 200–900, each with a `kind` (capital, city, town, port, fort, village, hamlet) and a `population`; `generate settlement(...)` lines do not change them yet, and a settlement the file names is placed by its hints as before. States are `region` features (kind `empire`, `kingdom`, `duchy` or `realm`) named after their capital or culture, one feature for each part over the sea. Provinces are `region` features of kind `province` with `display=none`: hidden until an override sets `display=inline`. Roads are Azgaar's: `road` features of kind `road` (main roads between capitals), `path` (trails between towns) and `sea-route`, with names; a `road(from=..., to=...)` the file names is still laid between its towns. Markers are `marker` features with a name, an `icon` and the legend in `text`, such as an inn, a ruin or a sea monster. Religions are generated (a state may be a theocracy) but are not map features yet. On other maps, names come from the sound of the culture whose land they are on: `aurelic`, `northern`, `steppe`, `isles`, `desert` or `sylvan`. Each culture's sound is chosen by the climate of its homeland. The climate follows the latitude down the map: cold at the top and bottom edges, hot in the middle. A map whose land is all in the middle therefore gets hot-country names, whatever the intent says; intent words do not change the climate yet. To be sure of a name, give it with `name="..."`.
+**Names** in a random world (a map that asks for no land of its own) come from the name list of the culture whose land they are on, one of 79: real places of many countries, invented tongues, and Zyx Maps' own six. The cultures and their lists are chosen from the seed, and a feature's `culture` is the culture's name, such as `Angshire`. A random world also gets Azgaar's people and politics, as features of their own (ADR 0010):
+- **Towns** (about 200–900): `settlement` features with a `kind` (capital, city, town, village, hamlet, fort, monastery, caravanserai, trading-post), a `population`, `port=yes` for a port, `walls`, `citadel`, `temple`, `shanty` and `plaza` as yes/no, and their `state` and `religion`. `generate settlement(...)` lines do not change them; a settlement the file names is placed by its hints.
+- **States:** `state` features, an area in parts, with `form`, `form-name`, `full-name` ("Kingdom of Preia"), `capital`, `culture` and `religion`.
+- **Provinces:** `province` features with `state`, `form-name`, `full-name` and `capital`.
+- **Cultures and religions:** `culture` and `religion` features.
+- **Roads:** `road` features of kind `road` (main roads between capitals), `trail` (between towns) and `sea-route`, with names. A `road(from=..., to=...)` the file names is still laid between its towns.
+- **Markers:** `marker` features with a `kind` (inn, volcano, sea-monster…), a name and the legend in `text`.
+
+They point at each other by id, like `capital=generated.settlement.12` or `state=generated.state.3`. Which of them are drawn is set by `show:` in the frontmatter: by default states, towns, roads, rivers, lakes and markers; provinces, cultures and religions start hidden. On other maps, names come from the sound of the culture whose land they are on: `aurelic`, `northern`, `steppe`, `isles`, `desert` or `sylvan`. Each culture's sound is chosen by the climate of its homeland. The climate follows the latitude down the map: cold at the top and bottom edges, hot in the middle. A map whose land is all in the middle therefore gets hot-country names, whatever the intent says; intent words do not change the climate yet. To be sure of a name, give it with `name="..."`.
 
 What each level generates:
 
@@ -152,14 +168,49 @@ Attributes the generator reads:
 
 Generated features get ids such as `generated.settlement.12`. They are not written into the file: they are made again each time from the seed. To change one, use an override.
 
+### The world section
+
+A random world is generated from its seed and its `world:` section. Each line is optional; a missing line, or `random`, means a roll from the seed with Azgaar's odds.
+
+```text
+world:
+  type: archipelago
+  culture-set: high-fantasy
+  cultures: 10
+  states: 14
+  provinces: 30
+  towns: auto
+  religions: 5
+```
+
+| Key | Values |
+| --- | --- |
+| `type` | `volcano`, `high-island`, `low-island`, `continents`, `archipelago`, `atoll`, `mediterranean`, `peninsula`, `pangea`, `isthmus`, `shattered`, `taklamakan`, `old-world`, `fractious` |
+| `culture-set` | `all-world`, `european`, `oriental`, `english`, `antique`, `high-fantasy`, `dark-fantasy`, `random-names`: where the cultures and their name lists come from |
+| `cultures` | 1–30 (no more than the set holds) |
+| `states` | 0–30 |
+| `provinces` | 0–100: the share of towns that head a province, in % |
+| `towns` | `auto` (from the land) or a number |
+| `religions` | 0–10: organized religions and cults; folk religions come with the cultures |
+| `size-variety` | 0–10: how unequal cultures and states are in size |
+| `growth` | 0.1–2: how far cultures and states spread |
+| `temperature` | `"equator, north pole, south pole"` in °C, like `"27, -18, -20"` |
+| `rain` | 0–500: rain, as a % of normal |
+| `globe` | `"size, latitude, longitude"` in %: how much of the planet the map shows (100 is all of it) and where |
+
+The same seed and the same lines always give the same world. When the map is locked, the plugin writes into the section what each `random` line rolled, so a finished world's file says what it is. After that the section is only a record.
+
 ### Locked maps
 
-`generation: locked` in the frontmatter fixes the generated part of a map. It is read from a snapshot file next to the map (`world.zyxm` → `world.locked.json`), which the plugin writes when the user runs **Lock generated map**. Never write or edit that file yourself. On a locked map:
-- changing the seed, intent or `generate` lines changes nothing that was generated; a `generate` line or a named place without points added after locking is not generated (warning ZYXM040);
-- everything else works: features with points of their own, overrides (rename, move, delete, `shift=`), labels, notes;
-- if the snapshot file is missing, the map is generated from its text (warning ZYXM039).
+A map is made in two steps (ADR 0009): first it is generated, as often as the user likes; then it is locked and edited. `generation: locked` in the frontmatter marks step 2. The generated part is read from a snapshot file next to the map (`world.zyxm` → `world.locked.json`), which the plugin writes when the user runs **Lock generated map**. Never write or edit that file yourself. On a locked map:
+- **it is never generated again:** the seed, the intent, the `world:` section and `generate` lines change nothing. A different world is a new map;
+- **everything else works:** features with points of their own, overrides (rename, move, delete, `shift=`), labels, notes, `show:`;
+- **overrides need no `at=`:** the id alone finds the feature, as the snapshot never changes. `edit generated.state.3(name="Varrenmark")` is enough;
+- **a missing snapshot:** if the file is missing, the map is generated from its text, which may give another world after a plugin update (warning ZYXM039).
 
-To change a locked map, edit it like a hand-drawn one: add features with points, and use overrides for what was generated. Remove the `generation:` line only if the user asks to unlock it.
+`generation: none` is a map started empty, also in step 2: nothing is generated, and everything on it is drawn.
+
+To change a locked map, edit it like a hand-drawn one: add features with points, and use overrides for what was generated. Never remove the `generation:` line: there is no unlock.
 
 ## 7. Feature types
 
@@ -242,7 +293,7 @@ A city, town or village. Geometry: point (x=, y=).
 
 | Attribute | Value |
 | --- | --- |
-| `kind` | `capital`, `city`, `town`, `village`, `hamlet`, `fort`, `port` |
+| `kind` | `capital`, `city`, `town`, `village`, `hamlet`, `fort`, `monastery`, `caravanserai`, `trading-post`; `port` is still read, as a town that is a port |
 | `x` | number |
 | `y` | number |
 | `on` | a name |
@@ -252,6 +303,14 @@ A city, town or village. Geometry: point (x=, y=).
 | `population` | whole number ≥ 0 |
 | `culture` | "text" |
 | `submap` | [[link]] |
+| `port` | `yes` or `no`: a port, of any size |
+| `state` | a name: the state it belongs to |
+| `religion` | a name: its religion |
+| `walls` | `yes` or `no` |
+| `citadel` | `yes` or `no` |
+| `temple` | `yes` or `no` |
+| `shanty` | `yes` or `no`: a shanty town |
+| `plaza` | `yes` or `no`: a market square |
 
 #### road
 
@@ -261,7 +320,7 @@ A road, path, street or sea route. Geometry: line (2+ points).
 | --- | --- |
 | `from` | a name |
 | `to` | a name |
-| `kind` | `highway`, `road`, `path`, `sea-route`, `street`, `alley` |
+| `kind` | `highway`, `road`, `trail`, `path`, `sea-route`, `street`, `alley` |
 
 #### label
 
@@ -284,7 +343,8 @@ A point of interest. Geometry: point (x=, y=).
 | `x` | number |
 | `y` | number |
 | `icon` | `pin`, `star`, `flag`, `skull`, `chest`, `camp`, `ruin`, `tower` |
-| `text` | "text" |
+| `kind` | `volcano`, `hot-spring`, `water-source`, `bridge`, `inn`, `lighthouse`, `waterfall`, `battlefield`, `dungeon`, `lake-monster`, `sea-monster`, `hill-monster`, `sacred-mountain`, `sacred-forest`, `sacred-pinery`, `sacred-palm-grove`, `brigands`, `pirates`, `statue`, `ruins`, `library`, `circus`, `joust`, `fair`, `canoe`, `migration`, `dance`, `mirage`, `cave`, `portal`, `rift`, `disturbed-burial`, `necropolis`, `encounter`: what it is, each drawn with its own symbol |
+| `text` | "text": its legend |
 
 #### district
 
@@ -312,6 +372,50 @@ A single building. Geometry: area (3+ points). Only on city and district maps.
 | `kind` | `house`, `inn`, `temple`, `shop`, `tower`, `palace`, `warehouse` |
 | `x` | number |
 | `y` | number |
+
+#### state
+
+A state, such as a kingdom or a republic. Geometry: area (3+ points), in parts separated by `|`. A random world makes them; you can draw your own.
+
+| Attribute | Value |
+| --- | --- |
+| `form` | `Monarchy`, `Republic`, `Union`, `Theocracy`, `Anarchy` |
+| `form-name` | "text": `"Kingdom"`, `"Khanate"`, `"Free City"`… |
+| `full-name` | "text": `"Kingdom of Preia"` |
+| `capital` | a name: its capital settlement |
+| `culture` | a name: its culture |
+| `religion` | a name: its state religion |
+
+#### province
+
+A province of a state. Geometry: area (3+ points), in parts separated by `|`. Hidden by default (`show: provinces` shows them).
+
+| Attribute | Value |
+| --- | --- |
+| `state` | a name: its state |
+| `form-name` | "text": `"County"`, `"Earldom"`, `"Colony"`… |
+| `full-name` | "text": `"Stone County"` |
+| `capital` | a name: its main settlement |
+
+#### culture
+
+The land of a people. Geometry: area (3+ points), in parts separated by `|`. Hidden by default.
+
+| Attribute | Value |
+| --- | --- |
+| `language` | a word: the name list it speaks, like `english`, `japanese` or `sylvan` |
+| `kind` | `generic`, `naval`, `highland`, `river`, `lake`, `nomadic`, `hunting` |
+
+#### religion
+
+Where a religion is followed. Geometry: area (3+ points), in parts separated by `|`. Hidden by default.
+
+| Attribute | Value |
+| --- | --- |
+| `kind` | `folk`, `organized`, `cult`, `heresy` |
+| `form` | "text": `"Monotheism"`, `"Animism"`, `"Dark Cult"`… |
+| `deity` | "text": `"Dorn, The Emerald Elk"` |
+| `origin` | a name: the religion a heresy broke from |
 
 #### region
 
@@ -384,7 +488,8 @@ overrides:
 - `edit id(...)` sets attributes. With a block of points, it also replaces the feature's geometry.
 - `delete id(at=...)` removes it.
 - **Moving land:** `edit generated.landmass.N(at=..., shift="dx,dy")` moves an island and what is on it (see [landmass](#landmass)). Overrides of features on that land keep `at=` where the generator put them, before the shift.
-- **`at=` is required.** It says where the feature was when you edited it: `"x,y"` for a point, any point inside an area (its middle is safest: the mean of its points), or `"x,y x,y x,y"` (start, middle and end) for a line. When the map is generated again, perhaps with other ids, the override goes to the feature of that type at that place, within 2 % of the map's size. The id only breaks ties.
+- **On a locked map, leave `at=` out:** `edit generated.settlement.12(name="Saltby")`. The id alone finds the feature, because a locked map is never generated again.
+- **`at=` on a map that is not locked.** It says where the feature was when you edited it: `"x,y"` for a point, any point inside an area (its middle is safest: the mean of its points), or `"x,y x,y x,y"` (start, middle and end) for a line. When the map is generated again, perhaps with other ids, the override goes to the feature of that type at that place, within 2 % of the map's size. The id only breaks ties.
 - An override whose feature is gone is kept, never dropped, and reported as warning ZYXM033. Point it at another feature or delete it.
 - Features you wrote yourself are not overridden: change their lines directly. `edit name(...)` also works on your own named features that have no points yet, like `edit market(name="Saltmarket")`.
 
@@ -447,7 +552,7 @@ journeys is layer():
 | ZYXM028 | A point outside the map (warning) |
 | ZYXM030 | A child map without both `parent:` and `area:` |
 | ZYXM031 | `count=` not a whole number |
-| ZYXM032 | An override without `at=` (warning) |
+| ZYXM032 | An override without `at=` on a map that is not locked (warning) |
 | ZYXM033 | An override that matches no generated feature (warning) |
 | ZYXM034 | A map link to no map, to two maps, or outside the project |
 | ZYXM035 | Not a built-in stamp symbol |
@@ -455,9 +560,44 @@ journeys is layer():
 | ZYXM037 | A journey stop that is not a place on the map |
 | ZYXM038 | Unknown style |
 | ZYXM039 | A locked map whose snapshot file is missing: it is generated from its text (warning) |
-| ZYXM040 | On a locked map, a `generate` line or a place without points added after locking: not generated (warning) |
 
 ## 13. Complete examples
+
+A random world after locking: its `world:` section says what was rolled, and the user's edits are overrides by id and features of their own.
+
+```text
+---
+zyxm: 0.1
+name: Thessaly Reach
+level: world
+seed: 48213
+size: 4096 x 2048
+generation: locked
+show: states, towns, roads, rivers, lakes, markers, religions
+---
+
+intent:
+  "A world of island kingdoms for a seafaring story."
+
+world:
+  type: archipelago
+  culture-set: high-fantasy
+  cultures: 11
+  states: 12
+  provinces: 20
+  towns: auto
+  religions: 6
+
+story is layer():
+  wreck is marker(name="Wreck of the Morrow", icon=skull, x=2580, y=690, text="Where the story begins.")
+  free_isles is state(name="Free Isles", form=Republic, form-name="League", full-name="League of the Free Isles", color="#4f81bd"):
+    2900,1500 3050,1480 3120,1600 2980,1650 | 3300,1700 3380,1690 3400,1780 3310,1790
+
+overrides:
+  edit generated.state.3(name="Varrenmark", full-name="Grand Duchy of Varrenmark")
+  edit generated.settlement.204(kind=monastery, name="Saint Orrin's")
+  delete generated.marker.17
+```
 
 A world from words alone: every feature is placed by the generator.
 

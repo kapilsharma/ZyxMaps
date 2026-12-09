@@ -1,7 +1,7 @@
 // The tutorial, walked through in a sandboxed Obsidian (ZyxMapsDocs/tutorial/HOME.md): a new project from
 // the command, describing the world, an intent-only change (the notice), a new seed, locking, renaming a
 // generated place on the locked map, painting land, moving an island with what is on it, a city sub-map,
-// an edit from outside (as an AI agent makes it), a mistake in the text, unlocking, and the export dialog.
+// an edit from outside (as an AI agent makes it), a mistake in the text, a locked world staying locked, and the export dialog.
 // Checks each step does what the tutorial says, and writes its screenshots to ZyxMapsDocs/tutorial/images/.
 // Usage: npm run build && node tools/bench/tutorial-check.mjs
 import fs from "node:fs";
@@ -214,12 +214,10 @@ try {
   await shot("10-problems.png");
   write(CITY, read(CITY).replace('kind=tavern', 'kind=inn')); await sleep(1200);
 
-  // ---- 8b. unlock the world: generated from its text again
+  // ---- 8b. a locked world stays locked (ADR 0009, 0010): there is no unlock, and it shows its snapshot
   await c.eval(`const f = app.vault.getAbstractFileByPath('${MAP}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
   await waitFor(() => c.eval(`return window.__v.genInfo?.source === 'locked'`), 15000);
-  await c.eval(`app.commands.executeCommandById('zyx-maps:unlock')`);
-  await waitFor(() => c.eval(`return window.__v.genInfo?.source !== 'locked'`), 30000); await sleep(1000);
-  step("Unlock generated map: the line goes, and the map is generated from its text", { line: /generation: locked/.test(read(MAP) ?? ""), source: await c.eval(`return window.__v.genInfo.source`), snapshotKept: read("Eldmoor/eldmoor.locked.json") !== null });
+  step("A locked world stays locked: no unlock command, and it shows its saved snapshot", { line: /generation: locked/.test(read(MAP) ?? ""), noUnlock: await c.eval(`return !app.commands.commands['zyx-maps:unlock']`), source: await c.eval(`return window.__v.genInfo.source`), snapshotKept: read("Eldmoor/eldmoor.locked.json") !== null });
 
   // ---- 9. export
   await c.eval(`app.commands.executeCommandById('zyx-maps:export-svg')`); await sleep(700);
@@ -228,11 +226,11 @@ try {
   await c.eval(`document.querySelector('.modal-close-button')?.click()`);
 } finally {
   // the checks that must hold: a false (or missing) one fails the run, so a regression cannot pass unseen
-  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city"];
+  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city", "noUnlock", "snapshotKept"];
   const failed = [];
   for (const st of report.steps) {
-    for (const k of MUST) if (k in st && st[k] === false && !(k === "line" && st.name.startsWith("Unlock"))) failed.push(`${st.name}: ${k}`);
-    if (st.name.startsWith("Unlock") && st.line !== false) failed.push(`${st.name}: line`);
+    for (const k of MUST) if (k in st && st[k] === false) failed.push(`${st.name}: ${k}`);
+    if (st.name.startsWith("A locked world") && st.source !== "locked") failed.push(`${st.name}: source ${st.source}`);
     if (st.settlementsMoved && st.expected && !st.settlementsMoved.every((m) => m && Math.abs(m[0] - st.expected[0]) <= 1 && Math.abs(m[1] - st.expected[1]) <= 1)) failed.push(`${st.name}: settlementsMoved`);
     if (st.problems?.length && !st.name.startsWith("A mistake")) failed.push(`${st.name}: problems ${st.problems.join("; ")}`);
   }

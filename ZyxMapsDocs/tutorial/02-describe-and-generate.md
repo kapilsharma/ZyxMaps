@@ -45,7 +45,7 @@ If you change only a sentence, the map stays the same, and Zyx Maps tells you so
 - **A place you care about** gets a line with a short id (`varra`, `peaks`) and a `name=`. Without coordinates, the generator places it. Words like `region=west`, `size=large`, `on=heartland` or `place=river-mouth` tell it where and how.
 - **More of something** is a `generate` line: `generate settlement(count=30, kind=village)`, `generate river(count=40)`, `generate forest(count=8)`, `generate landmass(count=3, size=small)`.
 - **What the generator reads from the intent:** the words *archipelago*, *islands* or *isles* (without *continent*) give a world of islands. *One continent*, *pangea* or *supercontinent* give a single landmass. All other sentences are for you and for an AI assistant (chapter 4): say what the world is for.
-- **Names:** places you name keep their names. Everything else gets a name made up in the sound of the culture living there. On a random world (no land of your own), the cultures come from one of several sets (all-world, European, oriental, high fantasy and others), each speaking its own name list, so one coast may sound English and the next Japanese or goblin. A random world also gets its towns (hundreds, from capitals to hamlets, each with its population), its states (kingdoms, empires, republics, shown as tinted regions) and their provinces. Provinces start hidden; to show one, change its `display=none` to `display=inline`. It also gets roads, trails and sea routes between its towns, and markers for places with a story (an inn, a ruin, a haunted lake), each with a short legend you can keep, change or delete.
+- **Names:** places you name keep their names. Everything else gets a name made up in the sound of the culture living there. On a random world (no land of your own), the cultures come from one of several sets (all-world, European, oriental, high fantasy and others), each speaking its own name list, so one coast may sound English and the next Japanese or goblin. A random world also gets towns, states, provinces, religions, roads and markers: see [a random world](#a-random-world-and-its-world-settings) below.
 
 Some useful lines:
 
@@ -127,9 +127,36 @@ Once you like the world, and certainly before you write chapters about it, **loc
 - What the generator made is saved in a file next to your map, `eldmoor.locked.json`. Keep that file with the map: copy, sync and back it up together.
 - From now on, nothing the generator made moves: not when you change the text, and not when a new version of Zyx Maps generates differently.
 - Everything else still works: rename, move and delete places, paint, draw, add labels and notes (chapter 3). Moving an island still takes everything on it along.
-- What you ask for after locking, such as a new `generate` line or a new place without a position, is not generated. A problem under the map says so.
+- What you ask for after locking, such as a new `generate` line or a new place without a position, is not generated: a locked map is never generated again. Draw it instead, or ask an AI to (chapter 4).
+- When you rename, move or delete something the generator made, the line written for it names it by its id alone, like `edit generated.settlement.12(name="Saltby")`.
 
-To generate again, run **Zyx Maps: Unlock generated map**. The map is then made from its text again, and may change. If you change your mind, press **Ctrl+Z** on the map: it is locked again, exactly as it was.
+Locking is final: there is no unlock. If you lock too soon, press **Ctrl+Z** on the map straight away. For a different world, make a new map.
+
+## A random world, and its `world:` settings
+
+A world map that asks for no land of its own is a **random world**: the seed picks what kind of world it is, as in Azgaar's Fantasy Map Generator. A `world:` section under the intent sets what you want; any line you leave out, or write as `random`, is rolled from the seed:
+
+```text
+world:
+  type: archipelago
+  culture-set: high-fantasy
+  states: 12
+  religions: 5
+```
+
+- `type` is the kind of world: `continents`, `archipelago`, `pangea`, `high-island`, `mediterranean` and nine more.
+- `culture-set` is where its peoples and their names come from: `european`, `oriental`, `antique`, `high-fantasy` and others.
+- `cultures`, `states`, `provinces`, `towns` and `religions` are how many. `temperature`, `rain` and `globe` set the climate.
+
+The full list is in the format guide, `zyxm-for-ai.md`. When you lock a random world, Zyx Maps writes into the section what each `random` line turned out to be, so the file says what kind of world it is.
+
+A random world has more than land and towns:
+- **states**, with their full names ("Kingdom of Preia");
+- **provinces**, **cultures** and **religions**;
+- **roads, trails and sea routes**;
+- **markers** for places with a story.
+
+A `show:` line in the frontmatter chooses which of them are drawn, like the layer buttons of other map makers. `show: states, towns, roads, religions` adds the religions and leaves the markers out. Without the line you see states, towns, roads, rivers, lakes and markers. Changing it never generates the map again, and **Ctrl+Z** undoes it.
 
 ## Mistakes in the text
 

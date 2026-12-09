@@ -114,7 +114,7 @@ export class MapService {
     const text = await this.app.vault.cachedRead(f);
     const authored = buildModel(parse(text).doc);
     if (!authored.style) authored.style = await this.loadProjectStyle(path);
-    if (!generatesAt(authored.level)) return authored;
+    if (!generatesAt(authored.level) || authored.empty) return authored; // generation: none: nothing is generated
     if (authored.locked) { const snap = await this.readSnapshot(path); if (snap) return withGenerated(authored, snap); } // ADR 0008
     const key = cacheKey(generationText(text), GENERATOR_VERSION);
     let res = this.memCache.get(key) ?? null;

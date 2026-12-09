@@ -57,14 +57,30 @@ export interface EngineWorld {
   /** provinces and the province of each cell, 0 for none */
   provinces: Realm[];
   provinceOf: Uint16Array;
+  /** cultures (without the wildlands) and the culture of each cell, 0 for none: Azgaar's ids, unlike `cultures` */
+  cultureRealms: Realm[];
+  cultureOf: Uint16Array;
+  /** religions and the religion of each cell, 0 for none */
+  religions: Realm[];
+  religionOf: Uint16Array;
   /** roads, trails and sea routes */
   routes: { kind: string; name?: string; points: number[] }[];
   /** points of interest, with Azgaar's type, name and legend */
-  markers: { type: string; icon: string; name: string; note: string; x: number; y: number }[];
+  markers: { type: string; kind: string; icon: string; name: string; note: string; x: number; y: number }[];
 }
 
 /** Our road kind for Azgaar's route group */
-const ROAD_KIND: Record<string, string> = { roads: "road", trails: "path", searoutes: "sea-route" };
+const ROAD_KIND: Record<string, string> = { roads: "road", trails: "trail", searoutes: "sea-route" };
+
+/** Our marker kind for Azgaar's marker type (ADR 0010): one of each, in the singular */
+const MARKER_KIND: Record<string, string> = {
+  volcanoes: "volcano", "hot-springs": "hot-spring", "water-sources": "water-source", bridges: "bridge", inns: "inn",
+  lighthouses: "lighthouse", waterfalls: "waterfall", battlefields: "battlefield", dungeons: "dungeon", "lake-monsters": "lake-monster",
+  "sea-monsters": "sea-monster", "hill-monsters": "hill-monster", "sacred-mountains": "sacred-mountain", "sacred-forests": "sacred-forest",
+  "sacred-pineries": "sacred-pinery", "sacred-palm-groves": "sacred-palm-grove", statues: "statue", libraries: "library",
+  circuses: "circus", jousts: "joust", fairs: "fair", canoes: "canoe", dances: "dance", caves: "cave", portals: "portal",
+  rifts: "rift", "disturbed-burials": "disturbed-burial", necropolises: "necropolis", encounters: "encounter"
+};
 
 /** Our marker icon for Azgaar's marker type: the nearest of the few our format has (issue #8 adds more) */
 const MARKER_ICON: Record<string, string> = {
@@ -76,9 +92,16 @@ const MARKER_ICON: Record<string, string> = {
 };
 
 export interface Town {
+  /** Azgaar's burg id */
+  burg: number;
   cell: number; x: number; y: number; name: string;
-  /** our settlement kind: capital, city, town, village, hamlet, fort or port */
+  /** our settlement kind: capital, city, town, village, hamlet, fort, monastery, caravanserai or trading-post */
   kind: string;
+  port: boolean;
+  /** Azgaar's state and religion ids, 0 for none */
+  state: number; religion: number;
+  /** what the town has: walls, citadel, temple, shanty (town), plaza */
+  has: string[];
   /** Azgaar's burg group: capital, city, fort, monastery, caravanserai, trading_post, village, hamlet, town */
   group: string;
   /** people (Azgaar's population points times 1,000) */
@@ -86,22 +109,17 @@ export interface Town {
   culture: string;
 }
 
+/** A state, province, culture or religion: Azgaar's id, names and what the format writes for it (ADR 0010) */
 export interface Realm {
-  id: number; name: string; fullName: string;
-  /** our region kind: empire, kingdom, duchy, realm or province */
-  kind: string;
+  id: number; name: string;
+  /** the format's attributes of the feature, by Azgaar's ids where they point at others (resolved in pipeline.ts) */
+  attrs: Record<string, string>;
+  /** Azgaar's ids it points at: capital (a burg), culture, religion, state, origin (a religion) */
+  refs: { capital?: number; culture?: number; religion?: number; state?: number; origin?: number };
 }
 
-/** Our settlement kind for Azgaar's burg group: groups our format has no kind for yet (issue #8) take the nearest */
-const KIND_OF_GROUP: Record<string, string> = { capital: "capital", city: "city", town: "town", village: "village", hamlet: "hamlet", fort: "fort", monastery: "village", caravanserai: "town", trading_post: "town" };
-
-/** Our region kind for a state's form name */
-function realmKind(formName = ""): string {
-  if (/Empire|Caliphate|Khaganate/.test(formName)) return "empire";
-  if (/Kingdom|Tsardom|Khanate|Shogunate|Sultanate/.test(formName)) return "kingdom";
-  if (/Duchy|Principality|Emirate|Despotate|Ulus|Horde|Satrapy|Beylik|Marches/.test(formName)) return "duchy";
-  return "realm";
-}
+/** Our settlement kind for Azgaar's burg group (ADR 0010) */
+const KIND_OF_GROUP: Record<string, string> = { capital: "capital", city: "city", town: "town", village: "village", hamlet: "hamlet", fort: "fort", monastery: "monastery", caravanserai: "caravanserai", trading_post: "trading-post" };
 
 /** The packed graph as our CellGraph: cell polygons turned the same way round as ours, with the
  * neighbour across each polygon edge. */
@@ -195,17 +213,35 @@ export function toEngine(w: World): EngineWorld {
   for (let i = 0; i < n; i++) if (h[i] >= 20 && cells.culture[i]) of[i] = cells.culture[i] - 1;
   const list = pack.cultures.filter((c) => c.i).map((c) => ({ id: c.i - 1, sound: c.base, centre: c.center ?? 0, name: c.name, base: c.base }));
 
-  // towns, states and provinces
+  // towns, states, provinces, cultures and religions (ADR 0010)
   const towns: Town[] = pack.burgs.filter((b) => b.i).map((b) => {
     const group = b.group ?? "town";
-    const kind = b.port && group === "town" ? "port" : KIND_OF_GROUP[group] ?? "town";
-    return { cell: b.cell, x: b.x, y: b.y, name: b.name ?? "", kind, group, population: Math.round((b.population ?? 0) * 1000), culture: pack.cultures[b.culture ?? 0]?.name ?? "Wildlands" };
+    const has = (["walls", "citadel", "temple", "shanty", "plaza"] as const).filter((k) => b[k]);
+    return {
+      burg: b.i, cell: b.cell, x: b.x, y: b.y, name: b.name ?? "", kind: KIND_OF_GROUP[group] ?? "town", group, port: Boolean(b.port),
+      state: b.state ?? 0, religion: cells.religion[b.cell] ?? 0, has,
+      population: Math.round((b.population ?? 0) * 1000), culture: pack.cultures[b.culture ?? 0]?.name ?? "Wildlands"
+    };
   });
-  const states: Realm[] = pack.states.filter((s) => s.i).map((s) => ({ id: s.i, name: s.name, fullName: s.fullName ?? s.name, kind: realmKind(s.formName) }));
-  const provinces: Realm[] = pack.provinces.filter((p) => p?.i).map((p) => ({ id: p.i, name: p.name, fullName: p.fullName, kind: "province" }));
+  const states: Realm[] = pack.states.filter((s) => s.i).map((s) => ({
+    id: s.i, name: s.name,
+    attrs: { ...(s.form && { form: s.form }), ...(s.formName && { "form-name": s.formName }), "full-name": s.fullName ?? s.name },
+    refs: { capital: s.capital, culture: s.culture, religion: cells.religion[s.center] || undefined }
+  }));
+  const provinces: Realm[] = pack.provinces.filter((p) => p?.i).map((p) => ({
+    id: p.i, name: p.name, attrs: { "form-name": p.formName, "full-name": p.fullName }, refs: { state: p.state, capital: p.burg || undefined }
+  }));
+  const cultureRealms: Realm[] = pack.cultures.filter((c) => c.i).map((c) => ({
+    id: c.i, name: c.name, attrs: { language: c.base, kind: c.type.toLowerCase() }, refs: {}
+  }));
+  const religionRealms: Realm[] = pack.religions.filter((r) => r.i).map((r) => ({
+    id: r.i, name: r.name,
+    attrs: { kind: r.type.toLowerCase(), form: r.form, ...(r.deity && { deity: r.deity }) },
+    refs: { ...(r.type === "Heresy" && r.origins?.[0] ? { origin: r.origins[0] } : {}), culture: r.culture || undefined }
+  }));
 
   const routes = pack.routes.map((r) => ({ kind: ROAD_KIND[r.group] ?? "road", ...(r.name && { name: r.name }), points: r.points.flatMap(([x, y]) => [x, y]) }));
-  const markers = pack.markers.map((m) => ({ type: m.type, icon: MARKER_ICON[m.type] ?? "pin", name: m.name, note: m.note ?? "", x: m.x, y: m.y }));
+  const markers = pack.markers.map((m) => ({ type: m.type, kind: MARKER_KIND[m.type] ?? m.type, icon: MARKER_ICON[m.type] ?? "pin", name: m.name, note: m.note ?? "", x: m.x, y: m.y }));
 
-  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes, cultures: { list, of }, towns, states, stateOf: Uint16Array.from(cells.state), provinces, provinceOf: Uint16Array.from(cells.province), routes, markers };
+  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes, cultures: { list, of }, towns, states, stateOf: Uint16Array.from(cells.state), provinces, provinceOf: Uint16Array.from(cells.province), cultureRealms, cultureOf: Uint16Array.from(cells.culture), religions: religionRealms, religionOf: Uint16Array.from(cells.religion), routes, markers };
 }

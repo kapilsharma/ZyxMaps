@@ -179,7 +179,7 @@ function appendOverride(text: string, line: string): [string, number] {
 export function upsertOverride(text: string, target: string, at: number[], attrs: [string, string][], points?: number[], existing?: OverrideKey): string {
   let t = text; let s = existing ? findOverride(t, existing.name, "edit", existing.at) : null;
   if (!s) {
-    const line = `edit ${target}(${[`at="${atText(at)}"`, ...attrs.map(([k, v]) => `${k}=${v}`)].join(", ")})`;
+    const line = `edit ${target}(${[...(stepTwo(t) ? [] : [`at="${atText(at)}"`]), ...attrs.map(([k, v]) => `${k}=${v}`)].join(", ")})`;
     let n: number; [t, n] = appendOverride(t, line);
     s = overrideAtLine(t, n)!;
   } else {
@@ -194,13 +194,17 @@ export function upsertOverride(text: string, target: string, at: number[], attrs
 export function deleteGenerated(text: string, target: string, at: number[], existing: OverrideKey[] = []): string {
   let t = text; let atRaw = atText(at);
   for (const k of existing) { const e = findOverride(t, k.name, "edit", k.at); if (e) { const [a, b] = stmtLines(t, e); t = replaceLines(t, a, b, []); atRaw = k.at || atRaw; target = k.name; } }
+  if (stepTwo(t)) atRaw = ""; // a locked map: the id alone finds the feature (ADR 0010)
   if (findOverride(t, target, "delete", atRaw)) return t;
-  const line = `delete ${target}(at="${atRaw}")`;
+  const line = atRaw ? `delete ${target}(at="${atRaw}")` : `delete ${target}`;
   const ls = lines(t); const ov = ls.findIndex((l) => /^overrides:\s*(#.*)?$/.test(l));
   if (ov < 0) { while (ls.length && ls[ls.length - 1] === "") ls.pop(); ls.push("", "overrides:", "  " + line, ""); }
   else { let end = ov + 1; while (end < ls.length && (ls[end].trim() === "" || indentOf(ls[end]) > 0)) end++; while (end > ov + 1 && ls[end - 1].trim() === "") end--; ls.splice(end, 0, "  " + line); }
   return ls.join("\n");
 }
+
+/** Step 2 (ADR 0009, 0010): `generation: locked` or `none`. Its generated part never changes, so overrides need no at=. */
+export const stepTwo = (text: string) => /^generation:\s*(locked|none)\s*$/m.test(text.split(/^---\s*$/m)[1] ?? "");
 
 /** at= text: one or more x,y pairs. */
 const atText = (at: number[]) => { const out: string[] = []; for (let i = 0; i + 1 < at.length; i += 2) out.push(`${fmt(at[i])},${fmt(at[i + 1])}`); return out.join(" "); };

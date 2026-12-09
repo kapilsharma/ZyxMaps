@@ -57,7 +57,6 @@ export default class ZyxMapsPlugin extends Plugin {
     this.addCommand({ id: "show-journeys", name: "Show journeys", callback: () => void this.showJourneys() });
     this.addCommand({ id: "copy-for-ai", name: "Copy map for an AI assistant", checkCallback: withMap((v) => { void navigator.clipboard.writeText(v.aiRequestText()); new Notice("Map and request copied: paste them into an AI chat"); }) });
     this.addCommand({ id: "lock", name: "Lock generated map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v || v.isLocked()) return false; if (!checking) void v.lock(); return true; } });
-    this.addCommand({ id: "unlock", name: "Unlock generated map", checkCallback: (checking) => { const v = this.app.workspace.getActiveViewOfType(MapView); if (!v || !v.isLocked()) return false; if (!checking) v.unlock(); return true; } });
     this.addCommand({ id: "new-seed", name: "New seed for this map", checkCallback: withMap((v) => v.newSeed()) });
   }
 

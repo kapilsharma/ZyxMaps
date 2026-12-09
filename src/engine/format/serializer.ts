@@ -29,6 +29,7 @@ const attrText = (a: Attr) => (a.key ? `${a.key}=${a.raw}` : a.raw);
 function stmtLines(s: Stmt, pad: string): string[] {
   const tail = (s.children.length || s.form === "section" ? ":" : "") + (s.comment ? "  " + s.comment : "");
   if (s.form === "text" || s.form === "coords") return [pad + s.text + (s.comment ? "  " + s.comment : "")];
+  if (s.form === "entry") return [pad + s.name + ": " + s.text + (s.comment ? "  " + s.comment : "")];
   let head = "";
   if (s.form === "generate" || s.form === "edit" || s.form === "delete") head = s.form + " ";
   if (s.form === "edit" || s.form === "delete") head += s.name;

@@ -21,9 +21,10 @@ import { biomes as computeBiomes, BIOMES, BIOME, FOREST_KIND, forestKindOf, type
 import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
-import { generateWorld } from "./world/index.ts";
+import { generateWorld, readWorldSettings } from "./world/index.ts";
+import { SHOW_DEFAULT, SHOW_KINDS } from "../format/validator.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.9.0";
+export const GENERATOR_VERSION = "zyx-gen 0.10.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -37,6 +38,8 @@ export interface Generated {
   timings: Record<string, number>;
   /** The world type of a random world (ADR 0009: Azgaar's heightmap templates), e.g. "archipelago". */
   worldType?: string;
+  /** A random world's options as `world:` lines, each `random` resolved (ADR 0010): written at lock. */
+  world?: Record<string, string>;
   graph: CellGraph;
   h: Float32Array;
   climate: Climate;
@@ -237,7 +240,9 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const cells = opts.cells ?? (m.level === "world" ? 10000 : m.level === "region" ? 8000 : 4000);
   // a map that asks for no land of its own is a random world (ADR 0009): Azgaar's world types and
   // physical steps (land, lakes, climate, rivers, biomes), with a world type picked from the seed
-  const world = isRandomWorld(m) ? generateWorld(m.width, m.height, cells, seed, opts.worldType) : null;
+  const settings = readWorldSettings(m.world); // the map's world: section (ADR 0010)
+  if (opts.worldType && !settings.type) settings.type = opts.worldType;
+  const world = isRandomWorld(m) ? generateWorld(m.width, m.height, cells, seed, settings) : null;
   const g = world ? world.engine.graph : buildGraph(m.width, m.height, cells, randomFor(seed, "graph"));
   lap("graph", 0);
   const h = new Float32Array(g.n);
@@ -447,33 +452,45 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   }
   let nSettle = 0;
   if (world) {
-    // a random world (issue #6): Azgaar's towns, with their names, kinds and populations; a town the file places
-    // keeps its cell. Then his states and provinces as regions: each part of a state over the sea is a region of
-    // its own, with the state's name (a realm in parts waits for the format, issue #8)
+    // a random world (issues #6, #8): Azgaar's towns, with their names, kinds, populations and what they have; a town
+    // the file places keeps its cell. Then his states, provinces, cultures and religions as features of their own
+    // (ADR 0010), each one area in parts, with ids from Azgaar's (generated.state.3) and links between them by id
     const taken = new Set(placed.map((p) => p.cell));
+    const townId = new Map<number, string>(); // Azgaar's burg id to the settlement's id
+    const realmId = (type: string, id: number | undefined) => (id ? `generated.${type}.${id}` : undefined);
     for (const t of world.engine.towns) {
       if (taken.has(t.cell)) continue;
-      const f: Feature = { ...genFeature("settlement", ++nSettle, [t.x, t.y], { kind: t.kind, population: String(t.population) }), kind: "point", rank: defaultRank("settlement", t.kind) };
+      const attrs: Record<string, string> = { kind: t.kind, population: String(t.population) };
+      if (t.port) attrs.port = "yes";
+      for (const k of t.has) attrs[k] = "yes";
+      if (t.state) attrs.state = realmId("state", t.state)!;
+      if (t.religion) attrs.religion = realmId("religion", t.religion)!;
+      const f: Feature = { ...genFeature("settlement", ++nSettle, [t.x, t.y], attrs), kind: "point", rank: defaultRank("settlement", t.kind) };
       features.push(f);
       placed.push({ cell: t.cell, kind: t.kind, id: f.id });
+      townId.set(t.burg, f.id);
       if (t.name) givenNames.set(f.id, t.name);
     }
-    let nRegion = 0;
-    const addRealms = (realms: typeof world.engine.states, of: Uint16Array, minCells: number, rank: number, hidden: boolean) => {
+    const addRealms = (type: string, realms: typeof world.engine.states, of: Uint16Array) => {
       for (const r of realms) {
         const mask = new Uint8Array(g.n); let count = 0;
         for (let i = 0; i < g.n; i++) if (of[i] === r.id && h[i] >= SEA_LEVEL) { mask[i] = 1; count++; }
-        if (count < minCells) continue;
-        const rings = maskRings(g, mask, 1).sort((a, b) => b.length - a.length);
-        rings.forEach((ring, k) => {
-          if (k && ring.length < 24) return; // a part of a few cells is left to the main one
-          const attrs: Record<string, string> = hidden ? { kind: r.kind, display: "none" } : { kind: r.kind };
-          features.push({ ...genFeature("region", ++nRegion, ring, attrs), label: r.name, rank: k ? 5 : rank, hidden }); // a state's other parts name it only close in
-        });
+        if (count < 3) continue;
+        const rings = maskRings(g, mask, 1).sort((a, b) => b.length - a.length).filter((ring, k) => !k || ring.length >= 24); // a part of a few cells is left out
+        const attrs: Record<string, string> = { ...r.attrs };
+        const { capital, culture, religion, state, origin } = r.refs;
+        if (capital && townId.has(capital)) attrs.capital = townId.get(capital)!;
+        if (culture) attrs.culture = realmId("culture", culture)!;
+        if (religion) attrs.religion = realmId("religion", religion)!;
+        if (state) attrs.state = realmId("state", state)!;
+        if (origin) attrs.origin = realmId("religion", origin)!;
+        features.push({ ...genFeature(type, r.id, rings[0], attrs), ...(rings.length > 1 ? { parts: rings } : {}), label: r.name, rank: defaultRank(type) });
       }
     };
-    addRealms(world.engine.states, world.engine.stateOf, 3, 1, false); // states at the overview
-    addRealms(world.engine.provinces, world.engine.provinceOf, 3, 4, true); // provinces hidden, as Azgaar shows them only on request: display=inline shows one
+    addRealms("state", world.engine.states, world.engine.stateOf);
+    addRealms("province", world.engine.provinces, world.engine.provinceOf);
+    addRealms("culture", world.engine.cultureRealms, world.engine.cultureOf);
+    addRealms("religion", world.engine.religions, world.engine.religionOf);
   }
   // the rest: generate lines, or a default hierarchy (a capital per culture, cities and towns by land area)
   let landN = 0; for (let i = 0; i < g.n; i++) if (landComp.id[i] >= 0) landN++;
@@ -528,7 +545,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     }
     let nMarker = 0;
     for (const mk of world.engine.markers) {
-      features.push({ ...genFeature("marker", ++nMarker, [mk.x, mk.y], { icon: mk.icon, text: mk.note }), kind: "point", label: mk.name, rank: 3 });
+      features.push({ ...genFeature("marker", ++nMarker, [mk.x, mk.y], { kind: mk.kind, icon: mk.icon, text: mk.note }), kind: "point", label: mk.name, rank: 3 });
     }
   }
   for (const p of bySize) {
@@ -595,7 +612,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   }
   lap("relief", 10);
   void handDrawn;
-  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, ...(world ? { worldType: world.type } : {}), graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
+  return { version: GENERATOR_VERSION, features, filled, terrain: { starts: Int32Array.from(starts), polys: Float32Array.from(polys), height: Float32Array.from(height), biome: Uint8Array.from(biome), spacing: g.spacing }, timings, ...(world ? { worldType: world.type, world: world.settings } : {}), graph: g, h, climate: cl, water: w, biomes: bio, cultures: cul, names };
 }
 
 /**
@@ -692,11 +709,14 @@ function genFeature(type: string, n: number, points: number[], attrs: Record<str
  * the nearest generated feature of the same type (the id only breaks a tie); an override
  * whose target is gone is kept and listed in `orphanOverrides`, never dropped silently.
  */
+/** The kinds of generated feature `show:` decides on (ADR 0010) */
+const GOVERNED = new Set(Object.values(SHOW_KINDS));
+
 export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "filled" | "names" | "terrain">): MapModel {
   const named = (f: Feature): Feature => { const nm = gen.names.get(f.id); return nm && !f.label ? { ...f, label: nm.name, attrs: { ...f.attrs, culture: f.attrs.culture ?? nm.culture } } : f; };
   const features = m.features.map((f) => { const x = gen.filled.get(f.id); return named(x ? { ...f, kind: x.kind, points: x.points, filled: true, ...(x.widths ? { widths: x.widths } : {}) } : { ...f }); });
   // copies: overrides must never change the (possibly cached) generation result itself
-  let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs }, points: f.points.slice() }));
+  let generated = gen.features.map((f) => named({ ...f, attrs: { ...f.attrs }, points: f.points.slice(), ...(f.parts ? { parts: f.parts.map((p) => p.slice()) } : {}) }));
   const orphans: Stmt[] = [];
   const tolerance = Math.max(m.width, m.height) * 0.02; // 2 % of the map
   for (const o of m.pendingOverrides) {
@@ -708,6 +728,13 @@ export function withGenerated(m: MapModel, gen: Pick<Generated, "features" | "fi
   }
   // land moved with shift= carries its relief and what was generated on it. Every feature here is a copy
   // (above): the view merges the same authored model more than once, and a shift must apply once.
+  // show: (ADR 0010): the generated kinds drawn; a feature's own display= wins
+  const shown = new Set((m.show ?? SHOW_DEFAULT).map((k) => SHOW_KINDS[k]).filter(Boolean));
+  for (const f of generated) {
+    if (f.attrs.display) continue;
+    const kind = f.type === "sea" && f.attrs.kind === "lake" ? "lake" : f.type;
+    if (GOVERNED.has(kind)) f.hidden = !shown.has(kind);
+  }
   const all = [...features, ...generated]; const genSet = new Set(generated);
   const terrain = applyShifts(all, (f) => genSet.has(f) || !!f.filled, gen.terrain);
   return { ...m, features: all, terrain, orphanOverrides: orphans };

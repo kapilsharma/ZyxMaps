@@ -202,6 +202,29 @@ Rules from the ADRs and the PRD:
     - markers one to a cell, named, with plain-text legends and no web links;
     - a random world's map has road, path and sea-route features and markers with icons and legends.
   - **Speed:** a whole world takes 0.35–0.97 s; the routes' path searches take most of the time added.
+- **#8, the format for generated worlds** ([ADR 0010](../adr/0010-format-for-generated-worlds.md), accepted Dec 9, 2026; generator 0.10.0).
+  - **Principles from review:** the format may change as much as needed while it stays easy for an AI agent to edit, copy-pastable, and plain readable text; closeness to Zyxd is a preference only. Every new word goes into `zyxm-for-ai.md` and the tutorial.
+  - **Snapshot gap:** option (a) was chosen, so a locked world's generated part stays in its snapshot file. Writing the named parts into the text can be a later issue.
+  - **New in the format:**
+    - a `world:` section of `key: value` lines: type, culture-set, cultures, states, provinces, towns, religions, size-variety, growth, temperature, rain, globe. Each may be `random`, and lock writes what each rolled;
+    - `show:` in the frontmatter;
+    - `generation: none`;
+    - the types `state`, `province`, `culture` and `religion`, each an area in parts, separated by `|`;
+    - settlement kinds `monastery`, `caravanserai` and `trading-post`, and attributes `port`, `state`, `religion`, `walls`, `citadel`, `temple`, `shanty` and `plaza`;
+    - road kind `trail`;
+    - marker `kind`, Azgaar's 34 types;
+    - attributes may point at generated features by id.
+  - **Gone:** the Unlock command and warning ZYXM040. On a locked or empty-started map, overrides are written and read without `at=`, and ZYXM032 is not given there.
+  - **In the generator:** a random world reads its `world:` section (`world/settings.ts`), and states, provinces, cultures and religions are now their own features with ids from Azgaar's (`generated.state.3`), linked by id. Provinces, cultures and religions start hidden through `show:`'s default, not through `display=none` on each.
+  - **Drawing:** realms are drawn as a tint and a dashed edge on every part, with the name once. Marker symbols by kind, state colours and borders are #9.
+  - **Tests:**
+    - the validator reads the new syntax and suggests fixes for typos;
+    - every state, province, culture and religion is one feature, an area with its own name, and its links point at features on the map;
+    - a state comes in parts;
+    - `show:`, and `display=inline` on one province;
+    - lock writes the resolved `world:` lines and keeps the written ones;
+    - overrides on a locked map have no `at=`;
+    - the guide's new complete example is valid.
 
 ## Ideas for later
 

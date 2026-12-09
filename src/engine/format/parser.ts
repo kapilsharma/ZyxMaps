@@ -141,6 +141,8 @@ function readStatement(src: string, line: number, col: number, problems: Problem
   const base: Stmt = { kind: "stmt", form: "feature", attrs: [], hasParens: false, multiline: false, children: [], pos: { line, col } };
   if (/^"/.test(s)) return { ...base, form: "text", text: s };
   if (/^-?\d/.test(s)) return { ...base, form: "coords", text: s };
+  const entry = /^([a-z][a-z0-9-]*)\s*:\s+(\S.*)$/.exec(s); // `key: value`, as in the world: section
+  if (entry && !blockColon && !s.includes("(")) return { ...base, form: "entry", name: entry[1], text: entry[2].trim() };
   let rest = s;
   const kw = /^(generate|edit|delete)\s+/.exec(rest);
   if (kw) { base.form = kw[1] as Stmt["form"]; rest = rest.slice(kw[0].length); }

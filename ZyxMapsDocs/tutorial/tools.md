@@ -60,8 +60,7 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 | New map project | A folder with a project file and a world map, generated from a starting description. Asks for a name and, optionally, a seed (empty: random) |
 | New seed for this map | Another map from the same description (Ctrl+Z goes back). Not on a locked map. Also the **dice** button at the top right of a map |
 | Regenerate map | Generate again from the same text and seed (the same map, freshly made). A locked map reads its saved file again |
-| Lock generated map | Save what the generator made next to the map (`<map>.locked.json`); from then on it never changes. Hand edits still work |
-| Unlock generated map | Generate from the text again (Ctrl+Z locks it again as it was) |
+| Lock generated map | Save what the generator made next to the map (`<map>.locked.json`); from then on it never changes, and it is never generated again (there is no unlock: Ctrl+Z right after locking undoes it). A random world's `world:` section gets what each setting rolled. Hand edits still work |
 | Copy map for an AI assistant | Copy the map's text with a request to make its lines match its intent, to paste into an AI chat |
 | Switch between map and text | Same as **</>** |
 | Fit map to view | Show the whole map |
@@ -77,4 +76,4 @@ Each problem shows its line and a message saying what to write instead. Click on
 - **Re-attach** or **Remove**: for an override that lost its feature.
 - **Refresh**: for outlines that are out of date with the parent map.
 
-On a locked map, two warnings are about the lock: its saved file is missing (put it back next to the map, or lock again), or a line asks for something new that is not generated while the map is locked.
+On a locked map, one warning is about the lock: its saved file is missing. Put it back next to the map; until then the map is generated from its text, and may differ.

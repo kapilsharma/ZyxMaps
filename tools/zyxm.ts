@@ -24,7 +24,7 @@ const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm refresh <c
 /** A map as the plugin shows it: the file, with its generated content for the levels that generate. */
 function shownModel(file: string, text = fs.readFileSync(file, "utf8")) {
   const m = buildModel(parse(text).doc);
-  if (!generatesAt(m.level)) return m;
+  if (!generatesAt(m.level) || m.empty) return m; // generation: none: nothing is generated
   const snap = m.locked ? snapshotOf(file) : null; // a locked map: its snapshot (ADR 0008)
   if (snap) return withGenerated(m, snap);
   return withGenerated(m, m.level === "city" ? generateCity(m) : toResult(generate(m)));

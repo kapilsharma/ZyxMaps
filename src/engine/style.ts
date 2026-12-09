@@ -112,7 +112,13 @@ export function lineDrawWidth(s: Style, type: string, kind: string | undefined, 
 /** Road width factor by kind (x roadPx). */
 export const ROAD_WIDTH: Record<string, number> = { highway: 1.6, road: 1.1, path: 0.7, street: 1, alley: 0.6, "sea-route": 0.8 };
 
-export const AREA_ORDER = ["landmass", "sea", "forest", "region", "district", "building"];
+export const AREA_ORDER = ["landmass", "sea", "forest", "culture", "religion", "state", "province", "region", "district", "building"];
+/** Areas drawn as a tint with a dashed edge: hand-drawn regions (D5) and generated realms (ADR 0010) */
+export const REALM_TYPES = new Set(["region", "state", "province", "culture", "religion"]);
+/** The dash of a realm's edge: a state's is national, a province's, culture's and religion's regional */
+export const realmDash = (f: { type: string; attrs: Record<string, string> }) => borderDash(f.type === "region" ? (f.attrs.kind ?? "regional") : f.type === "state" ? "national" : "regional");
+/** Every part of an area (ADR 0010): an area in parts, or its one ring */
+export const areaParts = (f: { points: number[]; parts?: number[][] }) => f.parts ?? [f.points];
 export const LINE_ORDER = ["border", "wall", "road", "river", "mountain-range", "route"];
 
 /** Regions (D5) are tinted from this palette, picked by their id, unless they give color="#rrggbb". */
@@ -131,7 +137,7 @@ export function areaFill(s: Style, type: string, kind?: string) {
   if (type === "sea") return kind === "ocean" ? s.sea : s.water;
   if (type === "forest") return s.forest;
   if (type === "district") return kind === "farmland" ? s.farmland : kind === "slums" ? s.slums : s.district;
-  if (type === "region") return "#c0504d"; // replaced per region by regionColor
+  if (REALM_TYPES.has(type)) return "#c0504d"; // replaced per region by regionColor
   return s.building;
 }
 export function lineColor(s: Style, type: string) {

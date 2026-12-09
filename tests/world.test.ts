@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { check } from "../src/engine/format/validator.ts";
 import { buildModel } from "../src/engine/model/map.ts";
-import { generate, isRandomWorld } from "../src/engine/generate/pipeline.ts";
+import { generate, isRandomWorld, withGenerated } from "../src/engine/generate/pipeline.ts";
+import { MARKER_ICONS, MARKER_KINDS } from "../src/engine/format/validator.ts";
 import { deserializeResult, serializeResult, toResult } from "../src/engine/generate/result.ts";
 import { WORLD_TYPES, heightmapTemplates, worldHeights, worldTypeFor } from "../src/engine/generate/world/index.ts";
 import { Lattice } from "../src/engine/generate/world/lattice.ts";
@@ -235,18 +236,41 @@ test("politics: towns, states and provinces fit together", () => {
   }
 });
 
-test("politics: a random world gets Azgaar's towns, and states and provinces as regions", () => {
+test("politics: a random world gets Azgaar's towns, and states, provinces, cultures and religions of their own (ADR 0010)", () => {
   const g = generate(map(""));
+  const ids = new Set(g.features.map((f) => f.id));
   const towns = g.features.filter((f) => f.type === "settlement");
   assert.ok(towns.length > 50, `${towns.length} towns`);
-  for (const t of towns) assert.ok(Number(t.attrs.population) > 0 && g.names.get(t.id)?.name, `${t.id} has people and a name`);
-  assert.ok(towns.some((t) => t.attrs.kind === "capital") && towns.some((t) => t.attrs.kind === "village"), "capitals and villages");
-  const regions = g.features.filter((f) => f.type === "region");
-  const states = regions.filter((r) => !r.hidden), provinces = regions.filter((r) => r.hidden);
-  assert.ok(states.length >= 2 && provinces.length > states.length, `${states.length} state parts, ${provinces.length} province parts`);
-  for (const r of states) assert.ok(["empire", "kingdom", "duchy", "realm"].includes(r.attrs.kind) && r.label, `${r.id}: ${r.attrs.kind} ${r.label}`);
-  for (const r of provinces) assert.ok(r.attrs.kind === "province" && r.attrs.display === "none" && r.label, `${r.id} is a hidden province with a name`);
-  assert.ok(!g.names.has(regions[0].id), "regions keep their own names");
+  for (const t of towns) {
+    assert.ok(Number(t.attrs.population) > 0 && g.names.get(t.id)?.name, `${t.id} has people and a name`);
+    if (t.attrs.state) assert.ok(ids.has(t.attrs.state), `${t.id}: its state ${t.attrs.state} is on the map`);
+  }
+  assert.ok(towns.some((t) => t.attrs.kind === "capital") && towns.some((t) => t.attrs.kind === "village") && towns.some((t) => t.attrs.port === "yes"), "capitals, villages and ports");
+  for (const type of ["state", "province", "culture", "religion"]) {
+    const realms = g.features.filter((f) => f.type === type);
+    assert.ok(realms.length >= 2, `${realms.length} ${type} features`);
+    assert.equal(new Set(realms.map((r) => r.id)).size, realms.length, `one feature per ${type}`);
+    for (const r of realms) {
+      assert.ok(r.kind === "area" && r.label && !g.names.has(r.id), `${r.id}: an area with its own name`);
+      if (r.parts) assert.deepEqual(r.parts[0], r.points, `${r.id}: its points are its largest part`);
+      for (const k of ["capital", "culture", "religion", "state", "origin"]) if (r.attrs[k]) assert.ok(ids.has(r.attrs[k]), `${r.id}: ${k}=${r.attrs[k]} is on the map`);
+    }
+  }
+  const states = g.features.filter((f) => f.type === "state");
+  assert.ok(states.every((s) => s.attrs["full-name"] && s.attrs["form-name"] && s.attrs.capital), "states have full names, forms and capitals");
+  assert.ok(states.some((s) => s.parts && s.parts.length > 1), "a state in parts");
+});
+
+test("show: decides which generated kinds are drawn, and a feature's own display= wins", () => {
+  const plain = map("");
+  const g = generate(plain);
+  const hidden = (m: ReturnType<typeof map>, type: string) => withGenerated(m, g).features.filter((f) => f.type === type).map((f) => f.hidden);
+  assert.ok(hidden(plain, "state").every((h) => !h) && hidden(plain, "province").every((h) => h), "by default states are shown and provinces hidden");
+  const shown = map("", "show: provinces, towns\n");
+  assert.ok(hidden(shown, "province").every((h) => !h) && hidden(shown, "state").every((h) => h) && hidden(shown, "settlement").every((h) => !h), "show: lists what is drawn");
+  const one = map("overrides:\n  edit generated.province.1(display=inline)\n");
+  const p1 = withGenerated(one, g).features.find((f) => f.id === "generated.province.1");
+  assert.equal(p1?.hidden, false, "display=inline on one province shows it");
 });
 
 // --- #7: routes, development, religions and markers ---
@@ -291,8 +315,8 @@ test("routes and markers on a random world's map", () => {
   const g = generate(map(""));
   const roads = g.features.filter((f) => f.type === "road");
   const kinds = new Set(roads.map((r) => r.attrs.kind));
-  assert.ok(kinds.has("road") && kinds.has("path"), `road kinds: ${[...kinds].join(", ")}`);
+  assert.ok(kinds.has("road") && kinds.has("trail"), `road kinds: ${[...kinds].join(", ")}`);
   assert.ok(roads.every((r) => r.kind === "line" && r.points.length >= 4));
   const markers = g.features.filter((f) => f.type === "marker");
-  assert.ok(markers.length > 5 && markers.every((m) => m.label && m.attrs.text && ["pin", "star", "flag", "skull", "chest", "camp", "ruin", "tower"].includes(m.attrs.icon)), `${markers.length} markers with names, legends and icons`);
+  assert.ok(markers.length > 5 && markers.every((m) => m.label && m.attrs.text && MARKER_KINDS.includes(m.attrs.kind) && MARKER_ICONS.includes(m.attrs.icon)), `${markers.length} markers with names, legends, kinds and icons`);
 });

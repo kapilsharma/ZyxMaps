@@ -9,7 +9,8 @@ import { check } from "../src/engine/format/validator.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { generate, withGenerated } from "../src/engine/generate/pipeline.ts";
 import { toResult } from "../src/engine/generate/result.ts";
-import { lockProblems, lockedPath, readSnapshot, setLocked, snapshotText } from "../src/engine/lock.ts";
+import { lockProblems, lockedPath, readSnapshot, setLocked, setWorldLines, snapshotText } from "../src/engine/lock.ts";
+import { deleteGenerated, upsertOverride } from "../src/engine/format/edit.ts";
 
 const WORLD = `---
 zyxm: 0.1
@@ -50,17 +51,32 @@ test("the snapshot gives the same map, whatever the generator version", () => {
   assert.equal(readSnapshot("{}"), null); assert.equal(readSnapshot("not json"), null);
 });
 
-test("a locked map warns when its snapshot is missing, and for what was asked after locking", () => {
+test("a locked map warns only when its snapshot is missing: it is never generated again (ADR 0010)", () => {
   const locked = setLocked(WORLD, true); const m = model(locked);
   assert.deepEqual(lockProblems(model(WORLD), null, "x"), [], "an unlocked map has no lock problems");
   assert.deepEqual(lockProblems(m, null, "lockland.locked.json").map((p) => p.code), ["ZYXM039"]);
   const snap = readSnapshot(snapshotText(toResult(generate(m)), m))!;
-  assert.deepEqual(lockProblems(m, snap, "x"), [], "nothing new");
-  const more = locked.replace("generate settlement(count=12, kind=village)", "generate settlement(count=40, kind=village)\n  port is settlement(name=\"Port\", kind=port, on=home)");
-  const ps = lockProblems(model(more), snap, "x");
-  assert.deepEqual(ps.map((p) => p.code), ["ZYXM040", "ZYXM040"]);
-  assert.match(ps[0].message, /generate settlement\(count=40, kind=village\)/);
-  assert.match(ps[1].message, /`port`/);
+  const more = locked.replace("generate settlement(count=12, kind=village)", 'generate settlement(count=40, kind=village)\n  port is settlement(name="Port", kind=port, on=home)');
+  assert.deepEqual(lockProblems(model(more), snap, "x"), [], "nothing to warn about what was added after locking");
+});
+
+test("at lock, the world: section says what each random setting rolled; written values stay (ADR 0010)", () => {
+  const resolved = { type: "archipelago", "culture-set": "european", states: "17", towns: "auto" };
+  const plain = setWorldLines(WORLD, resolved);
+  assert.ok(plain.includes("---\n\nworld:\n  type: archipelago\n  culture-set: european\n  states: 17\n  towns: auto\n\nterrain is layer"), plain);
+  const asked = WORLD.replace("---\n\n", "---\n\nworld:\n  states: 9\n  type: random\n  later-key: 3\n\n");
+  const out = setWorldLines(asked, resolved);
+  assert.ok(out.includes("world:\n  type: archipelago\n  culture-set: european\n  states: 9\n  towns: auto\n  later-key: 3\n\nterrain"), out);
+  assert.equal(setWorldLines(out, resolved), out, "locking twice changes nothing");
+});
+
+test("overrides on a locked map are written without at= (ADR 0010)", () => {
+  const locked = setLocked(WORLD, true);
+  const t = upsertOverride(locked, "generated.settlement.3", [10, 20], [["name", '"Saltby"']]);
+  assert.ok(t.includes('edit generated.settlement.3(name="Saltby")'), t);
+  assert.ok(deleteGenerated(locked, "generated.marker.2", [5, 5]).includes("delete generated.marker.2\n"));
+  assert.ok(upsertOverride(WORLD, "generated.settlement.3", [10, 20], [["name", '"Saltby"']]).includes('at="10,20"'), "a map in step 1 still writes at=");
+  assert.deepEqual(check(t).problems.filter((p) => p.code === "ZYXM032"), [], "no warning for a missing at= on a locked map");
 });
 
 test("zyxm check and render read the lock", () => {

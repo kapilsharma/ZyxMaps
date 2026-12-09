@@ -35,11 +35,11 @@
    "dice": true,
    "seedBefore": 48213,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 511650,
-   "generated": 195,
-   "land": 5,
+   "seed": 621338,
+   "generated": 192,
+   "land": 7,
    "problems": [],
-   "inFile": "seed: 511650"
+   "inFile": "seed: 621338"
   },
   {
    "name": "Ctrl+Z brings the previous seed back",
@@ -48,11 +48,11 @@
   },
   {
    "name": "Lock generated map: a snapshot file; another seed in the text changes nothing generated",
-   "snapshot": 979489,
+   "snapshot": 979520,
    "line": true,
    "source": "locked",
    "same": true,
-   "seedRefused": "This map is locked. Unlock it first to try another seed.",
+   "seedRefused": "This map is locked, so it keeps its world. For another world, make a new map.",
    "problems": []
   },
   {
@@ -64,7 +64,7 @@
     "name": "Dorgentai"
    },
    "selected": "generated.settlement.53",
-   "override": "edit generated.settlement.53(at=\"906.8,333.3\", name=\"Hollow Ferry\")"
+   "override": "edit generated.settlement.53(name=\"Hollow Ferry\")"
   },
   {
    "name": "Brush (B): paint a new island in open sea",
@@ -109,7 +109,7 @@
      98
     ]
    ],
-   "override": "edit generated.landmass.2(at=\"2235.1,1343\", shift=\"245.9,98.3\")",
+   "override": "edit generated.landmass.2(shift=\"245.9,98.3\")",
    "problems": []
   },
   {
@@ -158,7 +158,7 @@
   {
    "name": "The city opens generated, inside the world's coast and rivers",
    "file": "Eldmoor/cities/capital.zyxm",
-   "seed": 848802,
+   "seed": 651046,
    "generated": 75,
    "land": 1,
    "problems": []
@@ -174,9 +174,10 @@
    ]
   },
   {
-   "name": "Unlock generated map: the line goes, and the map is generated from its text",
-   "line": false,
-   "source": "worker",
+   "name": "A locked world stays locked: no unlock command, and it shows its saved snapshot",
+   "line": true,
+   "noUnlock": true,
+   "source": "locked",
    "snapshotKept": true
   },
   {

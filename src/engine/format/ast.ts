@@ -12,8 +12,8 @@ export interface Attr { key: string; raw: string; pos: Pos; } // raw value text 
 /** One logical line of the body. */
 export interface Stmt {
   kind: "stmt";
-  /** "feature" (`[name is] type(...)`), "generate", "edit", "delete", "section" (`intent:` / `overrides:`), "text" (a quoted string in intent), "coords" */
-  form: "feature" | "generate" | "edit" | "delete" | "section" | "text" | "coords";
+  /** "feature" (`[name is] type(...)`), "generate", "edit", "delete", "section" (`intent:` / `overrides:`), "text" (a quoted string in intent), "coords", "entry" (`key: value`, in the `world:` section; the key in `name`, the value in `text`) */
+  form: "feature" | "generate" | "edit" | "delete" | "section" | "text" | "coords" | "entry";
   name?: string;          // feature name, or reference for edit/delete
   type?: string;          // feature type, or section keyword
   attrs: Attr[];

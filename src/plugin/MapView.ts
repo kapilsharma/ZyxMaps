@@ -11,7 +11,7 @@ import { buildModel, type MapModel } from "../engine/model/map.ts";
 import { GENERATOR_VERSION, INTENT_WORDS, generatesAt, readsIntent, templateFor, withGenerated } from "../engine/generate/pipeline.ts";
 import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import { CACHE_DIR, projectOf } from "../engine/project.ts";
-import { lockProblems, lockedPath, setLocked } from "../engine/lock.ts";
+import { lockProblems, lockedPath, setLocked, setWorldLines } from "../engine/lock.ts";
 import type { Generator } from "./generator.ts";
 import { MapEditor } from "./MapEditor.ts";
 import { generationText } from "../engine/generate/result.ts";
@@ -156,7 +156,7 @@ export class MapView extends TextFileView {
     this.noteIntent(authored);
     const adopted = this.adopted?.text === this.data ? this.adopted : null;
     if (adopted) this.model = adopted.model; // after a switch: what is on screen already
-    if (generatesAt(authored.level)) {
+    if (generatesAt(authored.level) && !authored.empty) { // generation: none, a map started empty, is never generated
       if (this.lastResult && !adopted) this.model = withGenerated(authored, this.lastResult);
       void this.generateFor(authored, this.problems.slice());
     } else { this.genSeq++; this.adopted = null; }
@@ -376,30 +376,26 @@ export class MapView extends TextFileView {
   private readCache(key: string, path = this.file?.path): Promise<GenResult | null> { return path ? this.service.readCache(key, path) : Promise.resolve(null); }
   private writeCache(key: string, res: GenResult, path = this.file?.path) { return path ? this.service.writeCache(key, res, path) : Promise.resolve(); }
 
-  /** Lock the map (ADR 0008): save what is generated now next to it, then add `generation: locked`. */
+  /** Lock the map (ADR 0008, 0009): save what is generated now next to it, then add `generation: locked`. There is no unlock. */
   async lock() {
     const file = this.file; if (!file || !this.model) return;
     const authored = buildModel(parse(this.data).doc);
-    if (!generatesAt(authored.level)) { new Notice("Only maps that are generated (world, region and city maps) can be locked."); return; }
+    if (!generatesAt(authored.level) || authored.empty) { new Notice("Only maps that are generated (world, region and city maps) can be locked; this one was started empty."); return; }
     if (authored.locked) { new Notice("This map is already locked."); return; }
     const key = cacheKey(generationText(this.data), GENERATOR_VERSION);
     const res = this.memCache.get(key) ?? (await this.readCache(key));
     if (!res) { new Notice("The map is still being generated. Lock it when it is done."); return; }
     await this.service.writeSnapshot(file.path, res, authored);
-    this.mapEditor.apply({ text: setLocked(this.data, true) });
+    // the world: section says what each random setting rolled (ADR 0010); Ctrl+Z undoes the lock as one edit
+    const locked = setLocked(this.data, true);
+    this.mapEditor.apply({ text: res.world ? setWorldLines(locked, res.world) : locked });
     new Notice(`Locked. The generated map is saved in ${lockedPath(file.name)}, next to the map: keep that file with it. Text changes and plugin updates no longer change what was generated.`, 12000);
-  }
-  /** Unlock: the map is generated from its text again. The snapshot stays until the next Lock, so Ctrl+Z locks it again as it was. */
-  unlock() {
-    if (!buildModel(parse(this.data).doc).locked) { new Notice("This map is not locked."); return; }
-    this.mapEditor.apply({ text: setLocked(this.data, false) });
-    new Notice("Unlocked: the map is generated from its text again, and may change. Ctrl+Z locks it again as it was.", 10000);
   }
   isLocked() { return /^generation:\s*locked\s*$/m.test(this.data.split(/^---\s*$/m)[1] ?? ""); }
 
   /** Forget the cached result and generate again. */
   async regenerate() {
-    if (this.model?.locked && this.file) { this.service.forgetSnapshot(this.file.path); this.rebuild(); new Notice("This map is locked: it shows its saved snapshot. Unlock it to generate it again."); return; }
+    if (this.model?.locked && this.file) { this.service.forgetSnapshot(this.file.path); this.rebuild(); new Notice("This map is locked: it shows its saved snapshot and is never generated again. For another world, make a new map."); return; }
     const key = cacheKey(generationText(this.data), GENERATOR_VERSION); this.memCache.delete(key);
     const p = this.cachePath(key); if (p && (await this.app.vault.adapter.exists(p.file))) await this.app.vault.adapter.remove(p.file);
     this.rebuild();
@@ -407,7 +403,7 @@ export class MapView extends TextFileView {
 
   /** A new random seed in the frontmatter: one line of the file changes, and the map is generated again. */
   newSeed() {
-    if (this.isLocked()) { new Notice("This map is locked. Unlock it first to try another seed."); return; }
+    if (this.isLocked()) { new Notice("This map is locked, so it keeps its world. For another world, make a new map."); return; }
     const seed = Math.floor(Math.random() * 1_000_000);
     if (!/^seed:\s*\S+/m.test(this.data)) { new Notice("This map has no seed line in its frontmatter."); return; }
     const text = this.data.replace(/^seed:\s*\S+/m, `seed: ${seed}`);

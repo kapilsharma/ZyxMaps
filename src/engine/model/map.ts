@@ -17,8 +17,10 @@ export interface Feature {
   section: Section;
   layer: string | null;
   kind: GeomKind;
-  /** Flat x,y list in map units. Areas are closed implicitly. */
+  /** Flat x,y list in map units. Areas are closed implicitly. An area in parts: its largest part. */
   points: number[];
+  /** An area in parts (ADR 0010, `|` between them in the file): every part, the largest first. */
+  parts?: number[][];
   /** 1 (always shown) to 5 (only close up). */
   rank: number;
   minZoom?: number;
@@ -52,6 +54,12 @@ export interface MapModel {
   name: string; level: string; seed: number;
   /** `generation: locked` (ADR 0008): the generated part comes from the map's snapshot file. */
   locked?: boolean; lockedLine?: number;
+  /** `generation: none` (ADR 0009): step 2, started empty; nothing is generated. */
+  empty?: boolean;
+  /** The `world:` section (ADR 0010): how a random world is generated, key to value as written. */
+  world: Record<string, string>;
+  /** `show:` in the frontmatter: the generated kinds drawn (states, towns…); undefined means the default list. */
+  show?: string[];
   /** `style:` in the frontmatter, a built-in style's name; the plugin fills in the project's default when it is not set. */
   style?: string;
   width: number; height: number; scale?: string;
@@ -83,10 +91,13 @@ const rect = (raw: string): [number, number, number, number] | undefined => {
 
 /** Default rank when the file gives none (zyxm-draft §11). */
 export function defaultRank(type: string, kind?: string): number {
-  if (type === "settlement") return ({ capital: 1, city: 2, port: 3, town: 3, fort: 4, village: 4, hamlet: 5 } as Record<string, number>)[kind ?? ""] ?? 3;
+  if (type === "settlement") return ({ capital: 1, city: 2, port: 3, town: 3, fort: 4, village: 4, hamlet: 5, monastery: 4, caravanserai: 4, "trading-post": 4 } as Record<string, number>)[kind ?? ""] ?? 3;
   if (type === "landmass") return kind === "tiny" ? 3 : kind === "small" ? 2 : 1; // small islands: names only closer in
   if (type === "sea") return 1;
   if (type === "district") return 2;
+  if (type === "state") return 1;
+  if (type === "province") return 4;
+  if (type === "culture" || type === "religion") return 2;
   if (type === "region") return kind === "empire" || kind === "kingdom" || kind === "realm" || kind === undefined ? 1 : 2;
   if (type === "border") return 3;
   if (type === "route") return 1; // a journey (O4) shows at every zoom, with its numbered stops
@@ -97,7 +108,7 @@ export function defaultRank(type: string, kind?: string): number {
   return 4;
 }
 
-function geomOf(type: string, s: Stmt): { kind: GeomKind; points: number[] } {
+function geomOf(type: string, s: Stmt): { kind: GeomKind; points: number[]; parts?: number[][] } {
   const spec = TYPES[type];
   const a = (k: string) => s.attrs.find((x) => x.key === k)?.raw;
   const x = a("x"), y = a("y");
@@ -105,11 +116,15 @@ function geomOf(type: string, s: Stmt): { kind: GeomKind; points: number[] } {
   let text = "";
   for (const c of s.children) if (c.kind === "stmt" && c.form === "coords") text += " " + c.text;
   const p = a("points"); if (p) text = unquote(p);
-  const pts: number[] = [];
+  const parts: number[][] = [[]];
   for (const tok of text.trim().split(/\s+/)) {
-    const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(tok); if (m) pts.push(+m[1], +m[2]);
+    if (tok === "|") { parts.push([]); continue; } // the next part of an area (ADR 0010)
+    const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(tok); if (m) parts[parts.length - 1].push(+m[1], +m[2]);
   }
-  if (!pts.length || !spec) return { kind: "none", points: [] };
+  const rings = parts.filter((p) => p.length);
+  if (!rings.length || !spec) return { kind: "none", points: [] };
+  if (spec.geom === 3 && rings.length > 1) { rings.sort((a, b) => b.length - a.length); return { kind: "area", points: rings[0], parts: rings }; }
+  const pts = rings.flat();
   return { kind: spec.geom === 3 ? "area" : spec.geom === 2 ? "line" : spec.geom === 1 ? "points" : pts.length === 2 ? "point" : "line", points: pts };
 }
 
@@ -123,10 +138,12 @@ export function buildModel(doc: ZyxmDoc): MapModel {
     width: size ? +size[1] : 1000, height: size ? +size[2] : 1000, scale: fm.get("scale"),
     parent: fm.has("parent") ? linkTarget(fm.get("parent")!) : undefined,
     area: fm.has("area") ? rect(fm.get("area")!) : undefined,
-    intent: [], layers: [], features: [], submaps: [], generate: [], pendingOverrides: [],
+    intent: [], layers: [], features: [], submaps: [], generate: [], pendingOverrides: [], world: {},
   };
   const lockEntry = doc.front?.find((f) => f.kind === "entry" && f.key === "generation");
   if (lockEntry && lockEntry.kind === "entry" && lockEntry.value.trim() === "locked") { m.locked = true; m.lockedLine = lockEntry.pos.line; }
+  if (lockEntry && lockEntry.kind === "entry" && lockEntry.value.trim() === "none") m.empty = true;
+  if (fm.has("show")) m.show = fm.get("show")!.split(",").map((x) => x.trim()).filter(Boolean);
   const byId = new Map<string, Feature>();
   const add = (s: Stmt, section: Section, layer: Layer | null, prefix: string) => {
     const type = s.type!; if (!TYPES[type] || type === "layer" || type === "submap") return;
@@ -137,7 +154,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
     const f: Feature = {
       id: s.name ? prefix + s.name : `${type}@${s.pos.line}`,
       type, label: type === "label" ? (positional ? unquote(positional.raw) : "") : attrs.name ?? "",
-      section, layer: layer?.name ?? null, kind: g.kind, points: g.points,
+      section, layer: layer?.name ?? null, kind: g.kind, points: g.points, ...(g.parts ? { parts: g.parts } : {}),
       rank: attrs.rank && /^\d$/.test(attrs.rank) ? +attrs.rank : defaultRank(type, type === "landmass" && !attrs.name ? attrs.size : attrs.kind), // islands named in the file stay rank 1
       minZoom: attrs["min-zoom"] !== undefined ? +attrs["min-zoom"] : undefined,
       note: attrs.note ? linkTarget(`${attrs.note}`) ?? undefined : undefined,
@@ -152,6 +169,7 @@ export function buildModel(doc: ZyxmDoc): MapModel {
       if (n.form === "text" && section === "top") continue;
       if (n.form === "section" && n.type === "intent") { for (const c of n.children) if (c.kind === "stmt" && c.form === "text") m.intent.push(unquote(c.text!)); continue; }
       if (n.form === "section" && n.type === "overrides") continue; // applied below
+      if (n.form === "section" && n.type === "world") { for (const c of n.children) if (c.kind === "stmt" && c.form === "entry") m.world[c.name!] = c.text!.trim(); continue; }
       if (n.type === "layer" && n.form === "feature") {
         const attrs = Object.fromEntries(n.attrs.map((a) => [a.key, unquote(a.raw)]));
         const l: Layer = { name: n.name ?? `layer@${n.pos.line}`, hidden: attrs.display === "none", locked: attrs.locked === "yes" };
@@ -194,7 +212,7 @@ export function applyEdit(f: Feature, o: Stmt) {
     // a new array: never change points that may be shared with a cached generation result
     if (a.key === "x" || a.key === "y") { if (f.kind === "point") { const p = f.points.slice(); p[a.key === "x" ? 0 : 1] = +v; f.points = p; } }
   }
-  const g = geomOf(f.type, o); if (g.kind !== "none" && g.kind !== "point") { f.points = g.points; f.kind = g.kind; }
+  const g = geomOf(f.type, o); if (g.kind !== "none" && g.kind !== "point") { f.points = g.points; f.kind = g.kind; if (g.parts) f.parts = g.parts; else delete f.parts; }
 }
 
 /** Where a feature's label goes: a point inside an area, the middle of a line, or the point itself. */

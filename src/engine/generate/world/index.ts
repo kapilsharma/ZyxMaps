@@ -31,6 +31,8 @@ import { Development } from "./development.ts";
 import { Religions } from "./religions.ts";
 import { Markers } from "./markers.ts";
 import { toEngine, type EngineWorld } from "./adapter.ts";
+import { applySettings, worldLines, type WorldSettings } from "./settings.ts";
+export { readWorldSettings, type WorldSettings } from "./settings.ts";
 
 export { heightmapTemplates } from "./templates.ts";
 
@@ -103,8 +105,9 @@ export function politicalOptions(random: Random, cultures: WorldOptionsCultures)
  * before burgsSpecify and route names after it — and markers. Each step has its own
  * seeded random function (ADR 0005).
  */
-export function generateWorld(width: number, height: number, cells: number, seed: number, type?: string): { world: World; type: string; engine: EngineWorld } {
-  const { grid, type: template } = worldHeights(width, height, cells, seed, type);
+export function generateWorld(width: number, height: number, cells: number, seed: number, typeOrSettings?: string | WorldSettings): { world: World; type: string; engine: EngineWorld; settings: Record<string, string> } {
+  const settings: WorldSettings = typeof typeOrSettings === "string" ? { type: typeOrSettings } : typeOrSettings ?? {};
+  const { grid, type: template } = worldHeights(width, height, cells, seed, settings.type);
   const random = (step: string) => randomFor(seed, step);
   const n = grid.cells.i.length;
   const wgrid = grid as WorldGrid;
@@ -123,10 +126,15 @@ export function generateWorld(width: number, height: number, cells: number, seed
     pack: { cells: undefined as never, vertices: { p: [], v: [], c: [] }, features: [], rivers: [], cultures: [], burgs: [], states: [], provinces: [], routes: [], religions: [], markers: [] },
     random,
   };
+  applySettings(w.options, settings); // the map's world: lines over Azgaar's rolls (ADR 0010)
   Features.markupGrid(w);
   Grid.addDeepDepressionLakes(w);
   Grid.openNearSeaLakes(w);
   Coordinates.generate(w, random("coordinates"));
+  if (settings.globe) { // a globe the world: section sets
+    [w.options.geography.mapSize, w.options.geography.latitude, w.options.geography.longitude] = settings.globe;
+    Coordinates.calculate(w.options);
+  }
   Temperature.generate(w);
   Precipitation.generate(w, random("precipitation"));
   Pack.generate(w);
@@ -154,5 +162,5 @@ export function generateWorld(width: number, height: number, cells: number, seed
   States.defineStateForms(w, random("state-forms"));
   Provinces.generate(w, random("provinces"));
   Markers.generate(w, random("markers"));
-  return { world: w, type: template, engine: toEngine(w) };
+  return { world: w, type: template, engine: toEngine(w), settings: worldLines(w.options) };
 }

@@ -6,7 +6,7 @@ import { Application, BitmapFont, BitmapText, BlurFilter, Container, Graphics, R
 import type { MapModel, Feature } from "../engine/model/map.ts";
 import { labelPoint } from "../engine/model/map.ts";
 import { outlineRuns } from "../engine/geometry/polygon.ts";
-import { BORDER_COLOR, borderDash, regionColor, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, riverDrawWidths, lineDrawWidth, cellColor, isTown, styleNamed, type Style } from "../engine/style.ts";
+import { BORDER_COLOR, borderDash, regionColor, REALM_TYPES, realmDash, areaParts, AREA_ORDER, LINE_ORDER, areaFill, labelScale, lineColor, mountainMarks, riverDrawWidths, lineDrawWidth, cellColor, isTown, styleNamed, type Style } from "../engine/style.ts";
 import { dashed, taperPolygon } from "../engine/geometry/line.ts";
 import { placeAlong } from "../engine/geometry/textpath.ts";
 import { stopsOf } from "../engine/journey.ts";
@@ -115,9 +115,9 @@ export class PixiRenderer implements MapRenderer {
       const fill = new Graphics(), edge = new Graphics(); let edges = false;
       if (t === "landmass" && s.ripples.length) this.world.addChild(this.ripples(s, fs.flatMap((f) => outlineRuns(f.points, m.width, m.height)), px));
       for (const f of fs) {
-        if (t === "region") { // a tint and a dashed edge (D5)
-          const c = hex(regionColor(f)); fill.poly(f.points, true).fill({ color: c, alpha: 0.16 });
-          const [on, off] = borderDash(f.attrs.kind ?? "regional"); for (const d of dashed(f.points, true, on * px, off * px)) edge.poly(d, false);
+        if (REALM_TYPES.has(t)) { // a tint and a dashed edge (D5), on every part of the area (ADR 0010)
+          const c = hex(regionColor(f)); const [on, off] = realmDash(f);
+          for (const part of areaParts(f)) { fill.poly(part, true).fill({ color: c, alpha: 0.16 }); for (const d of dashed(part, true, on * px, off * px)) edge.poly(d, false); }
           edge.stroke({ width: 1.6 * px, color: c, alpha: 0.9, cap: "round" }); continue;
         }
         fill.poly(f.points, true).fill({ color: hex(areaFill(s, t, f.attrs.kind)), alpha: t === "forest" ? s.forestAlpha : 1 });
@@ -159,7 +159,7 @@ export class PixiRenderer implements MapRenderer {
         this.addItem(spr, f, f.points[0], f.points[1], 0, false);
       }
       if (f.label && f.type !== "building") {
-        const area = f.type === "landmass" || f.type === "sea" || f.type === "region";
+        const area = f.type === "landmass" || f.type === "sea" || REALM_TYPES.has(f.type);
         const size = f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1];
         const font = this.font(Math.round(size), area ? "italic" : f.rank === 1 ? "bold" : "normal", f.type === "sea" ? s.seaLabel : s.label, f.label);
         const curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;

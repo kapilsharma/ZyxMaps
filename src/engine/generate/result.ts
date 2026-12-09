@@ -13,10 +13,12 @@ export interface GenResult {
   timings: Record<string, number>;
   /** The world type of a random world (ADR 0009). */
   worldType?: string;
+  /** A random world's options as `world:` lines, each `random` resolved (ADR 0010). */
+  world?: Record<string, string>;
 }
 
 export function toResult(g: Generated): GenResult {
-  return { version: g.version, features: g.features, filled: g.filled, names: g.names, terrain: g.terrain, timings: g.timings, ...(g.worldType ? { worldType: g.worldType } : {}) };
+  return { version: g.version, features: g.features, filled: g.filled, names: g.names, terrain: g.terrain, timings: g.timings, ...(g.worldType ? { worldType: g.worldType } : {}), ...(g.world ? { world: g.world } : {}) };
 }
 
 /** Cache key: the file text and the generator version. Any change to the text regenerates. */
@@ -29,7 +31,7 @@ const f32 = (a: Float32Array) => Array.from(a, (v) => Math.round(v * 100) / 100)
 
 export function serializeResult(r: GenResult): string {
   return JSON.stringify({
-    zyxmCache: 1, version: r.version, timings: r.timings, ...(r.worldType ? { worldType: r.worldType } : {}), features: r.features,
+    zyxmCache: 1, version: r.version, timings: r.timings, ...(r.worldType ? { worldType: r.worldType } : {}), ...(r.world ? { world: r.world } : {}), features: r.features,
     filled: [...r.filled], names: [...r.names],
     terrain: { starts: Array.from(r.terrain.starts), polys: f32(r.terrain.polys), height: f32(r.terrain.height), biome: r.terrain.biome ? Array.from(r.terrain.biome) : null, spacing: r.terrain.spacing },
   });
@@ -42,7 +44,7 @@ export function deserializeResult(text: string, version: string): GenResult | nu
   if (j.zyxmCache !== 1 || j.version !== version) return null;
   const t = j.terrain as Record<string, number[] | number | null>;
   return {
-    version, timings: j.timings as Record<string, number>, ...(typeof j.worldType === "string" ? { worldType: j.worldType } : {}), features: j.features as Feature[],
+    version, timings: j.timings as Record<string, number>, ...(typeof j.worldType === "string" ? { worldType: j.worldType } : {}), ...(j.world && typeof j.world === "object" ? { world: j.world as Record<string, string> } : {}), features: j.features as Feature[],
     filled: new Map(j.filled as [string, Filled][]), names: new Map(j.names as [string, { name: string; culture: string }][]),
     terrain: { starts: Int32Array.from(t.starts as number[]), polys: Float32Array.from(t.polys as number[]), height: Float32Array.from(t.height as number[]), biome: t.biome ? Uint8Array.from(t.biome as number[]) : undefined, spacing: t.spacing as number },
   };
@@ -60,6 +62,7 @@ export function generationText(text: string): string {
     const ind = l.length - l.trimStart().length;
     if (!l.trim()) continue; // blank lines never change what is generated
     if (/^overrides:\s*(#.*)?$/.test(l)) { inOverrides = true; continue; } // nor does the section header
+    if (/^show:/.test(l)) continue; // nor does which kinds are shown (ADR 0010): that is applied after generation
     if (inOverrides && ind === 0) inOverrides = false;
     if (skipDeeper >= 0) { if (ind > skipDeeper) continue; skipDeeper = -1; }
     if (inOverrides && /^\s+(edit|delete)\s+generated\./.test(l)) { skipDeeper = ind; continue; }

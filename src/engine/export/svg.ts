@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { labelScale, BORDER_COLOR, borderDash, regionColor, styleNamed, cellColor, isTown, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../style.ts";
+import { labelScale, BORDER_COLOR, borderDash, regionColor, styleNamed, cellColor, isTown, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, REALM_TYPES, realmDash, areaParts, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";
 import { stopsOf } from "../journey.ts";
@@ -44,7 +44,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
     if (t === "landmass" && s.ripples.length) out.push(ripplesSvg(s, fs.flatMap((f) => outlineRuns(f.points, W, H)), px));
     out.push(`<g id="${t}">`);
     for (const f of fs) {
-      if (t === "region") { const c = regionColor(f), [on, off] = borderDash(f.attrs.kind ?? "regional"); out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${c}" fill-opacity="0.16" stroke="${c}" stroke-width="${n(1.6 * px)}" stroke-dasharray="${n(on * px)} ${n(off * px)}"/>`); continue; }
+      if (REALM_TYPES.has(t)) { const c = regionColor(f), [on, off] = realmDash(f); out.push(`<path data-id="${esc(f.id)}" d="${areaParts(f).map((p) => `M${pts(p)}Z`).join("")}" fill="${c}" fill-opacity="0.16" fill-rule="evenodd" stroke="${c}" stroke-width="${n(1.6 * px)}" stroke-dasharray="${n(on * px)} ${n(off * px)}"/>`); continue; }
       out.push(`<polygon data-id="${esc(f.id)}" points="${pts(f.points)}" fill="${areaFill(s, t, f.attrs.kind)}"${t === "forest" ? ` fill-opacity="${s.forestAlpha}"` : ""}/>`);
       if (t === "landmass" || (t === "sea" && f.attrs.kind === "lake")) for (const r of outlineRuns(f.points, W, H)) out.push(`<polyline points="${pts(r)}" fill="none" stroke="${s.coast}" stroke-width="${n(s.coastPx * px)}" stroke-linejoin="round"/>`);
     }
@@ -97,7 +97,7 @@ export function renderSvg(m: MapModel, o: SvgOptions = {}): string {
   const labels: string[] = []; const curves: string[] = [];
   for (const f of m.features) {
     if (f.hidden || !f.label || !shown(f) || f.type === "building" || !inArea(f)) continue;
-    const area = f.type === "landmass" || f.type === "sea" || f.type === "region";
+    const area = f.type === "landmass" || f.type === "sea" || REALM_TYPES.has(f.type);
     const size = (f.type === "label" && f.attrs.size ? +f.attrs.size : area ? s.areaLabelPx : s.labelPx[f.rank - 1]) * pxL;
     let curve = f.type === "label" ? (f.kind === "line" ? f.points : f.attrs.along ? m.features.find((g) => g.id === f.attrs.along && g.kind === "line")?.points : undefined) : undefined;
     if (curve && curve.length >= 4) { // along a curve (D6), read left to right
