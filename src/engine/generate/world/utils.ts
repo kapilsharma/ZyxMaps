@@ -107,3 +107,98 @@ export const leastIndex = <T>(values: readonly T[], compare: (a: T, b: T) => num
   for (let i = 1; i < values.length; i++) if (compare(values[i], values[best]) < 0) best = i;
   return best;
 };
+
+// ---- more of Azgaar's helpers, for the physical steps (#4)
+
+/** A random number from a normal distribution, clamped and rounded (Azgaar's `gauss`, with d3's
+ * `randomNormal`: the Marsaglia polar method, written out here). */
+export const gauss = (random: Random, expected = 100, deviation = 30, min = 0, max = 300, round = 0) => {
+  let x: number, y: number, r: number;
+  do {
+    x = random() * 2 - 1;
+    y = random() * 2 - 1;
+    r = x * x + y * y;
+  } while (!r || r > 1);
+  return rn(minmax(expected + deviation * y * Math.sqrt((-2 * Math.log(r)) / r), min, max), round);
+};
+
+/** Normalize a number within a range to 0–1. */
+export const normalize = (val: number, min: number, max: number) => minmax((val - min) / (max - min), 0, 1);
+
+/** Linear interpolation. */
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export const unique = <T>(array: T[]): T[] => [...new Set(array)];
+
+export const TYPED_ARRAY_MAX = { INT8: 127, UINT8: 255, UINT16: 65535, UINT32: 4294967295 };
+
+/** The sum of the values (d3's `sum`). */
+export const sum = (values: ArrayLike<number>): number => {
+  let s = 0;
+  for (let i = 0; i < values.length; i++) s += values[i];
+  return s;
+};
+
+/** The least value, optionally of an accessor (d3's `min`); undefined for no values. */
+export const min = <T>(values: readonly T[], accessor?: (v: T) => number): number | undefined => {
+  let m: number | undefined;
+  for (const v of values) {
+    const n = accessor ? accessor(v) : (v as unknown as number);
+    if (n != null && n === n && (m === undefined || n < m)) m = n;
+  }
+  return m;
+};
+
+/** The signed area of a polygon (d3's `polygonArea`). */
+export const polygonArea = (polygon: Point[]): number => {
+  let i = -1;
+  const n = polygon.length;
+  let a: Point;
+  let b = polygon[n - 1];
+  let area = 0;
+  while (++i < n) {
+    a = b;
+    b = polygon[i];
+    area += a[1] * b[0] - a[0] * b[1];
+  }
+  return area / 2;
+};
+
+/** Squared distance between two points. */
+export const distanceSquared = ([x1, y1]: Point, [x2, y2]: Point) => (x1 - x2) ** 2 + (y1 - y2) ** 2;
+
+/** A polygon clipped to the map rectangle (Azgaar's `clipPoly`, with Sutherland–Hodgman clipping as in
+ * lineclip's `clipPolygon`, by Vladimir Agafonkin, ISC). */
+export const clipPoly = (points: Point[], width: number, height: number): Point[] => {
+  if (points.length < 2) return points;
+  const bbox = [0, 0, width, height];
+  const bitCode = (p: Point) => {
+    let code = 0;
+    if (p[0] < bbox[0]) code |= 1;
+    else if (p[0] > bbox[2]) code |= 2;
+    if (p[1] < bbox[1]) code |= 4;
+    else if (p[1] > bbox[3]) code |= 8;
+    return code;
+  };
+  const intersect = (a: Point, b: Point, edge: number): Point =>
+    edge & 8 ? [a[0] + ((b[0] - a[0]) * (bbox[3] - a[1])) / (b[1] - a[1]), bbox[3]]
+      : edge & 4 ? [a[0] + ((b[0] - a[0]) * (bbox[1] - a[1])) / (b[1] - a[1]), bbox[1]]
+        : edge & 2 ? [bbox[2], a[1] + ((b[1] - a[1]) * (bbox[2] - a[0])) / (b[0] - a[0])]
+          : [bbox[0], a[1] + ((b[1] - a[1]) * (bbox[0] - a[0])) / (b[0] - a[0])];
+  let result: Point[] = [];
+  for (let edge = 1; edge <= 8; edge *= 2) {
+    result = [];
+    let prev = points[points.length - 1];
+    let prevInside = !(bitCode(prev) & edge);
+    for (const p of points) {
+      const inside = !(bitCode(p) & edge);
+      if (inside !== prevInside) result.push(intersect(prev, p, edge));
+      if (inside) result.push(p);
+      prev = p;
+      prevInside = inside;
+    }
+    points = result;
+    if (!points.length) break;
+  }
+  return result;
+};

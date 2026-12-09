@@ -81,3 +81,62 @@ test("a random world through the whole pipeline: its type is in the result and t
   assert.equal(back.worldType, "archipelago");
   assert.equal(generate(m).worldType, worldTypeFor(11), "by default the seed picks it");
 });
+
+// ---- the physical steps (#4): features and lakes, climate, the packed graph, rivers, biomes
+import { generateWorld } from "../src/engine/generate/world/index.ts";
+import { cellPolygon } from "../src/engine/generate/graph.ts";
+
+test("physical world: Math.random is never used, and the same seed gives the same world", () => {
+  const real = Math.random;
+  Math.random = () => { throw new Error("Math.random was called"); };
+  let a, b;
+  try { a = generateWorld(4096, 2048, 10000, 21, "continents"); b = generateWorld(4096, 2048, 10000, 21, "continents"); } finally { Math.random = real; }
+  assert.deepEqual(a.engine.h, b.engine.h);
+  assert.deepEqual(a.engine.water.rivers.map((r) => r.points), b.engine.water.rivers.map((r) => r.points));
+  assert.deepEqual(a.world.options.climate, b.world.options.climate);
+});
+
+test("physical world: every type gets land outlines, lakes, rivers and biomes that make sense", () => {
+  for (const t of WORLD_TYPES) {
+    const { world: w, engine: e } = generateWorld(4096, 2048, 10000, 5, t);
+    const { cells, features } = w.pack;
+    assert.ok(e.lands.length > 0, `${t}: land`);
+    // every pack cell belongs to a feature of its kind
+    for (let i = 0; i < cells.i.length; i++) {
+      const f = features[cells.f[i]];
+      assert.ok(f && (f.land === cells.h[i] >= 20), `${t}: cell ${i} in a feature of its kind`);
+    }
+    // rivers: at least a few, each widening from source to mouth, flowing through neighbouring cells
+    assert.ok(e.water.rivers.length >= 5, `${t}: rivers (${e.water.rivers.length})`);
+    for (const r of w.pack.rivers) {
+      const land = r.cells.filter((c) => c >= 0);
+      // a river steps to a neighbouring cell, except through a lake, which it leaves from its outlet (as in Azgaar's)
+      for (let k = 1; k < land.length; k++) assert.ok(cells.c[land[k - 1]].includes(land[k]) || cells.h[land[k - 1]] < 20 || cells.h[land[k]] < 20, `${t}: river ${r.i} steps to a neighbour`);
+      assert.ok(r.discharge > 0, `${t}: river ${r.i} carries water`);
+    }
+    for (const r of e.water.rivers) assert.ok(r.widths[r.widths.length - 1] >= r.widths[0], `${t}: a river is no narrower at its mouth`);
+    // biomes: water on water, glaciers only where it is freezing
+    for (let i = 0; i < cells.i.length; i++) {
+      if (cells.h[i] < 20) assert.equal(cells.biome[i], 0, `${t}: marine biome on water`);
+      if (cells.biome[i] === 11) assert.ok(w.grid.cells.temp[cells.g[i]] < -5, `${t}: a glacier is freezing`);
+    }
+    // the packed graph as our cell graph: every polygon turned the same way, as our coast tracing needs
+    for (let i = 0; i < e.graph.n; i += 37) {
+      const p = cellPolygon(e.graph, i); let a = 0;
+      for (let k = 0; k < p.length; k += 2) { const j = (k + 2) % p.length; a += p[k] * p[j + 1] - p[j] * p[k + 1]; }
+      assert.ok(a > 0, `${t}: cell ${i} runs the same way as ours`);
+    }
+  }
+});
+
+test("physical world: colder toward the poles and up high, as Azgaar's temperature model has it", () => {
+  const { world: w } = generateWorld(4096, 2048, 10000, 8, "pangea");
+  const { temp, h } = w.grid.cells; const { cellsX, cellsY } = w.grid;
+  const rowMean = (row: number) => { let s = 0, n = 0; for (let x = 0; x < cellsX; x++) { const i = row * cellsX + x; if (h[i] < 20) { s += temp[i]; n++; } } return n ? s / n : NaN; };
+  const lat = (row: number) => w.options.geography.coordinates.latN - (row / cellsY) * w.options.geography.coordinates.latT;
+  const equatorRow = Math.max(0, Math.min(cellsY - 1, Math.round(((w.options.geography.coordinates.latN - 0) / w.options.geography.coordinates.latT) * cellsY)));
+  const poleRow = Math.abs(lat(0)) > Math.abs(lat(cellsY - 1)) ? 0 : cellsY - 1;
+  if (Math.abs(lat(poleRow)) > 30) assert.ok(rowMean(poleRow) < rowMean(equatorRow), "the pole side is colder at sea level");
+  let high = -1; for (let i = 0; i < h.length; i++) if (high < 0 || h[i] > h[high]) high = i;
+  const row = Math.floor(high / cellsX); assert.ok(temp[high] <= rowMean(row), "the highest peak is no warmer than the sea on its row");
+});

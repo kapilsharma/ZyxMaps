@@ -20,9 +20,9 @@ import { biomes as computeBiomes, BIOMES, BIOME, FOREST_KIND, forestKindOf, type
 import { chaikinOpen, distanceToLine } from "../geometry/line.ts";
 import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
-import { worldHeights } from "./world/index.ts";
+import { generateWorld } from "./world/index.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.5.0";
+export const GENERATOR_VERSION = "zyx-gen 0.6.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -234,48 +234,55 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   const lap = (name: string, i: number) => { const now = performance.now(); timings[name] = now - t; t = now; opts.onProgress?.(name, i + 1, steps.length); };
   const seed = m.seed;
   const cells = opts.cells ?? (m.level === "world" ? 10000 : m.level === "region" ? 8000 : 4000);
-  // a map that asks for no land of its own is a random world (ADR 0009): Azgaar's grid and heightmap,
-  // with a world type picked from the seed
-  const world = isRandomWorld(m) ? worldHeights(m.width, m.height, cells, seed, opts.worldType) : null;
-  const g = world ? world.grid.graph : buildGraph(m.width, m.height, cells, randomFor(seed, "graph"));
+  // a map that asks for no land of its own is a random world (ADR 0009): Azgaar's world types and
+  // physical steps (land, lakes, climate, rivers, biomes), with a world type picked from the seed
+  const world = isRandomWorld(m) ? generateWorld(m.width, m.height, cells, seed, opts.worldType) : null;
+  const g = world ? world.engine.graph : buildGraph(m.width, m.height, cells, randomFor(seed, "graph"));
   lap("graph", 0);
   const h = new Float32Array(g.n);
   const { inside, seeds, handDrawn } = world ? { inside: new Uint8Array(g.n), seeds: new Map<string, number>(), handDrawn: false } : generateTerrain(m, g, seed, randomFor(seed, "terrain"), h);
-  if (world) h.set(world.heights);
+  if (world) h.set(world.engine.h);
   // no land at the map edge, except in a random world, whose types (an inland sea, a desert) need land there, as in Azgaar's
   if (!world) for (let i = 0; i < g.n; i++) if (g.border[i] && !inside[i]) h[i] = Math.min(h[i], SEA_LEVEL - 5);
   separateRequests(g, h, seeds, inside);
   lap("terrain", 1);
-  // coasts: generated land (not drawn), with enclosed water filled; lakes separately
-  const water = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) water[i] = h[i] < SEA_LEVEL ? 1 : 0;
-  const wc = components(g, water);
-  const ocean = new Uint8Array(wc.count); for (let i = 0; i < g.n; i++) if (water[i] && g.border[i]) ocean[wc.id[i]] = 1;
-  const genLand = new Uint8Array(g.n); const lake = new Uint8Array(g.n);
-  for (let i = 0; i < g.n; i++) {
-    if (inside[i]) continue;
-    if (!water[i]) genLand[i] = 1;
-    else if (!ocean[wc.id[i]]) { genLand[i] = 1; lake[i] = 1; } // enclosed water: part of the land outline, drawn as a lake
-  }
   const features: Feature[] = []; const filled = new Map<string, Filled>();
   const landCells = new Map<string, number[]>(); // land cells of each requested or drawn landmass, by feature id
-  const lc = components(g, genLand);
-  const compOfRequest = new Map<number, string>();
-  for (const [id, cell] of seeds) if (genLand[cell]) compOfRequest.set(lc.id[cell], id);
-  for (let k = 0; k < lc.count; k++) {
-    const mask = new Uint8Array(g.n); let first = -1;
-    for (let i = 0; i < g.n; i++) if (lc.id[i] === k) { mask[i] = 1; if (first < 0) first = i; }
-    const rings = maskRings(g, mask);
-    if (!rings.length) continue;
-    rings.sort((a, b) => b.length - a.length);
-    const req = compOfRequest.get(k);
-    if (req) { filled.set(req, { kind: "area", points: rings[0] }); const cs: number[] = []; for (let i = 0; i < g.n; i++) if (mask[i] && !lake[i]) cs.push(i); landCells.set(req, cs); continue; }
-    features.push(genFeature("landmass", features.filter((f) => f.type === "landmass").length + 1, rings[0], { size: rings[0].length > 400 ? "large" : "small" }));
-  }
-  const lakeComp = components(g, lake);
-  for (let k = 0; k < lakeComp.count; k++) {
-    const mask = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) if (lakeComp.id[i] === k) mask[i] = 1;
-    const rings = maskRings(g, mask, 2); if (!rings.length) continue;
-    features.push(genFeature("sea", features.filter((f) => f.type === "sea").length + 1, rings[0], { kind: "lake" }));
+  if (world) {
+    // Azgaar's islands and lakes (features-generator.ts), as landmass and lake features
+    const SIZE_OF: Record<string, string> = { continent: "large", island: "small", isle: "tiny", lake_island: "tiny" };
+    for (const o of world.engine.lands) features.push(genFeature("landmass", features.filter((f) => f.type === "landmass").length + 1, o.points, { size: SIZE_OF[o.subtype] ?? "small" }));
+    for (const o of world.engine.lakes) features.push(genFeature("sea", features.filter((f) => f.type === "sea").length + 1, o.points, { kind: "lake" }));
+  } else {
+    // coasts: generated land (not drawn), with enclosed water filled; lakes separately
+    const water = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) water[i] = h[i] < SEA_LEVEL ? 1 : 0;
+    const wc = components(g, water);
+    const ocean = new Uint8Array(wc.count); for (let i = 0; i < g.n; i++) if (water[i] && g.border[i]) ocean[wc.id[i]] = 1;
+    const genLand = new Uint8Array(g.n); const lake = new Uint8Array(g.n);
+    for (let i = 0; i < g.n; i++) {
+      if (inside[i]) continue;
+      if (!water[i]) genLand[i] = 1;
+      else if (!ocean[wc.id[i]]) { genLand[i] = 1; lake[i] = 1; } // enclosed water: part of the land outline, drawn as a lake
+    }
+    const lc = components(g, genLand);
+    const compOfRequest = new Map<number, string>();
+    for (const [id, cell] of seeds) if (genLand[cell]) compOfRequest.set(lc.id[cell], id);
+    for (let k = 0; k < lc.count; k++) {
+      const mask = new Uint8Array(g.n); let first = -1;
+      for (let i = 0; i < g.n; i++) if (lc.id[i] === k) { mask[i] = 1; if (first < 0) first = i; }
+      const rings = maskRings(g, mask);
+      if (!rings.length) continue;
+      rings.sort((a, b) => b.length - a.length);
+      const req = compOfRequest.get(k);
+      if (req) { filled.set(req, { kind: "area", points: rings[0] }); const cs: number[] = []; for (let i = 0; i < g.n; i++) if (mask[i] && !lake[i]) cs.push(i); landCells.set(req, cs); continue; }
+      features.push(genFeature("landmass", features.filter((f) => f.type === "landmass").length + 1, rings[0], { size: rings[0].length > 400 ? "large" : "small" }));
+    }
+    const lakeComp = components(g, lake);
+    for (let k = 0; k < lakeComp.count; k++) {
+      const mask = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) if (lakeComp.id[i] === k) mask[i] = 1;
+      const rings = maskRings(g, mask, 2); if (!rings.length) continue;
+      features.push(genFeature("sea", features.filter((f) => f.type === "sea").length + 1, rings[0], { kind: "lake" }));
+    }
   }
   lap("coasts", 2);
   for (const f of m.features) if (f.type === "landmass" && f.kind === "area") { const cs: number[] = []; for (let i = 0; i < g.n; i++) if (inside[i] && pointInPolygon(g.x[i], g.y[i], f.points)) cs.push(i); landCells.set(f.id, cs); }
@@ -293,7 +300,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   }
   lap("ranges", 3);
 
-  const cl = climate(g, h);
+  const cl = world ? world.engine.climate : climate(g, h);
   lap("climate", 4);
 
   // rivers: hand-drawn ones are carved in, so generated tributaries flow into them
@@ -326,7 +333,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     }
   }
   const genRivers = m.generate.find((x) => x.type === "river");
-  const w = computeWater(g, h, cl.prec, { drawnRiver, maxRivers: genRivers?.attrs.count ? Number(genRivers.attrs.count) : undefined });
+  const w = world ? world.engine.water : computeWater(g, h, cl.prec, { drawnRiver, maxRivers: genRivers?.attrs.count ? Number(genRivers.attrs.count) : undefined });
   const rivers = [...w.rivers].sort((x, y) => y.flow - x.flow);
   // named rivers without points take the best matching generated river (G7)
   for (const f of m.features.filter((x) => x.type === "river" && x.kind === "none")) {
@@ -344,7 +351,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     if (best >= 0) { const r = rivers.splice(best, 1)[0]; filled.set(f.id, { kind: "line", points: r.points, widths: r.widths }); }
   }
   rivers.forEach((r, k) => features.push({ ...genFeature("river", k + 1, r.points, {}), kind: "line", rank: r.flow >= 8 ? 2 : r.flow >= 3 ? 3 : 4, widths: r.widths }));
-  const lakesFromRivers = components(g, w.lake);
+  const lakesFromRivers = components(g, world ? new Uint8Array(g.n) : w.lake); // a random world's lakes are features already
   for (let k = 0; k < lakesFromRivers.count; k++) {
     const mask = new Uint8Array(g.n); for (let i = 0; i < g.n; i++) if (lakesFromRivers.id[i] === k) mask[i] = 1;
     const rings = maskRings(g, mask, 2); if (!rings.length) continue;
@@ -354,7 +361,7 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
   lap("rivers", 5);
 
   // biomes; hand-drawn forests are kept and set the biome under them (kind=conifer is taiga, and so on)
-  const bio = computeBiomes(g, h, cl, w);
+  const bio = world ? world.engine.biomes : computeBiomes(g, h, cl, w);
   const drawnForest = new Uint8Array(g.n);
   for (const f of m.features.filter((x) => x.type === "forest" && x.kind === "area")) {
     const b = FOREST_KIND[f.attrs.kind ?? ""] ?? BIOME["temperate-forest"];

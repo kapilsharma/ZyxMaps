@@ -24,6 +24,20 @@ The text is parsed, checked, and turned into a list of features: what you drew (
 
 `generate()` in [pipeline.ts](../src/engine/generate/pipeline.ts) runs these steps in order.
 
+**A random world** (a map that asks for no land of its own) takes steps 1 to 7 from code adapted from Azgaar's Fantasy Map Generator (ADR 0009), run by `generateWorld` in [world/index.ts](../src/engine/generate/world/index.ts) in Azgaar's order:
+
+- **land:** the grid and a world type (steps 1 and 2 below);
+- **seas, lakes and coasts:** every cell is marked as ocean, lake or island, with its distance from the coast; deep hollows become lakes, and lakes next to the sea break through to it → [world/features.ts](../src/engine/generate/world/features.ts), [world/grid.ts](../src/engine/generate/world/grid.ts), [world/lakes.ts](../src/engine/generate/world/lakes.ts);
+- **the globe:** where the map sits on the planet (the whole globe, or a part of it at some latitude), and a climate for it: how warm the equator and the poles are, and how wet → [world/climate.ts](../src/engine/generate/world/climate.ts);
+- **temperature** by latitude and height, and **rain** carried by the winds from the map's sides, falling on coasts and windward slopes → world/climate.ts;
+- **a finer network for the land:** deep ocean cells are dropped and coastal cells split, so coasts and rivers are traced in more detail → [world/pack.ts](../src/engine/generate/world/pack.ts), [world/voronoi.ts](../src/engine/generate/world/voronoi.ts);
+- **rivers:** hollows are filled so all water drains, rain gathers downhill, lakes overflow through outlets, rivers merge and cut their beds, and each widens from source to mouth along a meandering course → [world/rivers.ts](../src/engine/generate/world/rivers.ts), [world/path.ts](../src/engine/generate/world/path.ts);
+- **biomes** from temperature and moisture, Azgaar's thirteen: from hot desert to glacier and wetland → [world/biomes.ts](../src/engine/generate/world/biomes.ts).
+
+[world/adapter.ts](../src/engine/generate/world/adapter.ts) then hands the result to steps 8 to 11 in our own form: the finer network as our cell graph, island and lake outlines as landmass and lake features, the rivers with their widths, and the biomes.
+
+Any other map takes the steps below.
+
 1. **The grid.** The map is cut into about 10,000 irregular cells (a Voronoi diagram of jittered points, row by row). Every later step works on these cells. → [graph.ts](../src/engine/generate/graph.ts); for a random world, Azgaar's grid → [world/grid.ts](../src/engine/generate/world/grid.ts), [world/lattice.ts](../src/engine/generate/world/lattice.ts)
 2. **Height.** Each cell gets a height.
    - **A random world** (a map that asks for no land of its own): the seed picks one of Azgaar's fourteen world types (volcano, high island, low island, continents, archipelago, atoll, mediterranean, peninsula, pangea, isthmus, shattered, taklamakan, old world, fractious), weighted as Azgaar does. Each type is a short script of steps: hills, pits, mountain ranges, troughs, straits, masks, smoothing. Land may reach the map edge. Adapted from Azgaar's Fantasy Map Generator (ADR 0009). → [world/index.ts](../src/engine/generate/world/index.ts) (`worldTypeFor`, `worldHeights`), [world/heightmap.ts](../src/engine/generate/world/heightmap.ts), [world/templates.ts](../src/engine/generate/world/templates.ts)

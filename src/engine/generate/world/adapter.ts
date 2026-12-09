@@ -1,0 +1,135 @@
+// Ours, not adapted (ADR 0009): turns the world made by the adapted Azgaar steps into what the rest of the
+// engine uses, until those steps are adapted too (#5–#7): the packed graph as our CellGraph, its heights,
+// the climate, water (lakes and rivers with widths) and biomes in our types, and the outlines of land and
+// lakes for features.
+import type { CellGraph } from "../graph.ts";
+import type { Climate } from "../climate.ts";
+import type { River as EngineRiver, Water } from "../rivers.ts";
+import { BIOME, type Biomes } from "../biomes.ts";
+import type { World } from "./context.ts";
+import { MIN_FLUX_TO_FORM_RIVER, Rivers } from "./rivers.ts";
+import { clipPoly, type Point } from "./utils.ts";
+
+/** Azgaar's biome ids (biomes.ts) to ours (../biomes.ts). */
+const BIOME_OF: number[] = [
+  BIOME.water, // Marine
+  BIOME["hot-desert"], // Hot desert
+  BIOME.desert, // Cold desert
+  BIOME.savanna, // Savanna
+  BIOME.grassland, // Grassland
+  BIOME["tropical-forest"], // Tropical seasonal forest
+  BIOME["temperate-forest"], // Temperate deciduous forest
+  BIOME.rainforest, // Tropical rainforest
+  BIOME["temperate-rainforest"], // Temperate rainforest
+  BIOME.taiga, // Taiga
+  BIOME.tundra, // Tundra
+  BIOME.glacier, // Glacier
+  BIOME.wetland // Wetland
+];
+
+export interface Outline {
+  /** flat x,y ring, clipped to the map */
+  points: number[];
+  /** Azgaar's subtype: continent, island, isle, lake_island; freshwater, salt, dry, frozen… */
+  subtype: string;
+  cells: number;
+}
+
+export interface EngineWorld {
+  graph: CellGraph;
+  h: Float32Array;
+  climate: Climate;
+  water: Water;
+  biomes: Biomes;
+  lands: Outline[];
+  lakes: Outline[];
+}
+
+/** The packed graph as our CellGraph: cell polygons turned the same way round as ours, with the
+ * neighbour across each polygon edge. */
+function packGraph(w: World): CellGraph {
+  const { cells, vertices } = w.pack;
+  const n = cells.i.length;
+  const x = new Float64Array(n), y = new Float64Array(n);
+  const nbrStart = new Int32Array(n + 1), cellStart = new Int32Array(n + 1);
+  const nbr: number[] = [], verts: number[] = [], edgeNbr: number[] = [];
+  const border = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    x[i] = cells.p[i][0]; y[i] = cells.p[i][1];
+    border[i] = cells.b[i] ? 1 : 0;
+    nbrStart[i] = nbr.length; nbr.push(...cells.c[i]);
+    let v = cells.v[i];
+    let area = 0;
+    for (let k = 0; k < v.length; k++) { const a = vertices.p[v[k]], b = vertices.p[v[(k + 1) % v.length]]; area += a[0] * b[1] - b[0] * a[1]; }
+    if (area < 0) v = v.slice().reverse(); // ours run with a positive shoelace area
+    cellStart[i] = verts.length;
+    for (let k = 0; k < v.length; k++) {
+      verts.push(v[k]);
+      const a = vertices.c[v[k]], b = vertices.c[v[(k + 1) % v.length]];
+      const across = a.find((c) => c !== i && b.includes(c));
+      edgeNbr.push(across !== undefined && across < n ? across : -1);
+    }
+  }
+  nbrStart[n] = nbr.length; cellStart[n] = verts.length;
+  const vx = new Float64Array(vertices.p.length), vy = new Float64Array(vertices.p.length);
+  vertices.p.forEach((p, k) => { if (p) { vx[k] = p[0]; vy[k] = p[1]; } });
+  const spacing = w.grid.spacing;
+  return { width: w.options.width, height: w.options.height, n, spacing, x, y, nbrStart, nbr: Int32Array.from(nbr), border, vx, vy, cellStart, cellVerts: Int32Array.from(verts), cellEdgeNbr: Int32Array.from(edgeNbr) };
+}
+
+const ring = (w: World, vs: number[]): number[] =>
+  clipPoly(vs.map((v) => w.pack.vertices.p[v] as Point), w.options.width, w.options.height).flat();
+
+export function toEngine(w: World): EngineWorld {
+  const { pack, grid, options } = w;
+  const { cells, features } = pack;
+  const graph = packGraph(w);
+  const n = graph.n;
+  const h = Float32Array.from(cells.h);
+
+  // climate, per pack cell from its grid cell. Azgaar's precipitation (0–255, about 5–30 on wet land)
+  // to ours (about 0–3, 1 normal)
+  const coords = options.geography.coordinates;
+  const lat = new Float32Array(n), temp = new Float32Array(n), prec = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const gi = cells.g[i];
+    lat[i] = coords.latN - (cells.p[i][1] / options.height) * coords.latT;
+    temp[i] = grid.cells.temp[gi];
+    prec[i] = grid.cells.prec[gi] / 12;
+  }
+
+  // water: lakes, flux, and the rivers with their meandered courses and widths
+  const lake = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (h[i] < 20 && features[cells.f[i]]?.type === "lake") lake[i] = 1;
+  const rivers: EngineRiver[] = [];
+  for (const r of pack.rivers) {
+    const pts = Rivers.addMeandering(w, r.cells);
+    if (pts.length < 2) continue;
+    const offsets = Rivers.getOffsets(pts, r.widthFactor, r.sourceWidth);
+    const end = r.cells.at(-1)!;
+    const endFeature = end >= 0 && h[end] < 20 ? features[cells.f[end]] : undefined;
+    rivers.push({
+      cells: r.cells.filter((c) => c >= 0),
+      points: pts.flatMap(([px, py]) => [px, py]),
+      // Azgaar's half-width (in map pixels of a ~10-unit cell) as our width factor (1 = a normal river)
+      widths: offsets.map((o) => 0.35 + o * 1.2),
+      flow: r.discharge / MIN_FLUX_TO_FORM_RIVER,
+      mouth: end < 0 || endFeature?.type === "ocean" ? "sea" : endFeature?.type === "lake" ? "lake" : "river",
+    });
+  }
+  const water: Water = { filled: h, down: new Int32Array(n).fill(-1), flux: Float32Array.from(cells.fl), lake, rivers, threshold: MIN_FLUX_TO_FORM_RIVER };
+
+  const biome = new Uint8Array(n);
+  for (let i = 0; i < n; i++) biome[i] = lake[i] ? BIOME.water : BIOME_OF[cells.biome[i]] ?? BIOME.grassland;
+
+  const lands: Outline[] = [], lakes: Outline[] = [];
+  for (const f of features) {
+    if (!f || f.type === "ocean" || f.vertices.length < 3) continue;
+    const o = { points: ring(w, f.vertices), subtype: f.subtype, cells: f.cells };
+    if (o.points.length < 6) continue;
+    (f.type === "island" ? lands : lakes).push(o);
+  }
+  lands.sort((a, b) => b.cells - a.cells);
+
+  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes };
+}
