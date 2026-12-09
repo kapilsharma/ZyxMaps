@@ -30,6 +30,8 @@ export interface WorldOptions {
   provinces: { ratio: number };
   /** towns asked for; 0 is Azgaar's automatic number (AUTO_BURG_LIMIT) */
   burgs: { limit: number };
+  /** organized religions and cults asked for (folk religions come one per culture) */
+  religions: { limit: number };
 }
 
 export type FeatureType = "ocean" | "lake" | "island";
@@ -138,6 +140,47 @@ export interface Province {
   fullName: string;
 }
 
+/** A road, trail or sea route (Azgaar's routes-generator.ts `Route`) */
+export interface Route {
+  i: number;
+  name?: string;
+  /** roads, trails or searoutes */
+  group: string;
+  feature: number;
+  /** [x, y, cell] */
+  points: number[][];
+  cells?: number[];
+  merged?: boolean;
+}
+
+/** A religion (Azgaar's religions-generator.ts `Religion`, the fields generation sets) */
+export interface Religion {
+  i: number;
+  name: string;
+  type: "Folk" | "Organized" | "Cult" | "Heresy";
+  form: string;
+  culture: number;
+  center: number;
+  deity: string | null;
+  expansion: string;
+  expansionism: number;
+  code?: string;
+  origins?: number[] | null;
+  removed?: boolean;
+}
+
+/** A marker (Azgaar's markers-generator.ts `Marker`, the fields generation sets) */
+export interface Marker {
+  i: number;
+  type: string;
+  icon: string;
+  x: number;
+  y: number;
+  cell: number;
+  name: string;
+  note?: string;
+}
+
 export interface River {
   i: number;
   source: number;
@@ -189,6 +232,10 @@ export interface PackCells extends Cells {
   state: Uint16Array;
   /** province id; 0 for none */
   province: Uint16Array;
+  /** how developed its people are, 0 (none) to 100 (Azgaar's development-generator.ts) */
+  development: Uint8Array;
+  /** religion id; 0 for none */
+  religion: Uint16Array;
 }
 
 export interface PackedGraph {
@@ -203,6 +250,10 @@ export interface PackedGraph {
   states: State[];
   /** province 0 is a placeholder */
   provinces: Province[];
+  routes: Route[];
+  /** religion 0 is "No religion" */
+  religions: Religion[];
+  markers: Marker[];
 }
 
 export interface World {

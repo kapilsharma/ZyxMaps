@@ -23,7 +23,7 @@ import { pointInPolygon } from "../geometry/polygon.ts";
 import { fbm } from "./noise.ts";
 import { generateWorld } from "./world/index.ts";
 
-export const GENERATOR_VERSION = "zyx-gen 0.8.0";
+export const GENERATOR_VERSION = "zyx-gen 0.9.0";
 /** Map levels that have generated content: worlds and regions (terrain), cities (G5: districts, wall, streets). */
 export const generatesAt = (level: string) => level === "world" || level === "region" || level === "city";
 
@@ -516,9 +516,21 @@ export function generate(m: MapModel, opts: GenerateOptions = {}): Generated {
     filled.set(x.id, { kind: "line", points: roadLine(path) });
   }
   const rank = (k: string) => { const r = order.indexOf(k); return r < 0 ? 9 : r; };
-  const bySize = [...placed].sort((p, q) => rank(p.kind) - rank(q.kind) || p.cell - q.cell);
+  const bySize = world ? [] : [...placed].sort((p, q) => rank(p.kind) - rank(q.kind) || p.cell - q.cell); // a random world has Azgaar's roads
   const linked = new Set<number>(); const firstOnLand = new Set<number>();
   let nRoad = 0;
+  if (world) {
+    // a random world (issue #7): Azgaar's roads, trails and sea routes with their names (shown close in), and his
+    // markers with their names and legends
+    for (const r of world.engine.routes) {
+      if (r.points.length < 4) continue;
+      features.push({ ...genFeature("road", ++nRoad, r.points, { kind: r.kind }), kind: "line", label: r.name ?? "", rank: r.kind === "road" ? 4 : 5 });
+    }
+    let nMarker = 0;
+    for (const mk of world.engine.markers) {
+      features.push({ ...genFeature("marker", ++nMarker, [mk.x, mk.y], { icon: mk.icon, text: mk.note }), kind: "point", label: mk.name, rank: 3 });
+    }
+  }
   for (const p of bySize) {
     const comp = landComp.id[p.cell]; if (comp < 0) continue;
     if (!firstOnLand.has(comp)) { firstOnLand.add(comp); linked.add(p.cell); continue; } // the most important place on each landmass starts its network

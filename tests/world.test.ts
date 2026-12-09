@@ -248,3 +248,51 @@ test("politics: a random world gets Azgaar's towns, and states and provinces as 
   for (const r of provinces) assert.ok(r.attrs.kind === "province" && r.attrs.display === "none" && r.label, `${r.id} is a hidden province with a name`);
   assert.ok(!g.names.has(regions[0].id), "regions keep their own names");
 });
+
+// --- #7: routes, development, religions and markers ---
+
+test("routes, religions and markers fit the world", () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const { world: w } = generateWorld(4096, 2048, 8000, seed);
+    const { cells, routes, religions, markers, burgs } = w.pack;
+    assert.ok(routes.some((r) => r.group === "roads") && routes.some((r) => r.group === "trails"), `seed ${seed}: roads and trails`);
+    for (const r of routes) {
+      const path = r.points.map((p) => p[2]);
+      for (let k = 1; k < path.length; k++) assert.ok(path[k] === path[k - 1] || cells.c[path[k - 1]].includes(path[k]), `seed ${seed}: route ${r.i} steps between neighbours`);
+      if (r.group !== "searoutes") assert.ok(path.every((c) => cells.h[c] >= 20), `seed ${seed}: a ${r.group} route stays on land`);
+    }
+    // development: peopled land only, towns past the foragers
+    for (let i = 0; i < cells.i.length; i++) {
+      const d = cells.development[i];
+      if (cells.h[i] < 20 || (!cells.pop[i] && !cells.burg[i])) assert.equal(d, 0, `seed ${seed}: cell ${i} has no people, no development`);
+      else assert.ok(d >= (cells.burg[i] ? 5 : 1) && d <= 100, `seed ${seed}: cell ${i} development ${d}`);
+    }
+    // religions: a folk religion per culture or ancestry, organized ones and cults, heresies of organized ones
+    assert.equal(religions[0].name, "No religion");
+    const folk = religions.filter((r) => r.type === "Folk");
+    const living = w.pack.cultures.filter((c) => c.i);
+    const folkExpected = living.filter((c) => !c.ancestry).length + new Set(living.map((c) => c.ancestry).filter(Boolean)).size;
+    assert.equal(folk.length, folkExpected, `seed ${seed}: one folk religion per culture, or per ancestry (all the elves share one)`);
+    assert.ok(religions.some((r) => r.type === "Organized"), `seed ${seed}: an organized religion`);
+    for (const r of religions.filter((r) => r.i)) {
+      assert.ok(r.name && r.form && r.code, `seed ${seed}: religion ${r.i} has a name, a form and a code`);
+      if (r.type === "Heresy") assert.equal(religions[r.origins![0]].type, "Organized", `seed ${seed}: ${r.name} breaks from an organized religion`);
+    }
+    for (let i = 0; i < cells.i.length; i++) if (cells.religion[i]) assert.ok(cells.culture[i], `seed ${seed}: cell ${i} has a religion but no people`);
+    // markers: one to a cell, named, with a legend in plain text and no web links
+    assert.ok(markers.length > 5, `seed ${seed}: ${markers.length} markers`);
+    assert.equal(new Set(markers.map((m) => m.cell)).size, markers.length, `seed ${seed}: one marker to a cell`);
+    for (const m of markers) assert.ok(m.name && m.note && !/<|https?:/.test(m.note), `seed ${seed}: ${m.type} "${m.name}": ${m.note}`);
+    void burgs;
+  }
+});
+
+test("routes and markers on a random world's map", () => {
+  const g = generate(map(""));
+  const roads = g.features.filter((f) => f.type === "road");
+  const kinds = new Set(roads.map((r) => r.attrs.kind));
+  assert.ok(kinds.has("road") && kinds.has("path"), `road kinds: ${[...kinds].join(", ")}`);
+  assert.ok(roads.every((r) => r.kind === "line" && r.points.length >= 4));
+  const markers = g.features.filter((f) => f.type === "marker");
+  assert.ok(markers.length > 5 && markers.every((m) => m.label && m.attrs.text && ["pin", "star", "flag", "skull", "chest", "camp", "ruin", "tower"].includes(m.attrs.icon)), `${markers.length} markers with names, legends and icons`);
+});

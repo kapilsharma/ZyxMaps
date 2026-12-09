@@ -3,9 +3,8 @@
 // `defineStateForms`, `getFullName`, the cost helpers and `getTier`; and, for names, the classic naming of
 // public/modules/states-generator.js before his meaning layer (commit 9db40a52 of his repository): a state is
 // named after its capital or its culture, with a land suffix (names.ts `stateName`). Changes (ADR 0009, issue #6):
-// `pack` and `options` come from the World passed in, and Math.random is the step's random function. Not yet:
-// theocracies (they come with religions, issue #7), tribal forms (Azgaar's development, after roads, #7) and
-// vassals (diplomacy). Left out: colours and poles of inaccessibility (drawing, #9), emblems, diplomacy, past
+// `pack` and `options` come from the World passed in, and Math.random is the step's random function. Theocracies
+// and tribal forms (issue #7) follow religions and development. Not yet: vassals (diplomacy). Left out: colours and poles of inaccessibility (drawing, #9), emblems, diplomacy, past
 // wars, economy (taxes, tariffs, budgets), military alert, locked states and the editing API.
 import type { Random } from "../random.ts";
 import type { State, World } from "./context.ts";
@@ -22,6 +21,8 @@ export const STATE_FORMS = {
   Theocracy: ["Bishopric", "Brotherhood", "Caliphate", "Diocese", "Divine Duchy", "Divine Grand Duchy", "Divine Principality", "Divine Kingdom", "Divine Empire", "Eparchy", "Exarchate", "Holy State", "Imamah", "Patriarchate", "See", "Shamanate", "Thearchy", "Theocracy", "Priesthood"],
   Anarchy: ["Commune", "Community", "Council", "Free Territory", "Tribes"]
 } as const;
+
+const TRIBAL_DEVELOPMENT = 12;
 
 const median = (values: number[]): number => {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
@@ -222,15 +223,22 @@ class StatesModule {
     const monarchy = ["Duchy", "Grand Duchy", "Principality", "Kingdom", "Empire"]; // per expansionism tier
     const republic = { Republic: 75, Federation: 4, "Trade Company": 4, "Most Serene Republic": 2, Oligarchy: 2, Tetrarchy: 1, Triumvirate: 1, Diarchy: 1, Junta: 1 }; // weighted random
     const union = { Union: 3, League: 4, Confederation: 1, "United Kingdom": 1, "United Republic": 1, "United Provinces": 2, Commonwealth: 1, Heptarchy: 1 }; // weighted random
+    const theocracy = { Theocracy: 15, Brotherhood: 1, Thearchy: 2, See: 1, "Holy State": 1 };
     const anarchy = { "Free Territory": 2, Council: 3, Commune: 1, Community: 1 };
+    // biome-ignore format: a list reads as one line
+    const european = ["german", "english", "french", "italian", "castillian", "nordic", "roman", "finnic", "portuguese", "hungarian", "basque"];
 
     for (const s of states) {
       const tier = expTiers[s.i];
 
-      // theocracies come with religions (issue #7)
+      const religion = pack.cells.religion[s.center];
+      const isTheocracy =
+        (religion && pack.religions[religion].expansion === "state") ||
+        (P(0.1) && ["Organized", "Cult"].includes(pack.religions[religion]?.type));
       const isAnarchy = P(0.01 - tier / 500);
 
-      if (isAnarchy) s.form = "Anarchy";
+      if (isTheocracy) s.form = "Theocracy";
+      else if (isAnarchy) s.form = "Anarchy";
       else s.form = s.type === "Naval" ? rw(random, naval) : rw(random, generic);
 
       const selectForm = (s: State, tier: number) => {
@@ -268,12 +276,43 @@ class StatesModule {
 
         if (s.form === "Union") return rw(random, union);
         if (s.form === "Anarchy") return rw(random, anarchy);
+
+        if (s.form === "Theocracy") {
+          if (european.includes(base)) {
+            if (P(0.1)) return `Divine ${monarchy[tier]}`;
+            if (tier < 2 && P(0.5)) return "Diocese";
+            if (tier < 2 && P(0.5)) return "Bishopric";
+          }
+          if (P(0.9) && ["greek", "ruthenian"].includes(base)) {
+            if (tier < 2) return "Eparchy";
+            if (tier === 2) return "Exarchate";
+            if (tier > 2) return "Patriarchate";
+          }
+          if (P(0.9) && ["nigerian", "turkish"].includes(base)) return "Imamah";
+          if (tier > 2 && P(0.8) && ["arabic", "amazigh", "swahili"].includes(base)) return "Caliphate";
+          return rw(random, theocracy);
+        }
         return undefined;
       };
 
-      s.formName = selectForm(s, tier);
+      s.formName = this.getTribalForm(w, s, tier, selectForm(s, tier)); // rolled first, so a tribe draws as a kingdom would
       s.fullName = this.getFullName(s);
     }
+  }
+
+  /** A title for a people before the Bronze Age; others keep the form's */
+  private getTribalForm(w: World, state: State, tier: number, formName: string | undefined): string | undefined {
+    const capital = w.pack.burgs[state.capital];
+    const development = capital ? w.pack.cells.development[capital.cell] : undefined;
+    if (!development || development >= TRIBAL_DEVELOPMENT) return formName;
+    if (state.form === "Monarchy") {
+      if (state.type === "Nomadic") return "Horde";
+      return tier < 2 ? "Tribe" : tier < 4 ? "Chiefdom" : "Paramount Chiefdom";
+    }
+    if (state.form === "Republic") return "Tribal Council";
+    if (state.form === "Union") return "Clans Union";
+    if (state.form === "Theocracy") return "Shamanate";
+    return formName;
   }
 
   getFullName(state: State) {

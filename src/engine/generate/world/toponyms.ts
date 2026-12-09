@@ -47,15 +47,25 @@ class ToponymsModule {
   /** Name the burgs that have no name yet, each in the base of its culture: a capital gets a short name. With
    * `only`, name just the burgs it takes (Azgaar names capitals first: states are named after them) */
   nameBurgs(w: World, only: (burg: Burg) => boolean = () => true): void {
-    const { burgs, cultures } = w.pack;
+    const { burgs } = w.pack;
     const taken = new Set<string | undefined>(burgs.map((b) => b?.name));
     for (const burg of burgs) {
       if (!burg?.i || burg.name || !only(burg)) continue;
-      const base = NameBases.resolve(cultures[burg.culture ?? 0]?.base).id;
-      const names = this.namesFor(w, "burg", burg.i);
-      burg.name = proper(() => (burg.capital ? names.getBaseShort(base) : names.getBase(base)), taken);
+      burg.name = this.burgName(w, burg, taken);
       taken.add(burg.name);
     }
+  }
+
+  /** The name of a burg, given now if it has none: for what is named after a burg before all burgs are (religions) */
+  nameOf(w: World, burg: Burg): string {
+    burg.name ||= this.burgName(w, burg, new Set(w.pack.burgs.map((b) => b?.name)));
+    return burg.name;
+  }
+
+  private burgName(w: World, burg: Burg, taken: Set<string | undefined>): string {
+    const base = NameBases.resolve(w.pack.cultures[burg.culture ?? 0]?.base).id;
+    const names = this.namesFor(w, "burg", burg.i);
+    return proper(() => (burg.capital ? names.getBaseShort(base) : names.getBase(base)), taken);
   }
 
   /** Name the lakes and islands: a lake in the base of the culture on its shore, an island in that on its first cell */

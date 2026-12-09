@@ -2,13 +2,14 @@
 // THIRD-PARTY-NOTICES.md): `generate`, `getType`, `assignPorts` with its helpers, `definePopulation`,
 // `defineFeatures`, `getDefaultGroups`, `defineGroup` and `specify`. Changes (ADR 0009, issue #6): `pack`, `grid`
 // and `options` come from the World passed in, and Math.random is the step's random function; d3's quadtree is
-// PointIndex below; Pack.findCell is a look at the cell and its neighbours. Names come from toponyms.ts. Not yet:
-// the road connectivity that raises a town's population, and the plazas and religions that some groups need
-// (roads and religions come with issue #7). Left out: emblems (#9), burg styles and icons (drawing), the links to
+// PointIndex below; Pack.findCell is a look at the cell and its neighbours. Names come from toponyms.ts. Roads
+// (routes.ts, issue #7) raise a town's population. Not yet: plazas, which Azgaar's markets set (his economy), so
+// no town is a caravanserai or a trading post. Left out: emblems (#9), burg styles and icons (drawing), the links to
 // Watabou's generators (no network calls), locked burgs, and the editing API.
 import type { Random } from "../random.ts";
 import type { Burg, CultureType, World } from "./context.ts";
 import { Rivers } from "./rivers.ts";
+import { Routes } from "./routes.ts";
 import { gauss, rn, type Point } from "./utils.ts";
 
 const NON_NAVIGABLE_LAKE_SUBTYPES = new Set<string>(["dry", "frozen", "lava"]); // features-generator.ts
@@ -355,20 +356,22 @@ class BurgModule {
     const cellId = burg.cell;
     let population = w.pack.cells.s[cellId] / 5;
     if (burg.capital) population *= 1.5;
-    // roads raise it by their connectivity rate: with issue #7
+    const connectivityRate = Routes.getConnectivityRate(cellId);
+    if (connectivityRate) population *= connectivityRate;
     population *= gauss(random, 1, 1, 0.25, 4, 5); // randomize
     population += ((burg.i % 100) - (cellId % 100)) / 1000; // unround
     burg.population = rn(Math.max(population, 0.01), 3);
   }
 
-  private defineFeatures(burg: Burg, random: Random) {
+  private defineFeatures(w: World, burg: Burg, random: Random) {
     const P = (p: number) => random() < p;
     const pop = burg.population as number;
     burg.citadel = Number(burg.capital || (pop > 50 && P(0.75)) || (pop > 15 && P(0.5)) || P(0.1));
     burg.walls = Number(burg.capital || pop > 30 || (pop > 20 && P(0.75)) || (pop > 10 && P(0.5)) || P(0.1));
     burg.shanty = Number(pop > 60 || (pop > 40 && P(0.75)) || (pop > 20 && burg.walls && P(0.4)));
-    // religions (issue #7) add temples in theocracies
-    burg.temple = Number(pop > 50 || (pop > 35 && P(0.75)) || (pop > 20 && P(0.5)));
+    const religion = w.pack.cells.religion?.[burg.cell] ?? 0;
+    const theocracy = w.pack.states[burg.state ?? 0]?.form === "Theocracy";
+    burg.temple = Number((religion && theocracy && P(0.5)) || pop > 50 || (pop > 35 && P(0.75)) || (pop > 20 && P(0.5)));
   }
 
   getDefaultGroups(): BurgGroup[] {
@@ -415,7 +418,7 @@ class BurgModule {
       if (!burg.i) continue;
       this.definePopulation(w, burg, random);
       burg.type = this.getType(w, burg.cell, burg.port);
-      this.defineFeatures(burg, random);
+      this.defineFeatures(w, burg, random);
     }
 
     const populations = burgs.filter((b) => b.i).map((b) => b.population as number).sort((a, b) => a - b);

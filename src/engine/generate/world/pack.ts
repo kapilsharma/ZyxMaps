@@ -59,7 +59,7 @@ class PackModule {
     packCells.area = new Uint16Array(cells.i.length).map((_, cellId) =>
       Math.min(Math.abs(polygonArea(this.getPolygon(packCells, vertices.p, cellId))), TYPED_ARRAY_MAX.UINT16)
     );
-    w.pack = { cells: packCells, vertices, features: [], rivers: [], cultures: [], burgs: [], states: [], provinces: [] };
+    w.pack = { cells: packCells, vertices, features: [], rivers: [], cultures: [], burgs: [], states: [], provinces: [], routes: [], religions: [], markers: [] };
   }
 
   /** cell polygon points */

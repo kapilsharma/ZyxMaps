@@ -1,0 +1,43 @@
+---
+zyxm: 0.1
+name: test2
+level: world
+seed: 535175
+size: 4096 x 2048
+scale: 1 unit = 10 km
+---
+
+# Describe your world in the intent lines, change the names below, and save: whatever you do not
+# draw is generated. Not happy with it? Press the dice button at the top right for another map (or run
+# "New seed for this map"), or change a line and save again.
+intent:
+  "A large continent in the north, and a few islands around it."
+
+terrain is layer():
+  # Land you care about, by name. Without points, the generator places it; region says where.
+  heartland is landmass(name="test2", size=large, region=north)
+  generate landmass(count=4)
+  generate forest(count=10)
+
+water is layer():
+  generate river(count=30)
+
+political is layer():
+  capital is settlement(name="Capital", kind=capital, on=heartland)
+  generate settlement(count=30, kind=village)
+
+roads is layer():
+  road_1 is road(kind=road):
+    1564.5,563.4 1565,566.5 1567.2,570.1 1568.4,574.2 1569.8,586.2 1572.9,591 1574.1,595.9 1577,619.2
+    1578.9,627.6 1585,644 1591.2,655.3 1593.6,661.5 1595.5,662.2
+  road_2 is road(kind=path, name="north road"):
+    1729.6,260.6 1759.3,236.8 1792.7,226 1846.3,223.7 1942.7,208.2 1954.6,211.8 1984.4,229.6 2020.1,242.7
+    2091.6,253.4 2094,272.5 2101.1,273.7 2110.6,266.5 2122.5,247.5 2141.6,241.5 2204.7,241.5 2242.8,246.3
+    2303.5,245.1 2320.2,240.3 2336.9,240.3 2352.4,253.4 2355.9,261.8 2364.3,263 2373.8,259.4 2390.5,245.1
+    2415.5,243.9 2436.9,236.8 2456,227.2 2466.7,214.1 2490.5,208.2 2514.3,193.9 2526.2,180.8 2540.5,128.4
+
+overrides:
+  edit generated.road.14(at="1564.6,561.7 1554.2,542.1 1554.2,542.1"):
+    1564.4,561.3 1561.2,537
+  edit generated.road.13(at="1470.3,561.5 1562.5,535.5 1624.1,506.6"):
+    1470.3,561.5 1493.4,542.6 1526.1,524.8 1542.3,538.3 1562.5,535.5 1579,522.3 1596.5,513.5 1624.1,506.6

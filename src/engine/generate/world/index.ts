@@ -3,8 +3,8 @@
 // So far: the grid and the heightmap with all of Azgaar's world types (#3); the physical steps (#4):
 // features and lakes, the map's place on the globe, temperature, precipitation, the packed graph, rivers
 // and biomes; the people (#5): population, cultures, and names of cultures, rivers, lakes and islands; and the
-// political steps (#6): towns, states and provinces. Roads are still the engine's own (pipeline.ts) until
-// Azgaar's routes replace them (#7); adapter.ts hands the world to the engine.
+// political steps (#6): towns, states and provinces; and (#7) roads, trails and sea routes, development, religions
+// and markers. adapter.ts hands the world to the engine.
 import { randomFor } from "../random.ts";
 import { Grid, type GridGraph } from "./grid.ts";
 import { HeightmapGenerator } from "./heightmap.ts";
@@ -26,6 +26,10 @@ import type { Random } from "../random.ts";
 import { Burgs } from "./burgs.ts";
 import { States } from "./states.ts";
 import { Provinces } from "./provinces.ts";
+import { Routes } from "./routes.ts";
+import { Development } from "./development.ts";
+import { Religions } from "./religions.ts";
+import { Markers } from "./markers.ts";
 import { toEngine, type EngineWorld } from "./adapter.ts";
 
 export { heightmapTemplates } from "./templates.ts";
@@ -81,11 +85,12 @@ type WorldOptionsCultures = World["options"]["cultures"];
  * fifth of the towns, and Azgaar's automatic number of towns. States grow as unequally and as far as cultures do:
  * one setting drives both in Azgaar's panel.
  */
-export function politicalOptions(random: Random, cultures: WorldOptionsCultures): Pick<World["options"], "states" | "provinces" | "burgs"> {
+export function politicalOptions(random: Random, cultures: WorldOptionsCultures): Pick<World["options"], "states" | "provinces" | "burgs" | "religions"> {
   return {
     states: { limit: gauss(random, 18, 5, 2, 30), sizeVariety: cultures.sizeVariety, growthRate: cultures.growthRate },
     provinces: { ratio: gauss(random, 20, 10, 20, 100) },
     burgs: { limit: 0 },
+    religions: { limit: gauss(random, 6, 3, 2, 10) },
   };
 }
 
@@ -94,7 +99,8 @@ export function politicalOptions(random: Random, cultures: WorldOptionsCultures)
  * heightmap, markupGrid, depressionLakes, nearSeaLakes, mapSize, temperatures, precipitation, regraph
  * (the packed graph), markupPack, rivers, biomes, featureGroups, rankCells, cultures, culturesExpand,
  * cultureNames, riversSpecify (with river names), featureNames, burgs (capitals named), states, burgsSpecify
- * (with the other towns' names), stateStatistics, stateForms, provinces. Each step has its own
+ * (with the other towns' names), stateStatistics, stateForms, provinces — with routes, development and religions
+ * before burgsSpecify and route names after it — and markers. Each step has its own
  * seeded random function (ADR 0005).
  */
 export function generateWorld(width: number, height: number, cells: number, seed: number, type?: string): { world: World; type: string; engine: EngineWorld } {
@@ -114,7 +120,7 @@ export function generateWorld(width: number, height: number, cells: number, seed
       cultures: peoples, ...politicalOptions(random("political-options"), peoples),
     },
     grid: wgrid,
-    pack: { cells: undefined as never, vertices: { p: [], v: [], c: [] }, features: [], rivers: [], cultures: [], burgs: [], states: [], provinces: [] },
+    pack: { cells: undefined as never, vertices: { p: [], v: [], c: [] }, features: [], rivers: [], cultures: [], burgs: [], states: [], provinces: [], routes: [], religions: [], markers: [] },
     random,
   };
   Features.markupGrid(w);
@@ -138,11 +144,15 @@ export function generateWorld(width: number, height: number, cells: number, seed
   Burgs.generate(w, random("burgs"));
   Toponyms.nameBurgs(w, (burg) => Boolean(burg.capital)); // states are named after capitals
   States.generate(w, random("states"));
-  // routes, development and religions come here in Azgaar's order (issue #7)
+  Routes.generate(w);
+  Development.generate(w);
+  Religions.generate(w, random("religions"));
   Burgs.specify(w, random("burgs-specify"));
   Toponyms.nameBurgs(w);
+  Routes.defineNames(w, random("route-names"));
   States.collectStatistics(w);
   States.defineStateForms(w, random("state-forms"));
   Provinces.generate(w, random("provinces"));
+  Markers.generate(w, random("markers"));
   return { world: w, type: template, engine: toEngine(w) };
 }

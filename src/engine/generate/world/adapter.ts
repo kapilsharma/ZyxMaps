@@ -2,7 +2,7 @@
 // engine uses, until those steps are adapted too (#6, #7): the packed graph as our CellGraph, its heights,
 // the climate, water (lakes and rivers with widths, with their names) and biomes in our types, the outlines
 // of land and lakes with their names for features, the cultures (issue #5), and the towns, states and provinces
-// (issue #6).
+// (issue #6), and the roads, sea routes and markers (issue #7).
 import type { CellGraph } from "../graph.ts";
 import type { Climate } from "../climate.ts";
 import type { River as EngineRiver, Water } from "../rivers.ts";
@@ -57,7 +57,23 @@ export interface EngineWorld {
   /** provinces and the province of each cell, 0 for none */
   provinces: Realm[];
   provinceOf: Uint16Array;
+  /** roads, trails and sea routes */
+  routes: { kind: string; name?: string; points: number[] }[];
+  /** points of interest, with Azgaar's type, name and legend */
+  markers: { type: string; icon: string; name: string; note: string; x: number; y: number }[];
 }
+
+/** Our road kind for Azgaar's route group */
+const ROAD_KIND: Record<string, string> = { roads: "road", trails: "path", searoutes: "sea-route" };
+
+/** Our marker icon for Azgaar's marker type: the nearest of the few our format has (issue #8 adds more) */
+const MARKER_ICON: Record<string, string> = {
+  inns: "camp", canoes: "camp", lighthouses: "tower", libraries: "tower", battlefields: "flag", circuses: "flag",
+  jousts: "flag", fairs: "flag", dances: "flag", dungeons: "skull", "lake-monsters": "skull", "sea-monsters": "skull",
+  "hill-monsters": "skull", brigands: "skull", pirates: "skull", "disturbed-burials": "skull", necropolises: "skull",
+  "sacred-mountains": "star", "sacred-forests": "star", "sacred-pineries": "star", "sacred-palm-groves": "star",
+  mirage: "star", portals: "star", rifts: "star", statues: "ruin", ruins: "ruin", caves: "chest"
+};
 
 export interface Town {
   cell: number; x: number; y: number; name: string;
@@ -188,5 +204,8 @@ export function toEngine(w: World): EngineWorld {
   const states: Realm[] = pack.states.filter((s) => s.i).map((s) => ({ id: s.i, name: s.name, fullName: s.fullName ?? s.name, kind: realmKind(s.formName) }));
   const provinces: Realm[] = pack.provinces.filter((p) => p?.i).map((p) => ({ id: p.i, name: p.name, fullName: p.fullName, kind: "province" }));
 
-  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes, cultures: { list, of }, towns, states, stateOf: Uint16Array.from(cells.state), provinces, provinceOf: Uint16Array.from(cells.province) };
+  const routes = pack.routes.map((r) => ({ kind: ROAD_KIND[r.group] ?? "road", ...(r.name && { name: r.name }), points: r.points.flatMap(([x, y]) => [x, y]) }));
+  const markers = pack.markers.map((m) => ({ type: m.type, icon: MARKER_ICON[m.type] ?? "pin", name: m.name, note: m.note ?? "", x: m.x, y: m.y }));
+
+  return { graph, h, climate: { lat, temp, prec }, water, biomes: { biome, moisture: new Float32Array(n) }, lands, lakes, cultures: { list, of }, towns, states, stateOf: Uint16Array.from(cells.state), provinces, provinceOf: Uint16Array.from(cells.province), routes, markers };
 }

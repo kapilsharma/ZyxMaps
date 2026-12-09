@@ -173,6 +173,35 @@ Rules from the ADRs and the PRD:
     - every land cell of a state with provinces has one in that state;
     - a random world's map has towns with populations, state regions and hidden province regions.
   - **Speed:** a whole world takes 0.24–0.63 s.
+- **#7, Azgaar's routes, development, religions and markers** (2026-12-09, generator 0.9.0). A random world now takes from adapted Azgaar code, in his order (routes, development, religions before the towns' details; route names after them; markers last):
+  - **Routes:** main roads between capitals, trails between all towns and sea routes between ports, each over the Urquhart graph of its towns and the cheapest path (existing roads cost half, so roads merge). Sea routes keep to coasts, follow navigable rivers and avoid frozen seas. Each route has a name ("Shefract road", "The Shrouded Twilight road"). A town's population now grows with the roads through it.
+  - **Development:** how advanced the people of each cell are, which gives tribal forms (tribe, chiefdom, horde, tribal council, clans union, shamanate) to states whose capital is still pre-Bronze Age.
+  - **Religions:**
+    - a folk religion for each culture, or one for each ancestry, so all the elves share one;
+    - organized religions and cults founded in big towns (Azgaar's gauss(6, 3) of them), and heresies at their edges;
+    - each with a form, a deity and a name;
+    - organized ones spread along roads, within their culture or state or everywhere;
+    - a state religion makes a theocracy, with his special forms by culture (diocese, eparchy, caliphate…), and temples in its towns.
+  - **Markers:**
+    - 34 of Azgaar's types, picked by terrain, people, roads and religion, each with a name and a legend.
+    - Left out are his four types whose candidates come from his economy (guild halls, mines, merchant houses, customs houses) and the adventuring party's pin.
+    - The trade weights of bridges, inns, brigands, pirates and fairs are left out, so those are drawn evenly, as his own code does when no trade is known.
+    - A battlefield names no war (his history is not adapted).
+    - The dungeon and the encounter link to web pages in Azgaar. Here they are plain text: Azgaar's own offline encounter, and "An undiscovered dungeon".
+  - **Name early:** religions are named after towns that have no name yet, so `Toponyms.nameOf` names a town early, with the same draw it would get later.
+  - **Deities** have short names from their culture's place list, Azgaar's own fallback for a list without personal names (we ship none).
+  - **In our map:**
+    - Routes are `road` features: main roads `road`, trails `path`, sea routes `sea-route`. They carry their names, shown from 6× (roads) or 12× zoom. Our own road network is not made for a random world; roads the file names are still laid.
+    - Markers are `marker` features with a name and their legend in `text`, at rank 3. Each takes the nearest of our eight icons until #8 adds Azgaar's.
+    - Religions are not map features yet (#8).
+  - **Left out:** Azgaar's economy (goods, markets, production, trade, taxes, plazas, so no caravanserais or trading posts), history and wars, military, diplomacy, emblems, colours (#9).
+  - **Tests in `tests/world.test.ts`:**
+    - routes step between neighbours, and land routes stay on land;
+    - development only where people live, and towns past the foragers;
+    - one folk religion per culture or ancestry, an organized religion, heresies of organized religions, religions only where people live;
+    - markers one to a cell, named, with plain-text legends and no web links;
+    - a random world's map has road, path and sea-route features and markers with icons and legends.
+  - **Speed:** a whole world takes 0.35–0.97 s; the routes' path searches take most of the time added.
 
 ## Ideas for later
 
