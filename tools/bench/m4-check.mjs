@@ -8,7 +8,7 @@ import { launch, killSandbox, VAULT } from "./obsidian.mjs";
 const OUT = path.resolve(import.meta.dirname, "../../ZyxMapsDocs/milestones/m4-data");
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TH = "TestMaps/Thettana/thettana.zyxm";
+const TH = "TestMaps/Handmade/thettana.zyxm";
 const report = { steps: [] };
 await killSandbox();
 const c = await launch();
@@ -21,10 +21,12 @@ const step = (name, data) => { report.steps.push({ name, ...data }); console.log
 const open = (p) => c.eval(`let f = null; for (let i = 0; i < 60 && !f; i++) { f = app.vault.getAbstractFileByPath(${JSON.stringify(p)}); if (!f) await new Promise(r => setTimeout(r, 50)); } const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit(); window.__v.mapEl.focus(); return leaf.view.file.path;`);
 const screen = (x, y) => c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(${x}, ${y}); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
 const viewState = () => c.eval(`const v = window.__v; return { file: v.file?.path, problems: v.problems.map(p => p.code), inherited: v.model.features.filter(f => f.section === 'inherited').map(f => f.id) };`);
+// in step 1 (ADR 0009) the map is only looked at: tools need it locked, as a person locks it from the panel
+const lockTH = async () => { if (/generation: locked/.test(read(TH) ?? "")) return; await c.eval(`app.commands.executeCommandById('zyx-maps:lock')`); await sleep(500); await c.eval(`document.querySelector('.modal button.mod-cta')?.click()`); await waitFor(() => /generation: locked/.test(read(TH) ?? ""), 8000); await sleep(1500); };
 try {
   await c.enablePlugin();
   // ---- 4.1: a sub-map around Harrow, drawn with the Sub-map tool
-  await open(TH);
+  await open(TH); await lockTH();
   await c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(1216, 858); v.cam.zoomAt(4, sx, sy); v.cam.panBy(v.cam.w / 2 - sx, v.cam.h / 2 - sy); v.dirty = true;`);
   await sleep(400);
   await key("m", "KeyM", 77);
@@ -35,7 +37,7 @@ try {
   await shot("submap-dialog.png");
   await c.eval(`const i = document.querySelector('.modal input[type=text]'); i.focus(); i.select();`);
   await c.send("Input.insertText", { text: "Harrow" }); await key("Enter", "Enter", 13);
-  const child = "TestMaps/Thettana/cities/harrow.zyxm";
+  const child = "TestMaps/Handmade/cities/harrow.zyxm";
   const created = await waitFor(() => read(child) !== null);
   const parentLine = await waitFor(() => /\nsubmap\(map=\[\[harrow\]\], area="[\d. ]+", level=city\)\n/.test(read(TH) ?? ""));
   const head = (read(child) ?? "").split("\n").slice(0, 14).join("\n");
@@ -90,7 +92,7 @@ try {
   const [ox, oy] = await c.eval(`const el = [...window.__v.contentEl.querySelectorAll('.zyx-maps-submap-outline')].find(e => e.textContent === 'Zyx'); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
   await mouse("mousePressed", ox, oy, 1, 2); await mouse("mouseReleased", ox, oy, 0, 2);
   await c.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Control", code: "ControlLeft", windowsVirtualKeyCode: 17, modifiers: 0 });
-  const flew = await waitFor(() => c.eval(`return window.__v.file?.path === 'TestMaps/Thettana/cities/zyx.zyxm'`), 5000);
+  const flew = await waitFor(() => c.eval(`return window.__v.file?.path === 'TestMaps/Handmade/cities/zyx.zyxm'`), 5000);
   await sleep(500);
   const crumbs = await c.eval(`return window.__v.contentEl.querySelector('.zyx-maps-crumbs')?.textContent ?? null`);
   step("A click on Zyx's outline flies into it and opens it; the breadcrumb shows the path", { flew, crumbs, switches: await c.eval(`return window.__v.switches.slice(-1).map(s => s.from + ' -> ' + s.to)`) });
@@ -101,12 +103,12 @@ try {
   const wentUp = await waitFor(() => c.eval(`return window.__v.file?.path === ${JSON.stringify(TH)}`), 5000);
   step("A click on Thettana in the breadcrumb zooms out to it", { wentUp, crumbsNow: await c.eval(`const el = window.__v.contentEl.querySelector('.zyx-maps-crumbs'); return el && el.style.display !== 'none' ? el.textContent : null`) });
   // the command, from a city opened directly
-  await open("TestMaps/Thettana/cities/zyx.zyxm"); await sleep(800);
+  await open("TestMaps/Handmade/cities/zyx.zyxm"); await sleep(800);
   await c.eval(`app.commands.executeCommandById('zyx-maps:go-up')`);
   step("Command 'Go up to the parent map' from a city opened directly", { up: await waitFor(() => c.eval(`return window.__v.file?.path === ${JSON.stringify(TH)}`), 5000) });
 
   // ---- 4.4: keeping in step
-  const ZYX = "TestMaps/Thettana/cities/zyx.zyxm";
+  const ZYX = "TestMaps/Handmade/cities/zyx.zyxm";
   // as the M1 file was: no parent-hash (the test map itself is in step since slice 4.5)
   fs.writeFileSync(path.join(VAULT, ZYX), (read(ZYX) ?? "").replace(/, parent-hash="[0-9a-f]+"/, ""));
   await sleep(1500); // let Obsidian see the file written outside it before the view opens it (else its change event reloads the old text later)
@@ -134,7 +136,7 @@ try {
   const level = await c.eval(`return document.querySelector('.modal select').value`);
   await c.eval(`const i = document.querySelector('.modal input[type=text]'); i.focus(); i.select();`);
   await c.send("Input.insertText", { text: "North Aurelan" }); await key("Enter", "Enter", 13);
-  const REG = "TestMaps/Thettana/regions/north-aurelan.zyxm";
+  const REG = "TestMaps/Handmade/regions/north-aurelan.zyxm";
   await waitFor(() => read(REG) !== null);
   await open(REG); await sleep(1500);
   step("A region of Thettana: generated inside its inherited coast, with no land of its own", { level, ...(await c.eval(`const v = window.__v, fs = v.model.features; return { source: v.genInfo.source, inheritedLand: fs.filter(f => f.type === 'landmass' && f.section === 'inherited').length, generatedLand: fs.filter(f => f.type === 'landmass' && f.section === 'generated').length, rivers: fs.filter(f => f.type === 'river').length, settlements: fs.filter(f => f.type === 'settlement').length, problems: v.problems.map(p => p.code) };`)) });

@@ -8,7 +8,7 @@ import { launch, killSandbox, VAULT } from "./obsidian.mjs";
 const OUT = path.resolve(import.meta.dirname, "../../ZyxMapsDocs/milestones/m5-data");
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TH = "TestMaps/Thettana/thettana.zyxm", ZYX = "TestMaps/Thettana/cities/zyx.zyxm";
+const TH = "TestMaps/Handmade/thettana.zyxm", ZYX = "TestMaps/Handmade/cities/zyx.zyxm";
 const report = { steps: [] };
 await killSandbox();
 const c = await launch();
@@ -23,6 +23,8 @@ const step = (name, data) => { report.steps.push({ name, ...data }); console.log
 const open = (p) => c.eval(`let f = null; for (let i = 0; i < 60 && !f; i++) { f = app.vault.getAbstractFileByPath(${JSON.stringify(p)}); if (!f) await new Promise(r => setTimeout(r, 50)); } const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); app.workspace.setActiveLeaf(leaf, { focus: true }); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo?.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit?.(); window.__v.mapEl?.focus(); return leaf.view.file.path;`);
 const screen = (x, y) => c.eval(`const v = window.__v; const [sx, sy] = v.cam.toScreen(${x}, ${y}); const b = v.mapEl.getBoundingClientRect(); return [b.left + sx, b.top + sy];`);
 const backlinks = (note) => c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(note)}); if (!f) return null; const b = app.metadataCache.getBacklinksForFile(f); return [...(b.data?.keys?.() ?? Object.keys(b.data ?? {}))];`);
+// in step 1 (ADR 0009) the map is only looked at: tools need it locked, as a person locks it from the panel
+const lockTH = async (p = TH) => { if (/generation: locked/.test(read(p) ?? "")) return; await c.eval(`app.commands.executeCommandById('zyx-maps:lock')`); await sleep(500); await c.eval(`document.querySelector('.modal button.mod-cta')?.click()`); await waitFor(() => /generation: locked/.test(read(p) ?? ""), 8000); await sleep(1500); };
 try {
   // the vault has the notes of Book 1 and the places the test maps link to (TestMaps/Book 1, TestMaps/Places)
   await c.enablePlugin(); await sleep(1500);
@@ -41,6 +43,7 @@ try {
 
   // ---- link a note from the inspector: Harrow, to a new note
   await open(TH); await sleep(800);
+  await lockTH();
   let [hx, hy] = await screen(1216.4, 858.3);
   await click(hx, hy); await sleep(300);
   const sel = await c.eval(`return window.__v.mapEditor.selected`);
@@ -62,15 +65,15 @@ try {
   await c.eval(`await app.fileManager.renameFile(app.vault.getAbstractFileByPath('TestMaps/Places/Aurelan.md'), 'TestMaps/Places/Aurelan of the North.md')`);
   const noteRenamed = await waitFor(() => (read(TH) ?? "").includes("note=[[Aurelan of the North]]"), 6000);
   step("Rename the note Aurelan → Aurelan of the North: Thettana's link follows", { noteRenamed, backlinks: await backlinks("TestMaps/Places/Aurelan of the North.md") });
-  await c.eval(`await app.fileManager.renameFile(app.vault.getAbstractFileByPath(${JSON.stringify(ZYX)}), 'TestMaps/Thettana/cities/zyx-city.zyxm')`);
-  const mapRenamed = await waitFor(() => { const t = read(TH) ?? ""; return (t.includes("[[cities/zyx-city]]") || t.includes("[[zyx-city]]")) && (read("TestMaps/Thettana/districts/old-town.zyxm") ?? "").includes("[[zyx-city]]"); }, 8000);
-  const oldTown = read("TestMaps/Thettana/districts/old-town.zyxm") ?? "";
-  const atlasFollowed = await waitFor(() => (read("TestMaps/Book 1/Atlas.md") ?? "").includes("map: [[TestMaps/Thettana/cities/zyx-city]]"), 6000);
+  await c.eval(`await app.fileManager.renameFile(app.vault.getAbstractFileByPath(${JSON.stringify(ZYX)}), 'TestMaps/Handmade/cities/zyx-city.zyxm')`);
+  const mapRenamed = await waitFor(() => { const t = read(TH) ?? ""; return (t.includes("[[cities/zyx-city]]") || t.includes("[[zyx-city]]")) && (read("TestMaps/Handmade/districts/old-town.zyxm") ?? "").includes("[[zyx-city]]"); }, 8000);
+  const oldTown = read("TestMaps/Handmade/districts/old-town.zyxm") ?? "";
+  const atlasFollowed = await waitFor(() => (read("TestMaps/Book 1/Atlas.md") ?? "").includes("map: [[TestMaps/Handmade/cities/zyx-city]]"), 6000);
   step("Move the city zyx → zyx-city: Thettana's submap links and Old Town's parent follow", { atlasFollowed, mapRenamed, thettana: (read(TH) ?? "").split("\n").filter((l) => /zyx-city/.test(l)).map((l) => l.trim().slice(0, 120)), oldTown: oldTown.split("\n").filter((l) => /zyx/.test(l)).map((l) => l.trim().slice(0, 100)), problems: await c.eval(`return window.__v.problems?.map(p => p.code + " " + p.line + " " + p.message)`) });
 
   // ---- 5.2: export (E1, E2)
   const pngSize = (p) => { const b = fs.readFileSync(path.join(VAULT, p)); return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), kb: Math.round(b.length / 1024) }; };
-  const ZC = "TestMaps/Thettana/cities/zyx-city.zyxm";
+  const ZC = "TestMaps/Handmade/cities/zyx-city.zyxm";
   await open(TH); await sleep(1000);
   let t0 = Date.now();
   const wholePng = await c.eval(`return await window.__v.exportWith({ format: 'png', area: 'map', width: 1600, density: 1, allNames: true })`);
@@ -88,19 +91,19 @@ try {
   const svgText = areaSvg ? read(areaSvg) ?? "" : "";
   step("SVG of the same area", { file: areaSvg, viewBox: /viewBox="([^"]+)"/.exec(svgText)?.[1], kb: Math.round(svgText.length / 1024), names: [...svgText.matchAll(/>([A-Z][^<]{1,30})<\/(?:text|textPath)>/g)].map((m) => m[1]).slice(0, 10) });
   // the dialog, with clicks: its defaults (whole map, PNG, 4096 px)
-  const before = fs.statSync(path.join(VAULT, "TestMaps/Thettana/thettana.png")).mtimeMs;
+  const before = fs.statSync(path.join(VAULT, "TestMaps/Handmade/thettana.png")).mtimeMs;
   await c.eval(`app.commands.executeCommandById('zyx-maps:export-svg')`); await sleep(500);
   const dialog = await c.eval(`return [...document.querySelectorAll('.modal .setting-item-name')].map(e => e.textContent).filter(Boolean)`);
   await shot("export-dialog.png");
   const [ex, ey] = await c.eval(`const b = [...document.querySelectorAll('.modal button')].find(b => b.textContent === 'Export'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
   await click(ex, ey);
-  const saved = await waitFor(() => { try { return fs.statSync(path.join(VAULT, "TestMaps/Thettana/thettana.png")).mtimeMs > before && pngSize("TestMaps/Thettana/thettana.png").width === 4096; } catch { return false; } }, 15000);
-  step("Export dialog (command \"Export map as SVG or PNG\"): Export with its defaults", { dialog, saved, ...pngSize("TestMaps/Thettana/thettana.png"), error: await c.eval(`return window.__v.lastExportError`) });
+  const saved = await waitFor(() => { try { return fs.statSync(path.join(VAULT, "TestMaps/Handmade/thettana.png")).mtimeMs > before && pngSize("TestMaps/Handmade/thettana.png").width === 4096; } catch { return false; } }, 15000);
+  step("Export dialog (command \"Export map as SVG or PNG\"): Export with its defaults", { dialog, saved, ...pngSize("TestMaps/Handmade/thettana.png"), error: await c.eval(`return window.__v.lastExportError`) });
   void ZC;
 
   // ---- 5.3: maps in a note
   const ATLAS = "Checks/Atlas check.md";
-  write(ATLAS, "# Atlas of Book 1\n\nThe world:\n\n```zyxmap\nmap: [[TestMaps/Thettana/thettana]]\nheight: 300\n```\n\nWhere Zoey lands, on the world map:\n\n```zyxmap\nmap: [[TestMaps/Thettana/thettana]]\narea: 1150 560 140 100\n```\n\nBy name only (the M0 spike has a map of that name too):\n\n```zyxmap\nmap: [[thettana]]\nheight: 120\n```\n\nThe city itself:\n\n```zyxmap\nmap: [[zyx-city]]\n```\n\nA mistake:\n\n```zyxmap\nmap: [[nowhere]]\n```\n");
+  write(ATLAS, "# Atlas of Book 1\n\nThe world:\n\n```zyxmap\nmap: [[TestMaps/Handmade/thettana]]\nheight: 300\n```\n\nWhere Zoey lands, on the world map:\n\n```zyxmap\nmap: [[TestMaps/Handmade/thettana]]\narea: 1150 560 140 100\n```\n\nBy name only (the M0 spike has a map of that name too):\n\n```zyxmap\nmap: [[thettana]]\nheight: 120\n```\n\nThe city itself:\n\n```zyxmap\nmap: [[zyx-city]]\n```\n\nA mistake:\n\n```zyxmap\nmap: [[nowhere]]\n```\n");
   await sleep(800);
   await c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(ATLAS)}); const leaf = app.workspace.getLeaf(false); await leaf.setViewState({ type: 'markdown', state: { file: f.path, mode: 'preview' } }); app.workspace.setActiveLeaf(leaf, { focus: true });`);
   const embedsReady = await waitFor(() => c.eval(`return [...document.querySelectorAll('.workspace-leaf.mod-active .zyx-maps-embed-frame svg')].filter(x => x.getBoundingClientRect().width > 0).length >= 4`), 30000);
@@ -132,11 +135,11 @@ try {
   await sleep(1200);
   step("Journey tool on Thettana: Who 'Zoey', clicks on Aurel, Harrow, Zyx and the sea, Enter", { worldJourney, lines: (read(TH) ?? "").split("\n").filter((l) => /journey|stop_1/.test(l)).map((l) => l.trim().slice(0, 110)), problems: await c.eval(`return window.__v.problems.map(p => p.code)`) });
   await shot("journey-world.png");
-  await open("TestMaps/Thettana/cities/zyx-city.zyxm"); await sleep(800);
+  await open("TestMaps/Handmade/cities/zyx-city.zyxm"); await sleep(800); await lockTH("TestMaps/Handmade/cities/zyx-city.zyxm");
   await key("j", "KeyJ", 74);
   for (const [x, y] of [[560, 180], [1050, 330]]) { const [sx, sy] = await screen(x, y); await click(sx, sy); await sleep(150); }
   await key("Enter", "Enter", 13);
-  const cityJourney = await waitFor(() => /journey_1 is route\(who="Zoey", stops="arrival, inn"\):/.test(read("TestMaps/Thettana/cities/zyx-city.zyxm") ?? ""), 6000);
+  const cityJourney = await waitFor(() => /journey_1 is route\(who="Zoey", stops="arrival, inn"\):/.test(read("TestMaps/Handmade/cities/zyx-city.zyxm") ?? ""), 6000);
   step("And in the city: the barge's arrival, then the inn", { cityJourney });
   // the panel
   await c.eval(`app.commands.executeCommandById('zyx-maps:show-journeys')`); await sleep(1500);

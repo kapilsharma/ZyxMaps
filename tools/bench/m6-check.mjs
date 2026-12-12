@@ -8,7 +8,7 @@ import { launch, killSandbox, VAULT } from "./obsidian.mjs";
 const OUT = path.resolve(import.meta.dirname, "../../ZyxMapsDocs/milestones/m6-data");
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TH = "TestMaps/Thettana/thettana.zyxm", ZYX = "TestMaps/Thettana/cities/zyx.zyxm", PROJ = "TestMaps/Thettana/Thettana.zyxmaps";
+const TH = "TestMaps/Handmade/thettana.zyxm", ZYX = "TestMaps/Handmade/cities/zyx.zyxm", PROJ = "TestMaps/Handmade/Thettana.zyxmaps";
 const report = { steps: [] };
 await killSandbox();
 const c = await launch();
@@ -29,7 +29,7 @@ try {
   step("Zyx opens generated: districts, wall and streets from the worker", { ...city, wall: await c.eval(`return window.__v.model.features.find(f => f.id === 'wall')?.points.length / 2`), streets: await c.eval(`return window.__v.model.features.filter(f => f.type === 'road' && f.attrs.kind === 'street').length`) });
   await shot("city.png");
   // Old Town is in step with the generated city
-  await open("TestMaps/Thettana/districts/old-town.zyxm"); await sleep(1500);
+  await open("TestMaps/Handmade/districts/old-town.zyxm"); await sleep(1500);
   step("Old Town: its inherited outlines match the generated Zyx (no ZYXM036)", { problems: (await viewState()).problems, stale: await c.eval(`return window.__v.stale`) });
   await shot("old-town.png");
 
@@ -65,7 +65,7 @@ try {
   await c.eval(`document.querySelector('.modal-close-button')?.click()`);
 
   // ---- embeds follow the map's style
-  write("TestMaps/Style embed.md", "```zyxmap\nmap: TestMaps/Thettana/thettana.zyxm\nheight: 320\n```\n");
+  write("TestMaps/Style embed.md", "```zyxmap\nmap: TestMaps/Handmade/thettana.zyxm\nheight: 320\n```\n");
   await c.eval(`const f = app.vault.getAbstractFileByPath('TestMaps/Style embed.md') ?? await new Promise(r => setTimeout(() => r(app.vault.getAbstractFileByPath('TestMaps/Style embed.md')), 800)); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); await leaf.setViewState({ type: 'markdown', state: { file: f.path, mode: 'preview' } });`);
   await waitFor(() => c.eval(`return !!document.querySelector('.zyx-maps-embed svg')`), 10000); await sleep(500);
   step("An embed of Thettana is drawn in parchment", { parchment: await c.eval(`return !!document.querySelector('.zyx-maps-embed svg #ripples')`) });

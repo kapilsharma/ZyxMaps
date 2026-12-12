@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { findLinks, noteTargets, rewriteLinks } from "../src/engine/links.ts";
 
-const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana", p), "utf8").replace(/\r\n/g, "\n");
+const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade", p), "utf8").replace(/\r\n/g, "\n");
 const TH = read("thettana.zyxm"), ZYX = read("cities/zyx.zyxm");
 
 test("note links and map links in the test maps", () => {

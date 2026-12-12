@@ -7,3 +7,6 @@ ZyxMapsDocs/.trash/
 ZyxMapsDocs/spike-maps/
 main.js
 .zyxmaps-cache/
+# the generated test maps (tools/test-maps.ts): large, local testing only; tests make them in memory
+ZyxMapsDocs/TestMaps/Thettana/
+tests/fixtures/TestMaps/Thettana/

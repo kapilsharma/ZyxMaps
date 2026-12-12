@@ -23,6 +23,8 @@ export interface PanelHost {
   model(): MapModel | null;
   /** what each `random` world setting rolled, in the last generation (`world:` lines) */
   rolled(): Record<string, string> | null;
+  /** the parent world's name when the map is a region drawn from it (ADR 0011), else null */
+  fromParent(): string | null;
   newWorld(): void;
   lock(): Promise<void>;
 }
@@ -78,7 +80,8 @@ export class GenerationPanel {
   // ---- step 1: the panel
   private panel(m: MapModel) {
     const head = this.el.createDiv({ cls: "zyx-maps-genhead" });
-    head.createSpan({ text: m.level === "city" ? "Generate a city" : "Generate a world" });
+    const from = this.host.fromParent();
+    head.createSpan({ text: m.level === "city" ? "Generate a city" : m.level === "region" ? "Generate a region" : "Generate a world" });
     const fold = head.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "Fold the panel", title: "Fold the panel" } });
     setIcon(fold, "panel-right-close"); fold.onclick = () => { this.folded = true; this.update(this.host.model(), true); };
     const rolled = this.host.rolled();
@@ -86,6 +89,7 @@ export class GenerationPanel {
     sub.setText(`Seed ${m.seed}` + (rolled ? ` · ${title(rolled.type ?? "")}, ${rolled.states ?? "?"} states` : ""));
 
     if (m.level === "city") this.cityOptions();
+    else if (from) this.el.createDiv({ cls: "zyx-maps-gennote", text: `This region is ${from} at finer detail: its coast, lakes, rivers, towns, roads and borders come from ${from}, with the same names. New details changes only the small things: the bends of the coast, the forests and the hills.` });
     else if (rolled) this.worldOptions(rolled);
     else if (m.parent || m.level !== "world") this.el.createDiv({ cls: "zyx-maps-gennote", text: "This map is generated inside the land it takes from its parent map." });
     else {
@@ -97,8 +101,8 @@ export class GenerationPanel {
 
     if (m.level !== "city") { this.el.createDiv({ cls: "zyx-maps-gensec", text: "Show" }); this.showTicks(this.el.createDiv({ cls: "zyx-maps-genticks" }), m); }
 
-    const nw = this.el.createEl("button", { cls: "mod-cta zyx-maps-genbtn", text: m.level === "city" ? "New city" : "New world" });
-    nw.prepend(iconSpan("dices")); nw.title = "Another one: a new seed (Ctrl+Z goes back). Options you set stay; random ones roll again.";
+    const nw = this.el.createEl("button", { cls: "mod-cta zyx-maps-genbtn", text: m.level === "city" ? "New city" : from ? "New details" : "New world" });
+    nw.prepend(iconSpan("dices")); nw.title = from ? `A new seed (Ctrl+Z goes back): new bends of the coast, forests and hills. What comes from ${from} stays.` : "Another one: a new seed (Ctrl+Z goes back). Options you set stay; random ones roll again.";
     nw.onclick = () => this.host.newWorld();
     const lock = this.el.createEl("button", { cls: "zyx-maps-genbtn", text: "Lock and start editing…" });
     lock.prepend(iconSpan("lock")); lock.onclick = () => void this.host.lock();
@@ -163,7 +167,9 @@ export class GenerationPanel {
     const shown = new Set(m.show ?? SHOW_DEFAULT);
     const all = Object.keys(SHOW_KINDS);
     // judged on what the text asks for: the model shown also holds the generated land
-    const random = isRandomWorld({ ...m, features: m.features.filter((f) => f.section !== "generated") });
+    // a locked region of a world (ADR 0011) has its realms in its snapshot, and offers them too
+    const realms = m.features.some((f) => f.section === "generated" && (f.type === "state" || f.type === "culture"));
+    const random = realms || !!this.host.fromParent() || isRandomWorld({ ...m, features: m.features.filter((f) => f.section !== "generated") });
     const kinds = random ? all : all.filter((k) => OWN_LAND_SHOWS.includes(k));
     for (const k of kinds) {
       const l = box.createEl("label"); const cb = l.createEl("input", { type: "checkbox" }); cb.checked = shown.has(k);
@@ -185,9 +191,9 @@ const CULTURE_SETS_BY_NAME: Record<string, true> = Object.fromEntries(CULTURE_SE
 const iconSpan = (icon: string) => { const s = createSpan(); setIcon(s, icon); return s; };
 
 /** "Lock this world and start editing?": locking is final, so it asks first */
-export function confirmLock(app: App, file: string, onLock: () => void) {
+export function confirmLock(app: App, file: string, onLock: () => void, what = "world") {
   const modal = new Modal(app);
-  modal.setTitle("Lock this world and start editing?");
+  modal.setTitle(`Lock this ${what} and start editing?`);
   modal.contentEl.createEl("p", { text: "It can't be generated again. You can still rename, move, delete and draw anything on it." });
   modal.contentEl.createEl("p", { cls: "zyx-maps-muted", text: `What was generated is saved next to the map as ${file}: keep that file with it. Changed your mind right after? Press Ctrl+Z.` });
   const buttons = modal.contentEl.createDiv({ cls: "modal-button-container" });

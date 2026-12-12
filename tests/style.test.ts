@@ -9,7 +9,7 @@ import { renderSvg } from "../src/engine/export/svg.ts";
 import { ATLAS, PARCHMENT, STYLE_NAMES, cellColor, styleNamed } from "../src/engine/style.ts";
 
 const TM = path.resolve(import.meta.dirname, "fixtures/TestMaps");
-const thettana = fs.readFileSync(path.join(TM, "Thettana/thettana.zyxm"), "utf8");
+const thettana = fs.readFileSync(path.join(TM, "Handmade/thettana.zyxm"), "utf8");
 const withStyle = (text: string, style: string) => text.replace(/^seed:/m, `style: ${style}\nseed:`);
 
 test("styles: atlas and parchment are built in; a map names one with style:", () => {

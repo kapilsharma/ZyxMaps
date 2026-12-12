@@ -9,7 +9,7 @@ import { launch, killSandbox, VAULT } from "./obsidian.mjs";
 const OUT = path.resolve(import.meta.dirname, "../../ZyxMapsDocs/milestones/m6-data");
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TH = "TestMaps/Thettana/thettana.zyxm";
+const TH = "TestMaps/Handmade/thettana.zyxm";
 const N_X = 12, N_Y = 10; // 120 children in a grid over the world
 const report = { steps: [] };
 const step = (name, data) => { report.steps.push({ name, ...data }); console.log(name, JSON.stringify(data)); };
@@ -25,7 +25,7 @@ try {
   const t0 = Date.now(); const lines = []; const files = [];
   areas.forEach((a, k) => {
     const name = `stress-${k + 1}`;
-    files.push([`TestMaps/Thettana/cities/${name}.zyxm`, `---
+    files.push([`TestMaps/Handmade/cities/${name}.zyxm`, `---
 zyxm: 0.1
 name: Stress ${k + 1}
 level: city

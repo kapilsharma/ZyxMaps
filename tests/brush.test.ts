@@ -11,7 +11,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
 
 const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, p), "utf8").replace(/\r\n/g, "\n");
-const THETTANA = read("fixtures/TestMaps/Thettana/thettana.zyxm");
+const THETTANA = read("fixtures/TestMaps/Handmade/thettana.zyxm");
 const valid = (t: string) => assert.deepEqual(check(t).problems.filter((p) => p.severity === "error"), []);
 const square = (x: number, y: number, s: number) => [x, y, x + s, y, x + s, y + s, x, y + s];
 const model = (t: string) => buildModel(parse(t).doc);

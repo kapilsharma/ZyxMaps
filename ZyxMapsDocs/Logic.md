@@ -71,11 +71,29 @@ Any other map takes the steps below.
 
 The result also keeps the height and biome of every land cell, for the relief shading.
 
+## 2b. Regions of a generated world
+
+A region map of a random world ([ADR 0011](adr/0011-sub-maps-of-generated-worlds.md)) is not generated from scratch. It is the world's part, drawn again at finer detail, in the way of Azgaar's submap tool. `generateRegion()` in [region.ts](../src/engine/generate/region.ts); the numbered comments match these steps.
+
+0. **What it takes from the world** is gathered first, on the main thread, from the world as shown (its snapshot, with your edits): the land cells near the area, and its land, lakes, rivers, towns, roads, markers and realms, scaled to the region. → `parentPart()` in [parent-part.ts](../src/engine/generate/parent-part.ts), called from [MapService.ts](../src/plugin/MapService.ts)
+1. **Land and water:** a finer grid of 12,000 cells. A cell is land where the world's land is, looked up through smooth noise, so the coast and lake shores bend at the finer scale, by up to about a third of a world cell. Towns stay on land.
+2. **Heights** from the world's nearby cells, weighted by distance, with a little detail; **biomes** from the nearest world cell.
+3. **Outlines** of the land and lakes, smoothed, each named after the world's land or lake it comes from.
+4. **The world's rivers, roads, towns and markers**, as they are, with the same ids, names and facts.
+5. **States, provinces, cultures, religions** (and regions you drew): each land cell belongs to the one at its centre on the world; the borders are traced again on the finer cells, so they meet the new coast.
+6. **Forests** where the biomes grow trees, named in the speech of their culture.
+7. **Hills and mountains:** Azgaar's relief rules on the finer cells, with snow where the world has snowy peaks.
+8. **Land cells** for the shading.
+
+The seed changes only steps 1, 2, 6 and 7. The region's cache key includes a hash of what it took from the world, so an edit to the world there draws it again; once locked, it keeps its own snapshot.
+
 ## 3. City maps
 
 `generateCity()` in [city.ts](../src/engine/generate/city.ts) works inside the coast and rivers the city inherits from its parent map. The numbered comments in that file match these steps.
 
-1. **The centre:** on the river crossing if there is one, toward the districts you drew; else on land, a little away from water.
+A city of a generated world's town also inherits the roads that come in and the town itself, hidden (ADR 0011): its middle is the town, its gates face the roads, and it has a wall only if the town is walled. Its starting lines (districts for its size, a harbour, citadel, temple, market or slums where it has them) are written when the sub-map is made → `cityStarter` in [submap.ts](../src/engine/submap.ts).
+
+1. **The centre:** at the town it inherits if it has one; else on the river crossing if there is one, toward the districts you drew; else on land, a little away from water.
 2. **Cells:** small inside the wall's radius, larger outside. They are cut to the land and kept off the rivers.
 3. **Districts:**
    - those you drew keep their shape;
@@ -99,7 +117,7 @@ District maps are not generated yet: they show what they inherit, and you draw t
 
 ## 5. Running, caching and locking
 
-- **In the background:** generation runs in a worker, so Obsidian does not freeze. [run.ts](../src/worker/run.ts) sends city maps to `generateCity` and the rest to `generate`.
+- **In the background:** generation runs in a worker, so Obsidian does not freeze. [run.ts](../src/worker/run.ts) sends city maps to `generateCity`, regions of a generated world to `generateRegion`, and the rest to `generate`.
 - **Cache:** each result is saved in the project's hidden `.zyxmaps-cache` folder, under a key made of the text and the generator version. A map opens at once the next time. Changes that do not affect generation reuse the saved result: overrides, stamps, layer headers, `shift=`. → `generationText` in [result.ts](../src/engine/generate/result.ts), and [MapService.ts](../src/plugin/MapService.ts)
 - **Locked maps** do not generate at all: they read the snapshot saved next to them, `<map>.locked.json` ([ADR 0008](adr/0008-locked-maps.md)). → [lock.ts](../src/engine/lock.ts)
 - **Generator version:** `GENERATOR_VERSION` in pipeline.ts. A change to what the generator makes must raise it, so that old saved results are not reused. Unlocked maps then change; locked maps do not.
@@ -114,4 +132,4 @@ The merged map is drawn by [pixi.ts](../src/renderer/pixi.ts) in the editor, and
 node tools/zyxm.ts render path/to/map.zyxm -o map.svg   # generates, then draws, as the plugin does
 ```
 
-Tests that pin the behaviour down: [generate.test.ts](../tests/generate.test.ts) (worlds), [city.test.ts](../tests/city.test.ts) (cities), [shift.test.ts](../tests/shift.test.ts) (moved land), [lock.test.ts](../tests/lock.test.ts) (locked maps).
+Tests that pin the behaviour down: [generate.test.ts](../tests/generate.test.ts) (worlds), [region.test.ts](../tests/region.test.ts) (regions and cities of a generated world), [city.test.ts](../tests/city.test.ts) (cities), [shift.test.ts](../tests/shift.test.ts) (moved land), [lock.test.ts](../tests/lock.test.ts) (locked maps).

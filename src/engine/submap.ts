@@ -66,13 +66,19 @@ const childId = (f: Feature) => f.id.replace(/^generated\./, "").replace(/^inher
  * The inherited statements for a child at `area` of the parent, scaled by `k`, in the order the parent
  * draws them. Each parent feature keeps its name; one cut in pieces by the area becomes `id`, `id_2`, ...
  */
-export function inheritedStatements(parent: Pick<MapModel, "features"> & { level?: string }, area: Area, k: number): string[] {
+export function inheritedStatements(parent: Pick<MapModel, "features"> & { level?: string }, area: Area, k: number, child?: string): string[] {
   const R: Rect = [area[0], area[1], area[0] + area[2], area[1] + area[3]];
   const box: [number, number][][] = [[[R[0], R[1]], [R[2], R[1]], [R[2], R[3]], [R[0], R[3]], [R[0], R[1]]]];
   const out: string[] = [];
-  for (const type of typesFor(parent.level)) {
+  // a city of a generated world or region (ADR 0011) also takes the roads that come in and the towns there, hidden:
+  // its gates face the roads, and its middle is the town
+  const fromWorld = child === "city" && isGeneratedWorld(parent);
+  const types = fromWorld && !typesFor(parent.level).includes("road") ? [...typesFor(parent.level), "road"] : typesFor(parent.level);
+  for (const type of types) {
     for (const f of parent.features) {
-      if (f.type !== type || f.hidden || f.points.length < 4) continue;
+      if (f.type !== type || f.points.length < 4) continue;
+      if (f.hidden && !(fromWorld && type === "road")) continue; // roads come in even when the parent hides them
+      if (type === "road" && f.attrs.kind === "sea-route") continue;
       let pieces: number[][] = [];
       if (f.kind === "area" && f.points.length >= 6) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -94,7 +100,52 @@ export function inheritedStatements(parent: Pick<MapModel, "features"> & { level
       });
     }
   }
+  if (fromWorld) for (const f of parent.features) {
+    if (f.type !== "settlement" || f.kind !== "point" || f.points.length < 2) continue;
+    const [x, y] = f.points; if (x < R[0] || x > R[2] || y < R[1] || y > R[3]) continue;
+    const attrs: string[] = []; if (f.label) attrs.push(`name=${quoted(f.label)}`);
+    if (f.attrs.kind) attrs.push(`kind=${f.attrs.kind}`);
+    attrs.push(`x=${r1((x - R[0]) * k)}`, `y=${r1((y - R[1]) * k)}`);
+    for (const a of TOWN_FACTS) if (f.attrs[a]) attrs.push(`${a}=${f.attrs[a]}`);
+    attrs.push("display=none");
+    out.push(`  ${childId(f)} is settlement(${attrs.join(", ")})`);
+  }
   return out;
+}
+
+/** Where the parent's roads cross the edge of an area: the ways into a city there (parent units). */
+export function roadEnds(parent: Pick<MapModel, "features">, area: Area): [number, number][] {
+  const R: Rect = [area[0], area[1], area[0] + area[2], area[1] + area[3]]; const eps = Math.max(area[2], area[3]) * 1e-3;
+  const out: [number, number][] = [];
+  const onEdge = (x: number, y: number) => Math.min(Math.abs(x - R[0]), Math.abs(x - R[2]), Math.abs(y - R[1]), Math.abs(y - R[3])) < eps;
+  for (const f of parent.features) {
+    if (f.type !== "road" || f.kind !== "line" || f.attrs.kind === "sea-route") continue;
+    for (const p of clipPolyline(f.points, R)) for (const [x, y] of [[p[0], p[1]], [p[p.length - 2], p[p.length - 1]]]) {
+      if (onEdge(x, y) && !out.some(([a, b]) => Math.hypot(a - x, b - y) < area[2] * 0.08)) out.push([x, y]);
+    }
+  }
+  return out;
+}
+
+/** What a town of a generated world says about itself (ADR 0010), copied into a city map made there */
+const TOWN_FACTS = ["population", "port", "walls", "citadel", "temple", "plaza", "shanty"];
+
+/** Whether a map shown is a generated world, or a region of one (ADR 0011): it has generated states */
+export const isGeneratedWorld = (m: Pick<MapModel, "features">) => m.features.some((f) => f.type === "state" && f.section === "generated");
+
+/** The town a city map of this area is about: the most important one in it, nearest the middle on a tie. */
+export function townIn(parent: Pick<MapModel, "features">, area: Area): Feature | null {
+  const order = ["capital", "city", "port", "town", "fort", "monastery", "caravanserai", "trading-post", "village", "hamlet"];
+  const cx = area[0] + area[2] / 2, cy = area[1] + area[3] / 2;
+  let best: Feature | null = null, bs = -Infinity;
+  for (const f of parent.features) {
+    if (f.type !== "settlement" || f.kind !== "point" || f.points.length < 2) continue;
+    const [x, y] = f.points; if (x < area[0] || x > area[0] + area[2] || y < area[1] || y > area[1] + area[3]) continue;
+    const rank = order.indexOf(f.attrs.kind ?? "town");
+    const score = -(rank < 0 ? 5 : rank) * 1e9 + Number(f.attrs.population ?? 0) - Math.hypot(x - cx, y - cy) / Math.max(area[2], area[3]);
+    if (score > bs) { bs = score; best = f; }
+  }
+  return best;
 }
 
 /** The hash of inherited content, stored as `parent-hash`: it changes when the parent changes there. */
@@ -104,6 +155,8 @@ const fmtArea = (a: Area) => a.map((v) => r1(v)).join(" ");
 
 export interface NewSubmap {
   name: string; level: SubLevel;
+  /** A region of a generated world (ADR 0011): drawn from the parent when generated, so no outlines are copied. */
+  fromWorld?: boolean;
   /** Link from the child to its parent, and from the parent to the child (ADR 0007: project-relative). */
   parentLink: string; childLink: string;
   seed: number;
@@ -114,20 +167,63 @@ export function newSubmapText(parent: Pick<MapModel, "features" | "scale" | "nam
   // the area as it is written (to 0.1 unit): every later check clips with it, so the outlines must too
   const area = areaIn.map(r1) as Area;
   const k = scaleFor(area);
-  const statements = inheritedStatements(parent, area, k);
   const scale = childScaleText(parent.scale, k);
-  const lines = [
+  const head = [
     "---", "zyxm: 0.1", `name: ${o.name}`, `level: ${o.level}`, `seed: ${o.seed}`,
     `size: ${r1(area[2] * k)} x ${r1(area[3] * k)}  # map units`, ...(scale ? [`scale: ${scale}`] : []),
     `parent: [[${o.parentLink}]]`, `area: "${fmtArea(area)}"`, "---", "",
+  ];
+  if (o.fromWorld && o.level === "region") return [
+    ...head,
+    `# A region of ${parent.name}, drawn from it at finer detail: its coast, lakes, rivers, towns, roads and borders come`,
+    `# from ${parent.name}, with the same names. New details (a new seed) changes only the bends of the coast, the forests`,
+    "# and the hills. When you like it, lock it and start editing.",
+    "intent:", '  "Describe this region here, one sentence per line."', "",
+  ].join("\n");
+  const statements = inheritedStatements(parent, area, k, o.level);
+  const town = o.level === "city" && isGeneratedWorld(parent) ? townIn(parent, area) : null;
+  const gates = town ? roadEnds(parent, area).length : 0;
+  const lines = [
+    ...head,
     `# A sub-map of ${parent.name}. The outlines below come from it: clipped to the area and scaled by ${k}.`,
     "# They are read-only here; change them on the parent map, then refresh them here.",
     `inherited(from=[[${o.parentLink}]], area="${fmtArea(area)}", scale=${k}, parent-hash="${inheritedHash(statements)}"):`,
     ...(statements.length ? statements : ["  # nothing from the parent in this area: open sea, or land with no outline here"]),
     "",
-    ...STARTER[o.level],
+    ...(town ? cityStarter(town, parent, gates, parent.name) : STARTER[o.level]),
   ];
   return lines.join("\n");
+}
+
+/**
+ * What a city map of a generated world's town starts with (ADR 0011): its description as the intent, districts for
+ * its size, a district for each thing it has (harbour, citadel, temple, plaza, shanty town), and a wall only if it
+ * has one, with a gate for each road that comes in.
+ */
+function cityStarter(town: Feature, parent: Pick<MapModel, "features">, roads: number, parentName: string): string[] {
+  const a = town.attrs; const pop = Number(a.population ?? 0);
+  const state = a.state ? parent.features.find((f) => f.id === a.state) : undefined;
+  const what = a.kind === "capital" ? "the capital" : `a ${a.kind ?? "town"}`;
+  const of = state ? (state.attrs["full-name"] ? ` of the ${state.attrs["full-name"]}` : ` of ${state.label}`) : "";
+  const about = pop >= 100 ? Math.round(pop / 10 ** (String(Math.round(pop)).length - 2)) * 10 ** (String(Math.round(pop)).length - 2) : pop; // two figures
+  const facts = [pop ? `about ${about.toLocaleString("en")} people` : "", a.port === "yes" ? "a port" : "", a.walls === "yes" ? "walled" : "", a.citadel === "yes" ? "with a citadel" : ""].filter(Boolean);
+  const intent = `${town.label || "This town"}, ${what}${of}${facts.length ? ": " + facts.join(", ") : ""}.`;
+  const count = pop < 1000 ? 3 : pop < 5000 ? 4 : pop < 20000 ? 6 : 8;
+  const streets = pop < 1000 ? 30 : pop < 5000 ? 50 : pop < 20000 ? 80 : 120;
+  const named = [
+    a.port === "yes" ? '  docks is district(kind=harbour, hint="harbour, at the coast")' : "",
+    a.citadel === "yes" ? '  citadel is district(kind=castle, hint="centre")' : "",
+    a.temple === "yes" ? '  temple_quarter is district(kind=temple, hint="centre")' : "",
+    a.plaza === "yes" ? '  market is district(kind=market, hint="centre")' : "",
+    a.shanty === "yes" ? '  shanty_town is district(kind=slums, hint="edge, outside the wall")' : "",
+  ].filter(Boolean);
+  return [
+    `# ${town.label || "The town"} as ${parentName} knows it: what it has is in its line above (hidden on this map) and in the districts below.`,
+    "# Change them and save, or press New city for another layout.",
+    "intent:", `  ${quoted(intent)}`, "",
+    "districts is layer():", `  generate district(count=${count})`, ...named, "",
+    "streets is layer():", ...(a.walls === "yes" ? [`  wall is wall(gates=${Math.max(1, Math.min(8, roads || 4))})`] : []), `  generate road(kind=street, count=${streets})`, "",
+  ];
 }
 
 /** What a new child map starts with: an intent to fill in, and what to generate (city maps generate districts, a wall and streets). */
@@ -161,6 +257,9 @@ export function slug(name: string): string {
 
 /** The folder of the project a child of this level goes into. */
 export const LEVEL_FOLDER: Record<SubLevel, string> = { region: "regions", city: "cities", district: "districts" };
+
+/** A map's level, from its frontmatter */
+const levelOf = (text: string) => /^level:\s*([a-z]+)/m.exec(text.split(/^---\s*$/m)[1] ?? "")?.[1];
 
 /** What a child's `inherited(...)` section says: where it comes from, and the hash of what it holds. */
 export interface InheritedInfo { from: string; area: Area; scale: number; hash: string | null; line: number; /** No section yet: from the frontmatter's parent: and area:. */ missing?: boolean }
@@ -211,7 +310,7 @@ export function sameOutlines(a: string[], b: string[]): boolean {
 /** A first inherited section for a child written by hand: after its intent (or its frontmatter), before its own layers. */
 function insertInherited(childText: string, parent: Pick<MapModel, "features" | "level" | "name">, info: InheritedInfo, childWidth: number): string {
   const k = Math.round((childWidth / info.area[2]) * 1000) / 1000;
-  const statements = inheritedStatements(parent, info.area, k);
+  const statements = inheritedStatements(parent, info.area, k, levelOf(childText));
   const block = [
     `# Copied from ${parent.name}: clipped to the area and scaled by ${k}. Read-only here; change them on the parent map.`,
     `inherited(from=[[${info.from}]], area="${fmtArea(info.area)}", scale=${k}, parent-hash="${inheritedHash(statements)}"):`,
@@ -231,7 +330,7 @@ export function inheritedUpToDate(childText: string, parent: Pick<MapModel, "fea
   const info = inheritedInfo(childText); if (!info) return null;
   if (info.missing) return false;
   const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
-  const now = inheritedStatements(parent, info.area, k);
+  const now = inheritedStatements(parent, info.area, k, levelOf(childText));
   if (info.hash === inheritedHash(now)) return true;
   return info.hash !== null && sameOutlines(currentStatements(childText), now);
 }
@@ -245,7 +344,7 @@ export function refreshInherited(childText: string, parent: Pick<MapModel, "feat
   if (info.missing) return { text: insertInherited(childText, parent, info, childWidth), changed: true };
   const s = parse(childText).doc.body.find((n): n is Stmt => n.kind === "stmt" && n.type === "inherited")!;
   const k = Number.isFinite(info.scale) ? info.scale : childWidth / info.area[2];
-  const statements = inheritedStatements(parent, info.area, k); const hash = inheritedHash(statements);
+  const statements = inheritedStatements(parent, info.area, k, levelOf(childText)); const hash = inheritedHash(statements);
   const [a, b] = stmtLines(childText, s);
   const head = `inherited(from=[[${s.attrs.find((x) => x.key === "from")!.raw.replace(/^\[\[|\]\]$/g, "")}]], area="${fmtArea(info.area)}", scale=${k}, parent-hash="${hash}"):`;
   const ls = childText.split("\n");

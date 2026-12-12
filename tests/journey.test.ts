@@ -10,7 +10,7 @@ import { parse } from "../src/engine/format/parser.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
 
-const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana", p), "utf8").replace(/\r\n/g, "\n");
+const read = (p: string) => fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade", p), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 // the test maps carry Zoey's journey of Book 1 (slice 5.5): Aurel, Harrow, Zyx on Thettana (part 1), then the city (part 2)
 const TH = read("thettana.zyxm"), ZYX = read("cities/zyx.zyxm");

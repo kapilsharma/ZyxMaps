@@ -6,7 +6,7 @@
    "modal": true,
    "created": true,
    "parentLine": true,
-   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 185847\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
+   "head": "---\nzyxm: 0.1\nname: Harrow\nlevel: city\nseed: 535373\nsize: 2560 x 1600  # map units\nscale: 1 unit = 156.3 m\nparent: [[thettana]]\narea: \"1196 845 40 25\"\n---\n\n# A sub-map of Thettana. The outlines below come from it: clipped to the area and scaled by 64.\n# They are read-only here; change them on the parent map, then refresh them here.\ninherited(from=[[thettana]], area=\"1196 845 40 25\", scale=64, parent-hash=\"151da548bb6a37be\"):"
   },
   {
    "name": "Ctrl+Z removes the submap line from the parent, Ctrl+Y puts it back",
@@ -15,7 +15,7 @@
   },
   {
    "name": "The new city opens: inherited Aurelan coast, no problems",
-   "file": "TestMaps/Thettana/cities/harrow.zyxm",
+   "file": "TestMaps/Handmade/cities/harrow.zyxm",
    "problems": [],
    "inherited": [
     "inherited.aurelan"
@@ -25,75 +25,75 @@
    "name": "After the switch: the same view in the same leaf now shows the city",
    "err": null,
    "same": true,
-   "vFile": "TestMaps/Thettana/cities/zyx.zyxm",
-   "aFile": "TestMaps/Thettana/cities/zyx.zyxm",
+   "vFile": "TestMaps/Handmade/cities/zyx.zyxm",
+   "aFile": "TestMaps/Handmade/cities/zyx.zyxm",
    "aType": "zyx-maps-map",
    "switches": [
     {
-     "at": 15924.699999928474,
-     "from": "TestMaps/Thettana/thettana.zyxm",
-     "to": "TestMaps/Thettana/cities/zyx.zyxm"
+     "at": 18045.599999904633,
+     "from": "TestMaps/Handmade/thettana.zyxm",
+     "to": "TestMaps/Handmade/cities/zyx.zyxm"
     }
    ],
    "aSwitches": 1,
-   "neighbour": "TestMaps/Thettana/thettana.zyxm",
+   "neighbour": "TestMaps/Handmade/thettana.zyxm",
    "rendererCanvases": 2
   },
   {
    "name": "Wheel into Zyx: the city loads, fades in and becomes the active map",
-   "file": "TestMaps/Thettana/cities/zyx.zyxm",
-   "neighbour": "parent:TestMaps/Thettana/thettana.zyxm",
+   "file": "TestMaps/Handmade/cities/zyx.zyxm",
+   "neighbour": "parent:TestMaps/Handmade/thettana.zyxm",
    "load": {
-    "path": "TestMaps/Thettana/cities/zyx.zyxm",
-    "ms": 199.39999997615814,
-    "buildMs": 85.29999995231628
+    "path": "TestMaps/Handmade/cities/zyx.zyxm",
+    "ms": 481.60000002384186,
+    "buildMs": 296.3000000715256
    },
    "switches": [
-    "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
+    "TestMaps/Handmade/thettana.zyxm -> TestMaps/Handmade/cities/zyx.zyxm"
    ],
    "problems": []
   },
   {
    "name": "Wheel back out: Thettana is the active map again",
-   "file": "TestMaps/Thettana/thettana.zyxm",
+   "file": "TestMaps/Handmade/thettana.zyxm",
    "neighbour": null,
    "switches": [
-    "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm",
-    "TestMaps/Thettana/cities/zyx.zyxm -> TestMaps/Thettana/thettana.zyxm"
+    "TestMaps/Handmade/thettana.zyxm -> TestMaps/Handmade/cities/zyx.zyxm",
+    "TestMaps/Handmade/cities/zyx.zyxm -> TestMaps/Handmade/thettana.zyxm"
    ]
   },
   {
    "name": "Half-way: the city at opacity 0.5 over a muted Thettana",
-   "file": "TestMaps/Thettana/thettana.zyxm",
-   "neighbour": "child:TestMaps/Thettana/cities/zyx.zyxm",
+   "file": "TestMaps/Handmade/thettana.zyxm",
+   "neighbour": "child:TestMaps/Handmade/cities/zyx.zyxm",
    "child": "0.5",
    "parent": "0.825"
   },
   {
    "name": "Frames during the drill-down and back",
-   "frames": 611,
+   "frames": 633,
    "p50": 16.7,
    "p95": 16.9,
-   "p99": 17.3,
-   "max": 83.3,
-   "over33": 1,
+   "p99": 17.1,
+   "max": 299.9,
+   "over33": 4,
    "aroundSwitches": [
     16.7,
-    16.8,
+    16.7,
     16.6,
     16.7,
     16.6,
-    16.9,
-    16.4,
     16.8,
+    16.7,
     16.5,
+    16.6,
     16.7,
     16.8,
     16.6,
-    16.6,
-    16.6
+    83.2,
+    16.8
    ],
-   "fadeSteps": 23
+   "fadeSteps": 22
   },
   {
    "name": "Ctrl held on Thettana: every sub-map is outlined with its name",
@@ -115,7 +115,7 @@
    "flew": true,
    "crumbs": "Thettana›Zyx",
    "switches": [
-    "TestMaps/Thettana/thettana.zyxm -> TestMaps/Thettana/cities/zyx.zyxm"
+    "TestMaps/Handmade/thettana.zyxm -> TestMaps/Handmade/cities/zyx.zyxm"
    ]
   },
   {
@@ -156,51 +156,51 @@
    "source": "worker",
    "inheritedLand": 1,
    "generatedLand": 0,
-   "rivers": 59,
-   "settlements": 41,
+   "rivers": 68,
+   "settlements": 42,
    "problems": []
   },
   {
    "name": "Wheel from Thettana down through Zyx into Old Town",
-   "file": "TestMaps/Thettana/districts/old-town.zyxm",
+   "file": "TestMaps/Handmade/districts/old-town.zyxm",
    "crumbs": "Thettana›Zyx›Old Town",
-   "neighbour": "TestMaps/Thettana/cities/zyx.zyxm"
+   "neighbour": "TestMaps/Handmade/cities/zyx.zyxm"
   },
   {
    "name": "And back up to Thettana: frames over the whole path",
-   "file": "TestMaps/Thettana/thettana.zyxm",
+   "file": "TestMaps/Handmade/thettana.zyxm",
    "switches": [
     "thettana.zyxm -> zyx.zyxm",
     "zyx.zyxm -> old-town.zyxm",
     "old-town.zyxm -> zyx.zyxm",
     "zyx.zyxm -> thettana.zyxm"
    ],
-   "frames": 1760,
+   "frames": 1740,
    "p50": 16.7,
-   "p95": 17,
-   "p99": 33.1,
-   "max": 116.7,
-   "over33": 16,
+   "p95": 16.9,
+   "p99": 33.4,
+   "max": 133.3,
+   "over33": 20,
    "aroundSwitches": [
+    16.6,
+    16.6,
+    16.7,
+    16.7,
+    16.7,
+    16.5,
+    16.5,
     16.7,
     16.7,
     16.6,
     16.6,
     16.6,
-    16.7,
-    16.7,
     16.6,
     16.6,
     16.7,
-    16.9,
-    16.9,
-    16.4,
-    16.4,
-    16.6,
     16.8,
     16.8,
-    16.6,
-    16.6,
+    16.8,
+    16.8,
     16.6
    ]
   }

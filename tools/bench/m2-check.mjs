@@ -25,7 +25,7 @@ const openAndWait = (file) => c.eval(`
     landCells: v.model.terrain?.height.length ?? 0, genMs: Math.round(v.genInfo.ms), source: v.genInfo.source, readyMs, longTasksMs: longTasks, steps: Object.fromEntries(Object.entries(v.genInfo.steps ?? {}).map(([k, x]) => [k, Math.round(x)])) };`);
 try {
   await c.enablePlugin();
-  for (const [key, file] of [["intent", "TestMaps/Intent/intent-world.zyxm"], ["thettana", "TestMaps/Thettana/thettana.zyxm"]]) {
+  for (const [key, file] of [["intent", "TestMaps/Intent/intent-world.zyxm"], ["thettana", "TestMaps/Handmade/thettana.zyxm"]]) {
     report[key] = await openAndWait(file);
     await sleep(500); await shot(`${key}-overview.png`);
     const dt = await c.eval(`

@@ -509,6 +509,56 @@ A map can have child maps for parts of it: world → region → city → distric
    - The Zyx example below has too large an area (64 units of a 10 km world, about 640 km). It comes from a test map; do not copy its numbers.
 4. Leave out `inherited(...)`, then run `node tools/zyxm.ts refresh child.zyxm`. It writes the section from the parent as the plugin shows it, generated content included: the parent's land, water and rivers, and from a city its districts, walls and streets. They are clipped to the area, scaled, and stay read-only in the child. Until then, `check` warns (ZYXM036). In Obsidian, the same warning has a Refresh button. When the parent's land, water or rivers change inside the area, `refresh` again; for a city parent, so do its districts, walls and streets. Other changes to the parent (names elsewhere, ranks, settlements, overrides) do not need a refresh, and `refresh` says "already in step".
 
+**Child maps of a generated world** ([ADR 0011](adr/0011-sub-maps-of-generated-worlds.md)) work differently, because the world's own detail is in its snapshot, not in its text:
+
+- **A region of a random world** has no `inherited(...)` section. Its frontmatter `parent:` and `area:` are all it needs:
+
+  ```text
+  ---
+  zyxm: 0.1
+  name: Galsia
+  level: region
+  seed: 5150
+  size: 3200 x 1800  # map units
+  scale: 1 unit = 2.5 km
+  parent: [[thettana]]
+  area: "1350 450 800 450"
+  ---
+
+  intent:
+    "Describe this region here, one sentence per line."
+  ```
+
+  - While it is not locked, it is drawn from the parent as the plugin shows it, edits included: the parent's land, at finer detail, with its lakes, rivers, towns, roads, markers, and its states, provinces, cultures and religions, under the same names and ids (`generated.state.3` on the world is `generated.state.3` here).
+  - The seed changes only the small detail: the bends of the coast, the forests, the hills.
+  - The parent should be locked first (the plugin's sub-map tool asks for that). Locking the region saves its own snapshot; after that it no longer reads its parent, and changes to the parent do not reach it.
+  - If the parent file can't be found, the region can't be drawn (warning ZYXM041).
+- **A city of a generated world's town** has an `inherited(...)` section as above, which also holds the parent's roads that enter the area and the towns in it, hidden (`display=none`). A new city map starts from the main town there:
+  - its intent describes the town;
+  - its districts fit its population: the harbour, citadel, temple, market and slums it has are named districts;
+  - it gets a `wall` only if the town has walls, with a gate for each road that comes in.
+
+  ```text
+  inherited(from=[[regions/galsia]], area="683 1257 240 150", scale=10, parent-hash="…"):
+    landmass_1 is landmass(name="Cragrik"):
+      0,0 1665.7,0 …
+    road_2 is road(name="Nightshade road", kind=road):
+      1198,748 1287.8,0
+    settlement_9 is settlement(name="Zyx", kind=capital, x=1198, y=748, population=26082, port=yes, walls=yes, citadel=yes, temple=yes, display=none)
+
+  intent:
+    "Zyx, the capital of the Principality of Cora: about 26,000 people, a port, walled, with a citadel."
+
+  districts is layer():
+    generate district(count=8)
+    docks is district(kind=harbour, hint="harbour, at the coast")
+    citadel is district(kind=castle, hint="centre")
+
+  streets is layer():
+    wall is wall(gates=2)
+    generate road(kind=street, count=120)
+  ```
+
 Map links (`parent:`, `submap(map=…)`, `inherited(from=…)`) are paths inside the project folder, with or without `.zyxm`. A bare name works when it is unique in the project. A project is a folder with a `<name>.zyxmaps` file. The plugin manages that file; do not write it by hand. Without one, links resolve from the folder of the map itself, which is enough for maps kept in one folder. With one (the plugin's *New map project* command), they resolve from the project folder, so children can live in subfolders such as `cities/`.
 
 Coordinates in a child are its own: `0,0` is the top left of the child map, not of the parent.
@@ -562,6 +612,7 @@ journeys is layer():
 | ZYXM037 | A journey stop that is not a place on the map |
 | ZYXM038 | Unknown style |
 | ZYXM039 | A locked map whose snapshot file is missing: it is generated from its text (warning) |
+| ZYXM041 | A region of a generated world whose parent map can't be found: it can't be drawn (warning, in Obsidian) |
 
 ## 13. Complete examples
 
@@ -678,7 +729,7 @@ story is layer(locked=yes):
   inn is building(name="The Gilded Eel", kind=inn, x=1050, y=330, note=[[The Gilded Eel]])
 ```
 
-The repository's test maps (`ZyxMapsDocs/TestMaps/`, copied for the tests to `tests/fixtures/TestMaps/`) are complete, checked examples of every level.
+The repository's test maps (`ZyxMapsDocs/TestMaps/`, copied for the tests to `tests/fixtures/TestMaps/`) are complete, checked examples of every level. `Handmade/` is a world drawn by hand, with named land, journeys and a district. A generated world with a region and a city, `Thettana/`, is not in git: make it with `node tools/test-maps.ts`.
 
 ## 14. Rules of thumb
 

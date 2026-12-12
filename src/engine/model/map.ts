@@ -1,6 +1,7 @@
 // Map model: what a .zyxm file describes, ready to render. Built from the syntax tree.
 // Engine code: no Obsidian, DOM or Pixi imports.
 import type { Node, Stmt, ZyxmDoc } from "../format/ast.ts";
+import type { ParentPart } from "../generate/parent-part.ts";
 import { TYPES } from "../format/validator.ts";
 import { labelAnchor } from "../geometry/polygon.ts";
 
@@ -79,6 +80,8 @@ export interface MapModel {
   terrain?: Terrain;
   /** Overrides whose generated target no longer exists (after generation). */
   orphanOverrides?: Stmt[];
+  /** A region of a generated world (ADR 0011): what it takes from its parent, set by the plugin before generating. */
+  parentPart?: ParentPart;
 }
 
 export function unquote(raw: string): string {

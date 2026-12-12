@@ -5,7 +5,7 @@ import path from "node:path";
 import { parse } from "../src/engine/format/parser.ts";
 import { buildModel, labelPoint } from "../src/engine/model/map.ts";
 
-const DIR = path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana");
+const DIR = path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade");
 const load = (f: string) => buildModel(parse(fs.readFileSync(path.join(DIR, f), "utf8")).doc);
 
 test("thettana: header, layers, features and submaps", () => {

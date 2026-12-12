@@ -16,5 +16,6 @@ Status values: Proposed, Accepted, Superseded by NNNN.
 | [0008](0008-locked-maps.md) | Locked maps keep a snapshot of what was generated | Accepted; narrowed by 0009 (no unlock) |
 | [0009](0009-azgaar-based-world-generation.md) | Generate, then lock and edit; world generation adapted from Azgaar's generator | Accepted |
 | [0010](0010-format-for-generated-worlds.md) | The `.zyxm` format for generated worlds: `world:` options, states, provinces, cultures, religions, `show:` | Accepted |
+| [0011](0011-sub-maps-of-generated-worlds.md) | Sub-maps of generated worlds: regions drawn again at finer detail, cities from their town | Accepted (details open to review); narrows 0001 decision 2 |
 
 0001–0006 are based on the M0 spike: [spike/findings.md](../spike/findings.md).

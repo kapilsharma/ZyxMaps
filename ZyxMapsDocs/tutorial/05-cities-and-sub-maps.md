@@ -6,6 +6,8 @@ A world map shows a city as a dot. To see its streets, make a **sub-map**: a sep
 
 ## Make a city map
 
+Your world must be locked first (chapter 2): a sub-map is made from a finished map. If it isn't, the Sub-map tool says so.
+
 1. On the world map, zoom in on the place for your city, for example the Capital.
 2. Press **M** (the Sub-map tool).
 3. Drag a rectangle around the city and a little land around it. A small rectangle is right: a city is a few kilometres across, a speck on a world map.
@@ -70,6 +72,28 @@ If you change the world where the city is (paint the coast, move the river), the
 
 ## Regions and districts
 
-The same tool makes other levels. A large rectangle on a world gives a **region** map, a more detailed part of the world, generated inside the land it copies. A rectangle on a city gives a **district** map. District maps are not generated yet: you draw them by hand on top of the city's outlines.
+The same tool makes other levels. A large rectangle on a world gives a **region** map, a more detailed part of the world. A rectangle on a city gives a **district** map. District maps are not generated yet: you draw them by hand on top of the city's outlines.
+
+### A region of a random world
+
+On a random world, the kind made with the panel in chapter 2, a region is that part of the world drawn again at finer detail. Here a rectangle is dragged over part of an island on a locked random world, and named *Cora Coast*:
+
+![A large rectangle on a world: the level is Region](images/09b-region-dialog.png)
+
+![The region: the same kingdoms, towns and roads, with a finer coast, hills and forests](images/09c-region.png)
+
+- **Everything on the world comes along:** its coast, lakes and rivers, its towns with their names, its roads, its kingdoms, provinces, cultures and religions, and its markers. They're in the same places and have the same names.
+- **What is new is the detail:** the coast and lake shores bend more finely, hills and mountains are drawn, and forests grow (with names).
+- **New details** in the panel tries other bends of the coast, other forests and other hills. The towns, roads and borders stay. When you like it, press **Lock and start editing…**.
+- **The region copies nothing into its text.** Until you lock it, it is drawn from the world as it is, so a change to the world shows in the region too. Once locked, it keeps what it has, and later changes to the world don't reach it.
+
+### A city of a random world's town
+
+A city map made around a town of a random world (or of one of its regions) starts from what the world knows about that town:
+
+- the sub-map dialog suggests the town's name;
+- the city's description says what it is, for example *"Zyx, the capital of the Principality of Cora: about 26,000 people, a port, walled, with a citadel."*;
+- it gets more districts the bigger the town is, and a harbour, citadel, temple quarter, market or slums if the town has them;
+- it has a wall only if the town is walled, with a gate where each of the world's roads comes in.
 
 Next: [notes, journeys, styles and export →](06-notes-journeys-export.md)

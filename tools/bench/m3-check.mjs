@@ -254,7 +254,7 @@ try {
 
   // ---- slice 3.6: acceptance on Thettana. Edit with the tools, change the intent, then the seed:
   // every edit is still in the file and on the map, or reported as an orphan, never lost silently.
-  const TH = "TestMaps/Thettana/thettana.zyxm";
+  const TH = "TestMaps/Handmade/thettana.zyxm";
   const thText = () => fs.readFileSync(path.join(VAULT, TH), "utf8");
   const waitFile = async (pred) => { for (let i = 0; i < 80; i++) { if (pred(thText())) return true; await sleep(100); } return false; };
   await c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(TH)}); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20));`);
@@ -309,7 +309,7 @@ try {
   step("Keep as hand-drawn: a generated village becomes the author's own", { ...kv, kept, selected: (await state()).selected, sameNameOnMap: await c.eval(`return window.__v.model.features.filter(f => f.label === ${JSON.stringify(kv.name)}).map(f => f.section)`), ...(await onMap()) });
 
   // ---- Zoey Nyxx's city (both test maps every milestone): a district, a street and a wall
-  const CITY = "TestMaps/Thettana/cities/zyx.zyxm";
+  const CITY = "TestMaps/Handmade/cities/zyx.zyxm";
   const cityText = () => fs.readFileSync(path.join(VAULT, CITY), "utf8");
   const waitCity = async (pred) => { for (let i = 0; i < 80; i++) { if (pred(cityText())) return true; await sleep(100); } return false; };
   await c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(CITY)}); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view; const t = performance.now(); while (leaf.view.genInfo.source === 'none' && performance.now() - t < 20000) await new Promise(r => setTimeout(r, 20)); window.__v.fit(); window.__v.mapEditor.setTool('select'); window.__v.mapEditor.roadKind = 'street'; window.__v.mapEl.focus();`);

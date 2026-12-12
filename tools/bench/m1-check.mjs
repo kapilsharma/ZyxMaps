@@ -15,7 +15,7 @@ const shot = async (name) => fs.writeFileSync(path.join(OUT, name), Buffer.from(
 const open = (p) => c.eval(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(p)}); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); await new Promise(r => setTimeout(r, 1500)); window.__v = leaf.view; return { type: leaf.view.getViewType(), problems: leaf.view.problems?.length ?? null, features: leaf.view.model?.features.length ?? null }`);
 try {
   await c.enablePlugin();
-  const MAP = "TestMaps/Thettana/thettana.zyxm";
+  const MAP = "TestMaps/Handmade/thettana.zyxm";
   report.open = await open(MAP);
   await sleep(800); await shot("thettana-overview.png");
 
@@ -52,8 +52,8 @@ try {
   report.export = { exists: fs.existsSync(svgPath), bytes: fs.existsSync(svgPath) ? fs.statSync(svgPath).size : 0 };
 
   // city map and project view
-  report.city = await open("TestMaps/Thettana/cities/zyx.zyxm"); await sleep(800); await shot("zyx-city.png");
-  report.project = await open("TestMaps/Thettana/Thettana.zyxmaps"); await sleep(800); await shot("project.png");
+  report.city = await open("TestMaps/Handmade/cities/zyx.zyxm"); await sleep(800); await shot("zyx-city.png");
+  report.project = await open("TestMaps/Handmade/Thettana.zyxmaps"); await sleep(800); await shot("project.png");
   report.memoryMB = await c.eval("return Math.round(performance.memory.usedJSHeapSize / 1048576)");
 } finally {
   fs.writeFileSync(path.join(OUT, "m1-check.json"), JSON.stringify(report, null, 1));

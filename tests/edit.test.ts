@@ -10,7 +10,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { hitTest, anchorOf } from "../src/engine/geometry/hit.ts";
 import { generationText, cacheKey } from "../src/engine/generate/result.ts";
 
-const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const diff = (a: string, b: string) => {
   const x = a.split("\n"), y = b.split("\n");
   const dp = Array.from({ length: x.length + 1 }, () => new Int32Array(y.length + 1));
@@ -141,7 +141,7 @@ test("map edits on the author's own features change the file in place; inherited
   assert.ok(!/cape_vell is landmass/.test(t3));
   // vell_port still says near=cape_vell: the problems list shows the broken reference
   assert.ok(check(t3).problems.some((p) => p.code === "ZYXM025" && /cape_vell/.test(p.message)));
-  const CITY = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8");
+  const CITY = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade/cities/zyx.zyxm"), "utf8");
   const coast = buildModel(parse(CITY).doc).features.find((f) => f.section === "inherited")!;
   assert.ok("refused" in moveFeature(CITY, coast, 1, 1));
 });

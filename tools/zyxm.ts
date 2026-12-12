@@ -8,7 +8,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { check, formatProblems } from "../src/engine/format/validator.ts";
-import { buildModel } from "../src/engine/model/map.ts";
+import { buildModel, type MapModel } from "../src/engine/model/map.ts";
+import { generateRegion } from "../src/engine/generate/region.ts";
+import { isWorldRegion, parentPart } from "../src/engine/generate/parent-part.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
 import { resolveMapLink, checkProjectFile, PROJECT_EXT } from "../src/engine/project.ts";
 import { generate, generatesAt, withGenerated } from "../src/engine/generate/pipeline.ts";
@@ -22,12 +24,22 @@ import { lockProblems, lockedPath, readSnapshot, type Snapshot } from "../src/en
 const USAGE = "usage: zyxm check <file.zyxm>... [--json]\n       zyxm refresh <child.zyxm>\n       zyxm render <file.zyxm> [-o out.svg] [--width 1600] [--all-ranks] [--area \"x y w h\"] [--style atlas|parchment] [--no-generate]";
 
 /** A map as the plugin shows it: the file, with its generated content for the levels that generate. */
-function shownModel(file: string, text = fs.readFileSync(file, "utf8")) {
+function shownModel(file: string, text = fs.readFileSync(file, "utf8")): MapModel {
   const m = buildModel(parse(text).doc);
   if (!generatesAt(m.level) || m.empty) return m; // generation: none: nothing is generated
   const snap = m.locked ? snapshotOf(file) : null; // a locked map: its snapshot (ADR 0008)
   if (snap) return withGenerated(m, snap);
+  const pf = m.level === "region" && m.parent && m.area ? parentFileOf(file, m.parent) : null;
+  if (pf) { // a region of a generated world: drawn from the parent as it is shown (ADR 0011)
+    const parent = buildModel(parse(fs.readFileSync(pf, "utf8")).doc);
+    if (isWorldRegion(m, parent)) return withGenerated(m, generateRegion(m, parentPart(shownModel(pf), m.area!, m.width, m.height)));
+  }
   return withGenerated(m, m.level === "city" ? generateCity(m) : toResult(generate(m)));
+}
+/** A map's parent file, from its parent: link, or null when it cannot be found */
+function parentFileOf(file: string, link: string): string | null {
+  const { paths, rel } = projectPaths(file); const res = resolveMapLink(link, rel, paths);
+  return res.path ? path.join(path.dirname(path.resolve(file)), path.relative(path.dirname(rel), res.path)) : null;
 }
 function snapshotOf(file: string): Snapshot | null {
   const p = lockedPath(file); return fs.existsSync(p) ? readSnapshot(fs.readFileSync(p, "utf8")) : null;
@@ -60,6 +72,9 @@ function checkFile(file: string) {
   const { paths, rel } = projectPaths(file);
   const r = check(text, { resolveMap: (t) => resolveMapLink(t, rel, paths).result });
   const m = buildModel(r.doc); // a locked map: is its snapshot there, and does it hold all that is asked for?
+  // a region of a generated world copies nothing from it (ADR 0011): no inherited section is needed
+  const pf = m.level === "region" && m.parent && m.area ? parentFileOf(file, m.parent) : null;
+  if (pf && isWorldRegion(m, buildModel(parse(fs.readFileSync(pf, "utf8")).doc))) r.problems = r.problems.filter((p) => p.code !== "ZYXM036");
   if (m.locked && generatesAt(m.level)) r.problems = [...r.problems, ...lockProblems(m, snapshotOf(file), path.basename(lockedPath(file)))].sort((a, b) => a.line - b.line || a.col - b.col);
   return r;
 }

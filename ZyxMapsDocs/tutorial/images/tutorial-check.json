@@ -64,11 +64,11 @@
    "dice": true,
    "seedBefore": 48213,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 959078,
-   "generated": 190,
+   "seed": 182800,
+   "generated": 198,
    "land": 4,
    "problems": [],
-   "inFile": "seed: 959078"
+   "inFile": "seed: 182800"
   },
   {
    "name": "Ctrl+Z brings the previous seed back",
@@ -77,7 +77,7 @@
   },
   {
    "name": "Lock generated map: a snapshot file; another seed in the text changes nothing generated",
-   "snapshot": 979463,
+   "snapshot": 979493,
    "line": true,
    "source": "locked",
    "same": true,
@@ -193,7 +193,7 @@
   {
    "name": "The city opens generated, inside the world's coast and rivers",
    "file": "Eldmoor/cities/capital.zyxm",
-   "seed": 600605,
+   "seed": 75637,
    "generated": 75,
    "land": 1,
    "problems": []
@@ -214,6 +214,21 @@
    "noUnlock": true,
    "source": "locked",
    "snapshotKept": true
+  },
+  {
+   "name": "A region of a generated world: drawn from it at finer detail, with its kingdoms and towns",
+   "level": "region",
+   "copied": false,
+   "states": 3,
+   "towns": 31,
+   "zyx": true,
+   "note": "This region is Thettana at finer detail: its coast, lakes, rivers, towns, roads and borders come from Thettana, with the same names. New details changes only the small things: the bends of the coast, the forests and the hills.",
+   "button": [
+    "New details",
+    "Lock and start editing…"
+   ],
+   "worldRegion": true,
+   "problems": []
   },
   {
    "name": "Export dialog",

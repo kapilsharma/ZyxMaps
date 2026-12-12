@@ -8,7 +8,9 @@ authors below, under their licenses. This file is written by `node tools/third-p
 World generation in `src/engine/generate/world/` is adapted from
 [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator)
 ([ADR 0009](ZyxMapsDocs/adr/0009-azgaar-based-world-generation.md)). Each adapted file names the file it
-comes from and what was changed.
+comes from and what was changed. Regions of generated worlds (`src/engine/generate/region.ts`,
+[ADR 0011](ZyxMapsDocs/adr/0011-sub-maps-of-generated-worlds.md)) follow the way of his submap tool
+(`resample.ts`): heights laid on a finer grid, and what the world has put back on top.
 
 ```text
 MIT License

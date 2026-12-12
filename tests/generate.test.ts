@@ -58,7 +58,7 @@ test("intent world: the crescent opens to the east", () => {
 });
 
 test("thettana: drawn coasts are kept; no generated land, relief inside the drawn land", () => {
-  const m = load("Thettana/thettana.zyxm"); const g = generate(m);
+  const m = load("Handmade/thettana.zyxm"); const g = generate(m);
   assert.equal(g.features.filter((f) => f.type === "landmass").length, 0);
   assert.ok(g.terrain.height.length > 1000);
   const aurelan = m.features.find((f) => f.id === "aurelan")!;
@@ -84,7 +84,7 @@ test("template language: steps parse, unknown steps are refused", () => {
 });
 
 test("rivers run downhill and end at the sea, a lake or another river", () => {
-  for (const f of ["Intent/intent-world.zyxm", "Thettana/thettana.zyxm"]) {
+  for (const f of ["Intent/intent-world.zyxm", "Handmade/thettana.zyxm"]) {
     const g = generate(load(f));
     assert.ok(g.water.rivers.length >= 5, `${f}: ${g.water.rivers.length} rivers`);
     for (const r of g.water.rivers) {
@@ -119,7 +119,7 @@ test("climate: colder towards the poles and up high; rain falls on land", async 
 });
 
 test("thettana: hand-drawn rivers are kept; generated ones join them instead of doubling them", () => {
-  const m = load("Thettana/thettana.zyxm"); const g = generate(m);
+  const m = load("Handmade/thettana.zyxm"); const g = generate(m);
   assert.ok(!g.filled.has("silverrun"), "a drawn river keeps its own points");
   assert.ok(g.water.rivers.every((r) => r.mouth !== "lake" || g.water.lake[r.cells.at(-1)!]));
 });
@@ -137,7 +137,7 @@ test("biomes follow climate: cold is tundra or ice, hot and wet is rainforest, h
 
 test("thettana: the far south is cold, hand-drawn Greywood keeps its kind, forests do not overlap it", async () => {
   const { BIOME, BIOMES } = await import("../src/engine/generate/biomes.ts");
-  const m = load("Thettana/thettana.zyxm"); const g = generate(m);
+  const m = load("Handmade/thettana.zyxm"); const g = generate(m);
   const varn = m.features.find((f) => f.id === "varn")!; let cold = 0, n = 0;
   for (let i = 0; i < g.graph.n; i++) if (g.h[i] >= SEA_LEVEL && pointInPolygon(g.graph.x[i], g.graph.y[i], varn.points)) { n++; if ([BIOME.tundra, BIOME.glacier, BIOME.taiga, BIOME["cold-steppe"]].includes(g.biomes.biome[i])) cold++; }
   assert.ok(cold / n > 0.8, `${cold}/${n} of Varn is cold`);
@@ -159,7 +159,7 @@ test("intent world: the forest asked for by name is a conifer forest on Aurelan"
 
 test("names: every feature the file does not name gets a unique name in its culture's sound", async () => {
   const { SOUNDS } = await import("../src/engine/generate/names.ts");
-  for (const f of ["Intent/intent-world.zyxm", "Thettana/thettana.zyxm"]) {
+  for (const f of ["Intent/intent-world.zyxm", "Handmade/thettana.zyxm"]) {
     const m = load(f); const mm = withGenerated(m, generate(m));
     const unnamed = mm.features.filter((x) => !x.label && x.kind !== "none" && !["settlement", "marker", "label", "road", "building", "district", "wall", "route"].includes(x.type));
     assert.deepEqual(unnamed.map((x) => x.id), [], `${f}: features left without a name`);
@@ -176,7 +176,7 @@ test("names: every feature the file does not name gets a unique name in its cult
 });
 
 test("cultures cover all land, and names are deterministic", () => {
-  const m = load("Thettana/thettana.zyxm"); const a = generate(m), b = generate(m);
+  const m = load("Handmade/thettana.zyxm"); const a = generate(m), b = generate(m);
   for (let i = 0; i < a.graph.n; i++) if (a.h[i] >= SEA_LEVEL) assert.ok(a.cultures.of[i] >= 0, `land cell ${i} has no culture`);
   assert.deepEqual([...a.names], [...b.names]);
 });
@@ -224,7 +224,7 @@ test("roads: on land, and the named road joins its two settlements", async () =>
 });
 
 test("thettana: hand-placed settlements stay; villages from the generate line; the unnamed port is placed and named", () => {
-  const m = load("Thettana/thettana.zyxm"); const mm = withGenerated(m, generate(m));
+  const m = load("Handmade/thettana.zyxm"); const mm = withGenerated(m, generate(m));
   const aurel = mm.features.find((f) => f.id === "aurel")!; assert.deepEqual(aurel.points, m.features.find((f) => f.id === "aurel")!.points);
   assert.equal(mm.features.filter((f) => f.type === "settlement" && f.attrs.kind === "village").length, 60);
   const port = mm.features.find((f) => f.id === "vell_port")!; assert.equal(port.kind, "point"); assert.ok(port.label);
@@ -233,7 +233,7 @@ test("thettana: hand-placed settlements stay; villages from the generate line; t
 test("cache: a result survives serialisation, and the key follows the text and the generator version", async () => {
   const { toResult, serializeResult, deserializeResult, cacheKey } = await import("../src/engine/generate/result.ts");
   const { GENERATOR_VERSION } = await import("../src/engine/generate/pipeline.ts");
-  const m = load("Thettana/thettana.zyxm"); const r = toResult(generate(m));
+  const m = load("Handmade/thettana.zyxm"); const r = toResult(generate(m));
   const back = deserializeResult(serializeResult(r), GENERATOR_VERSION)!;
   const a = withGenerated(m, r), b = withGenerated(m, back);
   assert.deepEqual(b.features.map((f) => [f.id, f.label, f.points.length]), a.features.map((f) => [f.id, f.label, f.points.length]));

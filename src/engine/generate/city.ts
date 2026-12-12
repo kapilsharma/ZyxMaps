@@ -79,6 +79,10 @@ export function generateCity(m: MapModel): GenResult {
   // there is one (a city grows at its crossing), else on land a little away from water
   const drawnD = m.features.filter((f) => f.type === "district" && f.section !== "generated" && f.kind === "area");
   let focus: [number, number] = [W / 2, H / 2];
+  // a city of a generated world's town (ADR 0011): the town, hidden in the inherited section, is its middle
+  const town = m.features.filter((f) => f.type === "settlement" && f.section === "inherited" && f.kind === "point")
+    .sort((a, b) => Math.hypot(a.points[0] - W / 2, a.points[1] - H / 2) - Math.hypot(b.points[0] - W / 2, b.points[1] - H / 2))[0];
+  if (town) focus = [town.points[0], town.points[1]];
   if (drawnD.length) { let sx = 0, sy = 0, k = 0; for (const f of drawnD) for (let i = 0; i < f.points.length; i += 2) { sx += f.points[i]; sy += f.points[i + 1]; k++; } focus = [sx / k, sy / k]; }
   let center: [number, number] = focus, bestC = Infinity;
   for (let gx = 0.1; gx <= 0.9; gx += 0.02) for (let gy = 0.1; gy <= 0.9; gy += 0.02) {
@@ -218,7 +222,20 @@ export function generateCity(m: MapModel): GenResult {
     }
   }
   const wallF = m.features.find((f) => f.type === "wall" && f.section !== "generated" && f.kind === "none");
-  const gates = Math.max(1, Math.min(8, Number(wallF?.attrs.gates ?? 4)));
+  // the roads that come in from the parent (ADR 0011): a gate faces each, where it meets the map's edge
+  const edgeE = S * 0.01;
+  const roadIn: number[] = [];
+  for (const f of m.features) {
+    if (f.type !== "road" || f.section !== "inherited" || f.kind !== "line") continue;
+    for (const [x, y] of [[f.points[0], f.points[1]], [f.points[f.points.length - 2], f.points[f.points.length - 1]]]) {
+      if (Math.min(x, y, W - x, H - y) > edgeE) continue;
+      const a = Math.atan2(y - center[1], x - center[0]);
+      if (!roadIn.some((b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.45)) roadIn.push(a);
+    }
+  }
+  const gates = Math.max(1, Math.min(8, Number(wallF?.attrs.gates ?? (roadIn.length || 4))));
+  // a town without walls (its line says walls=no or has no walls=) has none, unless the file asks for one
+  const walled = !!wallF || !town || town.attrs.walls === "yes";
 
   // 6. streets: along cell edges. Main roads from the centre out through the gates to the edge of the map.
   const vAdj = new Map<number, Set<number>>();
@@ -243,8 +260,9 @@ export function generateCity(m: MapModel): GenResult {
   let roadN = 0;
   const edgeBand = spacingOut * 0.8;
   const exits = [...vAdj.keys()].filter((v) => vin(v) && onLand(g.vx[v], g.vy[v]) && Math.min(g.vx[v], g.vy[v], W - g.vx[v], H - g.vy[v]) < edgeBand);
+  const turn = rnd() * 0.5; // drawn either way, so the random sequence stays as it was without roads coming in
   if (cV >= 0) for (let k = 0; k < gates; k++) {
-    const a = (k / gates) * Math.PI * 2 + rnd() * 0.5;
+    const a = k < roadIn.length ? roadIn[k] : (k / gates) * Math.PI * 2 + (roadIn.length ? rnd() * 0.5 : k ? rnd() * 0.5 : turn);
     const gx = center[0] + Math.cos(a) * Rw, gy = center[1] + Math.sin(a) * Rw;
     const gV = wallLine.length ? nearestV(gx, gy) : nearestV(gx, gy);
     // out to the edge of the map, on land, roughly the way the gate faces; a gate facing the sea has no road beyond it
@@ -294,7 +312,7 @@ export function generateCity(m: MapModel): GenResult {
     const f = gen("district", ++distN, "area", pts2, { kind: D.kind }); features.push(f);
     if (D.kind !== "farmland" || nameRnd() < 0.5) names.set(f.id, { name: name(D.kind), culture: sound.key });
   });
-  if (wallLine.length >= 4) {
+  if (wallLine.length >= 4 && walled) {
     if (wallF) filled.set(wallF.id, { kind: "line", points: wallLine.map((v) => Math.round(v * 10) / 10) });
     else features.push(gen("wall", 1, "line", wallLine.map((v) => Math.round(v * 10) / 10), { gates: String(gates) }));
   }

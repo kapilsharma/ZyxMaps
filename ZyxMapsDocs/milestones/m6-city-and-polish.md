@@ -266,6 +266,20 @@ Rules from the ADRs and the PRD:
     - rivers widen downstream in map units;
     - relief stamps exist in sensible numbers;
     - the export clips realms, colours states, curves their names, dashes routes and has a symbol for every marker kind.
+- **#12, sub-maps of generated worlds** (2026-12-12). [ADR 0011](../adr/0011-sub-maps-of-generated-worlds.md); option B chosen in review.
+  - **Regions** of a random world are the world's part drawn again at finer detail, in the way of Azgaar's submap tool: the coast and lakes traced on 12,000 cells and bent by smooth noise (up to a third of a world cell), heights and biomes from the world's cells, and the world's rivers, towns, roads, markers, states, provinces, cultures and religions put back with the same ids and names. New: forests and hill and mountain icons. About 0.25 s in Node for a 3200 × 1800 region.
+  - **The panel** for such a region says where it comes from; its button is **New details** (the seed changes only the bends of the coast, forests and hills); all the Show ticks apply.
+  - **Cities** of a generated world's town take the roads that come in and the town (hidden) into their inherited section, and start from the town: intent, districts for its size, a harbour, citadel, temple, market or slums where it has them, a wall only if walled, a gate per road. The sub-map dialog suggests the town's name.
+  - **A sub-map is made from a locked map:** the tool asks to lock first. The lock question now names the map's level ("Lock this region…").
+  - **Decided while building** (in ADR 0011, open to review):
+    - the region keeps no copy of the world in its text, and reads the world only while in step 1;
+    - changes to the world after the region is locked do not reach it;
+    - no villages or roads of the region's own (Azgaar's submap adds none);
+    - ZYXM041 when a world region's parent is missing.
+  - **Test maps:** a new generated Thettana (seed 7731, archipelago, high-fantasy, 12 states) with the region Galsia and the city Zyx (Orava renamed), made by `node tools/test-maps.ts`; world and region locked, Zyx left in step 1. The hand-drawn Thettana moved to `TestMaps/Handmade/` (tests, bench checks and the Book 1 notes follow it).
+  - **Snapshots are large:** 2.4 MB for the world, 1.8 MB for the region. Decided in review: the generated test maps are for local testing only and stay out of git (`.gitignore`); the tests make them in memory, the bench checks on disk when missing. The hand-drawn `Handmade/` stays in git.
+  - **Checks in Obsidian:** the tutorial check has a new step: the sub-map tool on the generated Thettana makes a region that opens drawn from it (states, 31 named towns, Zyx, the panel's New details), and passes (21 steps). The M4 and M5 checks had stopped since #10, as their tools do nothing on a map in step 1: they now lock the hand-drawn world (and, in M5, the city) first, and both run through.
+  - **Tests** in `tests/region.test.ts`: towns in the same place and on land; realms, rivers, roads with their ids and names; the coast within half a world cell of the world's and finer; the seed moves bends, not towns; a new world region copies no outlines; Zyx's city file, its gates and its wall; no wall for an unwalled town.
 
 ## Ideas for later
 

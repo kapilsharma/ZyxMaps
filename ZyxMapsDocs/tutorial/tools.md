@@ -45,7 +45,7 @@ Shown once the map is locked or started empty, and always on district maps.
 | Label | L | Click to place text; drag a curve for the text to follow; type, then **Enter** | — |
 | Brush | B | Drag to paint; **Alt** paints the opposite; **[** and **]** change the size | What: land, water, forest, clear forest, region, clear region (city: land, water, district, clear district, forest, clear forest); size |
 | Stamp | S | Click for one symbol, drag for a row; **Alt-drag** erases | Symbol (and your own, see below); size; *Scatter* spreads them over the brush's width |
-| Sub-map | M | Drag a rectangle; then name the new map and choose its level | — |
+| Sub-map | M | Drag a rectangle; then name the new map and choose its level. The map must be locked first. On a generated world, a city's name is suggested from its town | — |
 | Journey | J | Click the places in order (an empty spot adds a marker); **Enter** finishes | Who: the traveller |
 
 **Esc** leaves a tool and goes back to Select. **Ctrl+Z** undoes and **Ctrl+Y** redoes (Cmd on a Mac). Click the map first so that it has the keyboard.

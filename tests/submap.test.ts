@@ -9,7 +9,7 @@ import { parse } from "../src/engine/format/parser.ts";
 import { buildModel } from "../src/engine/model/map.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
 
-const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 const errors = (t: string) => check(t).problems.filter((p) => p.severity === "error");
 const ZYX: Area = [1179, 602, 64, 40];
@@ -68,7 +68,7 @@ test("the parent gets one submap line, next to the others", () => {
 
 test("refreshing Zoey Nyxx's city: only the inherited section changes, and then it is up to date", async () => {
   const { refreshInherited, inheritedUpToDate, inheritedInfo } = await import("../src/engine/submap.ts");
-  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
+  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
   const parent = model(THETTANA);
   assert.deepEqual(inheritedInfo(ZYXT)?.area, [1179, 602, 64, 40]);
   assert.equal(inheritedUpToDate(ZYXT, parent, 2560), true, "the test map was brought in step in slice 4.5");
@@ -108,7 +108,7 @@ test("outlines that differ only by rounding are the same; a moved point is not",
 test("a child written by hand, without inherited(...): check warns, and a refresh adds the section", async () => {
   const { refreshInherited, inheritedUpToDate, inheritedInfo } = await import("../src/engine/submap.ts");
   const { check } = await import("../src/engine/format/validator.ts");
-  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
+  const ZYXT = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade/cities/zyx.zyxm"), "utf8").replace(/\r\n/g, "\n");
   const ls = ZYXT.split("\n"); const a = ls.findIndex((l) => l.startsWith("inherited(")); let b = a + 1; while (ls[b].startsWith("  ")) b++;
   const bare = [...ls.slice(0, a - 1), ...ls.slice(b)].join("\n"); // without the section and its comment
   assert.ok(!bare.includes("inherited("));

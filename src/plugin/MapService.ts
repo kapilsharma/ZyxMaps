@@ -9,6 +9,8 @@ import { GENERATOR_VERSION, generatesAt, withGenerated } from "../engine/generat
 import { cacheKey, deserializeResult, generationText, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import type { Generator } from "./generator.ts";
 import { lockedPath, readSnapshot, snapshotText, type Snapshot } from "../engine/lock.ts";
+import { isWorldRegion, parentPart, type ParentPart } from "../engine/generate/parent-part.ts";
+import { resolveMapLink } from "../engine/project.ts";
 
 export class MapService {
   /** Generated results by cache key, shared by all views, exports and embeds. */
@@ -108,6 +110,33 @@ export class MapService {
     return matches.length === 1 ? matches[0] : null;
   }
 
+  /** The cache key of a map's generated content: its text (without overrides of generated features), and for a region
+   * of a generated world what it takes from its parent (ADR 0011). */
+  genKey(text: string, part: ParentPart | null): string {
+    return cacheKey(generationText(text) + (part ? "\nparent-part " + part.hash : ""), GENERATOR_VERSION);
+  }
+
+  /** Parts of parents already made, by parent path, parent text, area and size: the parent is the same until it changes. */
+  private parts = new Map<string, ParentPart>();
+  /**
+   * What a region of a generated world takes from its parent (ADR 0011): made from the parent as shown. Null for any
+   * other map, and for a locked one (its snapshot is all it needs). `missing` when the parent cannot be read.
+   */
+  async parentPartFor(path: string, authored: MapModel): Promise<ParentPart | null | "missing"> {
+    if (authored.level !== "region" || !authored.parent || !authored.area || authored.locked || authored.empty) return null;
+    const parentPath = resolveMapLink(authored.parent, path, this.app.vault.getFiles().map((f) => f.path)).path;
+    const f = parentPath ? this.app.vault.getAbstractFileByPath(parentPath) : null;
+    if (!(f instanceof TFile)) return "missing";
+    const text = await this.app.vault.cachedRead(f);
+    if (!isWorldRegion(authored, buildModel(parse(text).doc))) return null;
+    const key = [parentPath, cacheKey(text, "part"), authored.area.join(" "), authored.width, authored.height].join("|");
+    const known = this.parts.get(key); if (known) return known;
+    const shown = await this.displayModel(f.path); if (!shown) return "missing";
+    const part = parentPart(shown, authored.area, authored.width, authored.height);
+    this.parts.set(key, part); if (this.parts.size > 8) this.parts.delete(this.parts.keys().next().value!);
+    return part;
+  }
+
   /** The map at a path as it is shown: its features with its generated content. Null if there is no such file. */
   async displayModel(path: string): Promise<MapModel | null> {
     const f = this.app.vault.getAbstractFileByPath(path); if (!(f instanceof TFile)) return null;
@@ -116,7 +145,10 @@ export class MapService {
     if (!authored.style) authored.style = await this.loadProjectStyle(path);
     if (!generatesAt(authored.level) || authored.empty) return authored; // generation: none: nothing is generated
     if (authored.locked) { const snap = await this.readSnapshot(path); if (snap) return withGenerated(authored, snap); } // ADR 0008
-    const key = cacheKey(generationText(text), GENERATOR_VERSION);
+    const part = await this.parentPartFor(path, authored);
+    if (part === "missing") return authored; // a region of a world it cannot find: nothing to draw it from
+    if (part) authored.parentPart = part;
+    const key = this.genKey(text, part);
     let res = this.memCache.get(key) ?? null;
     if (!res) {
       let p = this.inflight.get(key);

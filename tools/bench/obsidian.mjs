@@ -15,7 +15,10 @@ export const PLUGIN = "zyx-maps";
 function copyVault() {
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), "zyxmaps-vault-"));
   fs.cpSync(SOURCE_VAULT, dest, { recursive: true, filter: (src) => !/workspace.*.json$/.test(src) && !src.includes(".zyxmaps-cache") });
-  // the test maps as committed (tests/fixtures), whatever someone is trying out in the vault itself
+  // the test maps as committed (tests/fixtures), whatever someone is trying out in the vault itself; the generated
+  // Thettana is not in git: it is made the first time (tools/test-maps.ts)
+  if (!fs.existsSync(path.resolve(import.meta.dirname, "../../tests/fixtures/TestMaps/Thettana/thettana.zyxm")))
+    execFileSync(process.execPath, [path.resolve(import.meta.dirname, "../test-maps.ts")], { stdio: "inherit" });
   fs.cpSync(path.resolve(import.meta.dirname, "../../tests/fixtures/TestMaps"), path.join(dest, "TestMaps"), { recursive: true });
   return dest;
 }

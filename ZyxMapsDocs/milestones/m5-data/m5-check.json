@@ -5,14 +5,14 @@
    "aurelan": [
     "TestMaps/Book 1/Book 1 - Chapter 1.md",
     "spike/examples/thettana.zyxm",
-    "TestMaps/Thettana/thettana.zyxm"
+    "TestMaps/Handmade/thettana.zyxm"
    ],
    "eel": [
     "spike/examples/zoey-city.zyxm",
-    "TestMaps/Thettana/cities/zyx.zyxm"
+    "TestMaps/Handmade/cities/zyx.zyxm"
    ],
    "chapter3": [
-    "TestMaps/Thettana/thettana.zyxm"
+    "TestMaps/Handmade/thettana.zyxm"
    ],
    "thettanaLinks": {
     "TestMaps/Places/Aurelan.md": 1,
@@ -55,7 +55,7 @@
    "backlinks": [
     "TestMaps/Book 1/Book 1 - Chapter 1.md",
     "spike/examples/thettana.zyxm",
-    "TestMaps/Thettana/thettana.zyxm"
+    "TestMaps/Handmade/thettana.zyxm"
    ]
   },
   {
@@ -69,36 +69,36 @@
    "oldTown": [
     "zyxm: 0.1",
     "parent: [[zyx-city]]",
-    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"3b334916f960687e\"):"
+    "inherited(from=[[zyx-city]], area=\"660 40 640 600\", scale=4, parent-hash=\"a502e2c6840634ea\"):"
    ],
    "problems": []
   },
   {
    "name": "PNG of the whole of Thettana, 1600 px wide",
-   "file": "TestMaps/Thettana/thettana.png",
-   "ms": 2436,
+   "file": "TestMaps/Handmade/thettana.png",
+   "ms": 798,
    "width": 1600,
    "height": 800,
-   "kb": 376
+   "kb": 377
   },
   {
    "name": "PNG of the whole of Thettana, 8192 px wide at 2× (drawn in 32 tiles)",
-   "file": "TestMaps/Thettana/thettana.png",
-   "ms": 5166,
+   "file": "TestMaps/Handmade/thettana.png",
+   "ms": 2121,
    "width": 8192,
    "height": 4096,
-   "kb": 3792
+   "kb": 3781
   },
   {
    "name": "PNG of the area in view (Zyx to Harrow), 2000 px at 2×",
-   "file": "TestMaps/Thettana/thettana-area.png",
+   "file": "TestMaps/Handmade/thettana-area.png",
    "width": 2000,
    "height": 1418,
    "kb": 971
   },
   {
    "name": "SVG of the same area",
-   "file": "TestMaps/Thettana/thettana-area.svg",
+   "file": "TestMaps/Handmade/thettana-area.svg",
    "viewBox": "980.3 560 479.39 340",
    "kb": 245,
    "names": [
@@ -148,7 +148,7 @@
      "viewBox": "1150 560 140 100"
     },
     {
-     "caption": "Thettana · 2 maps are called thettana; this is spike/examples/thettana.zyxm. Write its path to choose: map: [[spike/examples/thettana]]",
+     "caption": "Thettana · 3 maps are called thettana; this is spike/examples/thettana.zyxm. Write its path to choose: map: [[spike/examples/thettana]]",
      "error": null,
      "w": 700,
      "h": 120,
@@ -175,13 +175,13 @@
    "followed": true,
    "inFile": true,
    "drawn": [
-    "1796711111158",
-    "1796711111269",
-    "1796711108307",
-    "1796711108486",
+    "1797054859532",
+    "1797054859626",
+    "1797054858624",
+    "1797054858693",
     null
    ],
-   "now": 1796711111461,
+   "now": 1797054859667,
    "embedsWithIt": 4
   },
   {
@@ -211,7 +211,7 @@
   {
    "name": "Show journeys: Zoey's journey across Thettana and the city, stops numbered, with their chapters",
    "panel": [
-    "Journeys · Thettana",
+    "Journeys · Handmade",
     "Zoey",
     "Thettana · world",
     "Aurel · Book 1 - Chapter 1",
@@ -248,15 +248,15 @@
   {
    "name": "Chapter 1's backlinks include Thettana (Aurel's note)",
    "backlinksCh1": [
-    "TestMaps/Thettana/thettana.zyxm"
+    "TestMaps/Handmade/thettana.zyxm"
    ]
   },
   {
    "name": "PNG of the city, 1600 px",
-   "file": "TestMaps/Thettana/cities/zyx-city.png",
+   "file": "TestMaps/Handmade/cities/zyx-city.png",
    "width": 1600,
    "height": 1000,
-   "kb": 164
+   "kb": 166
   }
  ]
 }

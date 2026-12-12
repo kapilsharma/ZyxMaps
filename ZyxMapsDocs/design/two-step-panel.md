@@ -33,7 +33,7 @@ A map with no `generation:` line.
 - **Use a random world instead:** on a world that draws its own land, the panel's note has a button that turns it into a random world (`toRandomWorld` in `settings.ts`), with Ctrl+Z to go back.
 - **Show ticks** offer only what the map can draw: a world with land of its own, or a region, has no states, provinces, cultures, religions, markers or relief.
 - **Sub-maps** go through the same two steps. A region uses the same panel, for its part of the world. A city gets a smaller panel: districts, wall, gates and streets.
-- **Older maps** with landmass lines, such as the tutorial's Eldmoor, still open as they do now. Converting them is #12.
+- **Older maps** with landmass lines, such as the tutorial's Eldmoor, still open as they do now. (In #12 it was decided not to convert them: new generated test maps were made instead; see ADR 0011.)
 
 ## As built (#10)
 

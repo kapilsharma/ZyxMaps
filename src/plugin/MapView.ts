@@ -18,7 +18,8 @@ import { MapEditor } from "./MapEditor.ts";
 import { generationText } from "../engine/generate/result.ts";
 import { renderSvg } from "../engine/export/svg.ts";
 import { linkFor, resolveMapLink } from "../engine/project.ts";
-import { LEVEL_FOLDER, addSubmapLine, childLevel, inheritedInfo, inheritedUpToDate, newSubmapText, refreshInherited, slug, type Area, type InheritedInfo, type SubLevel } from "../engine/submap.ts";
+import { LEVEL_FOLDER, addSubmapLine, childLevel, inheritedInfo, inheritedUpToDate, isGeneratedWorld, newSubmapText, refreshInherited, slug, townIn, type Area, type InheritedInfo, type SubLevel } from "../engine/submap.ts";
+import { isWorldRegion } from "../engine/generate/parent-part.ts";
 import { SubmapModal } from "./SubmapModal.ts";
 import { NotePicker } from "./NotePicker.ts";
 import type { MapService } from "./MapService.ts";
@@ -96,7 +97,7 @@ export class MapView extends TextFileView {
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
     this.panel = new GenerationPanel({
       app: this.app, mapEl: this.mapEl, text: () => view.data, apply: (text) => view.mapEditor.apply({ text }),
-      model: () => view.model, rolled: () => view.lastResult?.world ?? null,
+      model: () => view.model, rolled: () => view.lastResult?.world ?? null, fromParent: () => view.fromParent,
       newWorld: () => view.newSeed(), lock: () => view.lock(),
     });
     this.register(() => this.panel.destroy());
@@ -118,7 +119,7 @@ export class MapView extends TextFileView {
     // A3: reload when the file changes outside this view (another editor, an AI agent, git)
     this.registerEvent(this.app.vault.on("modify", async (f) => {
       if (f.path.startsWith(this.stampsDir()) && f.path.endsWith(".svg")) { this.renderer?.clearStamps(); this.dirty = true; return; } // a custom stamp was redrawn
-      if (this.parentPath && f.path === this.parentPath) { void this.checkInherited(); return; } // the parent changed: still in step?
+      if (this.parentPath && f.path === this.parentPath) { void this.checkInherited(true); return; } // the parent changed: still in step?
       if (f !== this.file) return;
       const text = await this.app.vault.read(f as TFile);
       if (text !== this.data) this.setViewData(text, false);
@@ -218,7 +219,19 @@ export class MapView extends TextFileView {
   /** Generated content for the current text: from memory, the disk cache, or the worker (ADR 0002, 0005). */
   private async generateFor(authored: MapModel, baseProblems: Problem[]) {
     const seq = ++this.genSeq; const t0 = performance.now();
-    const key = cacheKey(generationText(this.data), GENERATOR_VERSION);
+    const text = this.data;
+    // a region of a generated world is drawn from its parent (ADR 0011): what it takes from it joins the key
+    const part = this.file ? await this.service.parentPartFor(this.file.path, authored) : null;
+    if (seq !== this.genSeq) return;
+    this.fromParent = part && part !== "missing" ? part.name : null; this.panel?.update(authored, generatesAt(authored.level));
+    if (part === "missing") {
+      this.showProgress(null);
+      this.problems = [...baseProblems, { line: 1, col: 1, severity: "warning", code: "ZYXM041", message: `This region is drawn from its parent map (${authored.parent}), which can't be found. Put the parent back, or fix the parent: line.` }];
+      this.renderProblems(); return;
+    }
+    if (part) authored.parentPart = part;
+    const key = this.service.genKey(text, part);
+    this.genKeyNow = { text, key };
     let source: MapView["genInfo"]["source"] = "memory";
     let res: GenResult | null = null;
     if (authored.locked && this.file) { // ADR 0008: the snapshot, never the generator
@@ -263,6 +276,10 @@ export class MapView extends TextFileView {
     this.genInfo.steps = { mergeMs, setModelMs: performance.now() - ts, cacheWriteSyncMs: this.lastWriteMs, ...this.renderer?.lastTimings };
   }
   private lastWriteMs = 0;
+  /** The cache key of the last generation asked for, with the text it was for (Lock and Regenerate use it). */
+  private genKeyNow: { text: string; key: string } | null = null;
+  /** The parent world's name when this map is a region drawn from it (ADR 0011), for the panel. */
+  fromParent: string | null = null;
 
   private showProgress(text: string | null) { this.progressEl.toggle(!!text); if (text) this.progressEl.setText(text); }
 
@@ -275,7 +292,11 @@ export class MapView extends TextFileView {
    */
   createSubmap(area: Area) {
     const m = this.model; const file = this.file; if (!m || !file) return;
-    new SubmapModal(this.app, childLevel(m.level, area[2], m.width), (r) => { if (r) void this.writeSubmap(m, file.path, area.map((v) => Math.round(v * 10) / 10) as Area, r.name, r.level); }).open();
+    // a sub-map is made from a finished map (ADR 0009): in step 1 the map can still change
+    if (generatesAt(m.level) && !m.locked && !m.empty) { new Notice("Lock this map first: a sub-map is made from its part of a locked map."); return; }
+    const level = childLevel(m.level, area[2], m.width);
+    const town = isGeneratedWorld(m) ? townIn(m, area) : null; // a city of a generated world is named after its town
+    new SubmapModal(this.app, level, (r) => { if (r) void this.writeSubmap(m, file.path, area.map((v) => Math.round(v * 10) / 10) as Area, r.name, r.level); }, level === "city" && town?.label ? town.label : undefined).open();
   }
   private async writeSubmap(m: MapModel, parentPath: string, area: Area, name: string, level: SubLevel) {
     const dir = this.projectDir(); const folder = (dir ? dir + "/" : "") + LEVEL_FOLDER[level];
@@ -287,7 +308,9 @@ export class MapView extends TextFileView {
     // the parent as saved and generated, the same way a child later checks it is in step (not a model that may still
     // show the previous generation while a new one runs)
     await this.save(); const shown = (await this.loadModel(parentPath)) ?? m;
-    const text = newSubmapText(shown, area, { name, level, parentLink, childLink, seed: Math.floor(Math.random() * 1_000_000) });
+    // a region of a generated world is drawn from it (ADR 0011): judged on this map's own text
+    const fromWorld = level === "region" && isWorldRegion({ level, area, parent: parentLink }, buildModel(parse(this.data).doc));
+    const text = newSubmapText(shown, area, { name, level, parentLink, childLink, seed: Math.floor(Math.random() * 1_000_000), fromWorld });
     try {
       if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
       await this.app.vault.create(path, text);
@@ -324,9 +347,12 @@ export class MapView extends TextFileView {
     const p = resolveMapLink(info.from, here, this.app.vault.getFiles().map((f) => f.path)).path; return p ? { path: p, info } : null;
   }
   /** Compare the inherited outlines with the parent as it is now. */
-  async checkInherited() {
+  async checkInherited(parentChanged = false) {
     const text = this.data; const po = this.parentOf(); this.parentPath = po?.path ?? null;
-    if (!po || !this.model) { if (this.stale) { this.stale = null; this.problems = this.withStale(this.problems); this.renderProblems(); } return; }
+    // a region of a generated world copies nothing (ADR 0011): in step 1 it is drawn from the parent as it is now
+    const worldRegion = po?.info.missing && this.model?.level === "region" && this.file ? (await this.service.parentPartFor(this.file.path, buildModel(parse(text).doc))) !== null : false;
+    if (worldRegion && parentChanged && !this.model?.locked) this.rebuild(); // drawn again from the parent as it is now
+    if (!po || !this.model || worldRegion) { if (this.stale) { this.stale = null; this.problems = this.withStale(this.problems); this.renderProblems(); } return; }
     const parent = await this.loadModel(po.path); if (!parent || text !== this.data || !this.model) return;
     const ok = inheritedUpToDate(text, parent, this.model.width);
     this.stale = ok === false ? { line: po.info.line, col: 1, severity: "warning", code: "ZYXM036",
@@ -401,7 +427,7 @@ export class MapView extends TextFileView {
   async lock() {
     const file = this.file; if (!file || !this.model) return;
     if (this.model.locked) { new Notice("This map is already locked."); return; }
-    confirmLock(this.app, lockedPath(file.name), () => void this.lockNow());
+    confirmLock(this.app, lockedPath(file.name), () => void this.lockNow(), this.model.level);
   }
 
   /** Lock the map (ADR 0008, 0009): save what is generated now next to it, then add `generation: locked`. There is no unlock. */
@@ -410,8 +436,8 @@ export class MapView extends TextFileView {
     const authored = buildModel(parse(this.data).doc);
     if (!generatesAt(authored.level) || authored.empty) { new Notice("Only maps that are generated (world, region and city maps) can be locked; this one was started empty."); return; }
     if (authored.locked) { new Notice("This map is already locked."); return; }
-    const key = cacheKey(generationText(this.data), GENERATOR_VERSION);
-    const res = this.memCache.get(key) ?? (await this.readCache(key));
+    const key = this.genKeyNow?.text === this.data ? this.genKeyNow.key : null;
+    const res = key ? this.memCache.get(key) ?? (await this.readCache(key)) : null;
     if (!res) { new Notice("The map is still being generated. Lock it when it is done."); return; }
     await this.service.writeSnapshot(file.path, res, authored);
     // the world: section says what each random setting rolled (ADR 0010); Ctrl+Z undoes the lock as one edit
@@ -424,7 +450,7 @@ export class MapView extends TextFileView {
   /** Forget the cached result and generate again. */
   async regenerate() {
     if (this.model?.locked && this.file) { this.service.forgetSnapshot(this.file.path); this.rebuild(); new Notice("This map is locked: it shows its saved snapshot and is never generated again. For another world, make a new map."); return; }
-    const key = cacheKey(generationText(this.data), GENERATOR_VERSION); this.memCache.delete(key);
+    const key = this.genKeyNow?.text === this.data ? this.genKeyNow.key : cacheKey(generationText(this.data), GENERATOR_VERSION); this.memCache.delete(key);
     const p = this.cachePath(key); if (p && (await this.app.vault.adapter.exists(p.file))) await this.app.vault.adapter.remove(p.file);
     this.rebuild();
   }

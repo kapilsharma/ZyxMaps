@@ -11,7 +11,7 @@ import { pointInPolygon, labelAnchor } from "../src/engine/geometry/polygon.ts";
 import { hashString } from "../src/engine/generate/random.ts";
 
 const TM = path.resolve(import.meta.dirname, "fixtures/TestMaps");
-const zyxText = fs.readFileSync(path.join(TM, "Thettana/cities/zyx.zyxm"), "utf8");
+const zyxText = fs.readFileSync(path.join(TM, "Handmade/cities/zyx.zyxm"), "utf8");
 const zyx = () => buildModel(parse(zyxText).doc);
 const land = (m: ReturnType<typeof zyx>) => m.features.find((f) => f.id === "inherited.aurelan")!.points;
 // the Silverrun in Zyx runs from (402,0) to (992,640) to the mouth at (1300,804): y on it at x

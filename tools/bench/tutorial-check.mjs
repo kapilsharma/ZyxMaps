@@ -246,6 +246,29 @@ try {
   await waitFor(() => c.eval(`return window.__v.genInfo?.source === 'locked'`), 15000);
   step("A locked world stays locked: no unlock command, and it shows its saved snapshot", { line: /generation: locked/.test(read(MAP) ?? ""), noUnlock: await c.eval(`return !app.commands.commands['zyx-maps:unlock']`), source: await c.eval(`return window.__v.genInfo.source`), snapshotKept: read("Eldmoor/eldmoor.locked.json") !== null });
 
+  // ---- 8c. a region of a generated world (ADR 0011, issue #12): the sub-map tool on the test world Thettana (locked);
+  // the region opens drawn from it, with its kingdoms and towns, and its panel offers New details
+  const TH = "TestMaps/Thettana/thettana.zyxm", REG = "TestMaps/Thettana/regions/cora-coast.zyxm";
+  await c.eval(`const f = app.vault.getAbstractFileByPath('${TH}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
+  await waitFor(() => c.eval(`return window.__v.genInfo?.source === 'locked'`), 20000); await sleep(800);
+  await c.eval(`window.__v.fit()`); await sleep(400);
+  await key("m", "KeyM", 77); await sleep(200);
+  { const [ax, ay] = await screen(1380, 600), [bx, by] = await screen(1880, 880); await drag(ax, ay, bx, by); }
+  await waitFor(() => c.eval(`return !!document.querySelector('.modal input[type=text]')`), 4000);
+  const regionLevel = await c.eval(`return document.querySelector('.modal select')?.value ?? null`);
+  await c.eval(`const i = document.querySelector('.modal input[type=text]'); i.focus(); i.select();`);
+  await c.send("Input.insertText", { text: "Cora Coast" }); await sleep(200);
+  await shot("09b-region-dialog.png");
+  await key("Enter", "Enter", 13);
+  await waitFor(() => read(REG) !== null, 8000);
+  await c.eval(`const f = app.vault.getAbstractFileByPath('${REG}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
+  await waitFor(() => c.eval(`return (window.__v.model?.features.filter(f => f.type === 'state').length ?? 0) > 0`), 30000); await sleep(1500); await c.eval(`window.__v.fit()`); await sleep(600);
+  const reg = await c.eval(`const v = window.__v, fs = v.model.features; return { states: fs.filter(f => f.type === 'state').length, towns: fs.filter(f => f.type === 'settlement' && f.label).length, zyx: fs.some(f => f.type === 'settlement' && f.label === 'Zyx'), note: document.querySelector('.zyx-maps-gennote')?.textContent ?? '', button: [...document.querySelectorAll('.zyx-maps-genbtn')].map(b => b.textContent.trim()) }`);
+  step("A region of a generated world: drawn from it at finer detail, with its kingdoms and towns", { level: regionLevel, copied: /inherited\(/.test(read(REG) ?? ""), ...reg, worldRegion: reg.states > 0 && reg.towns > 10 && reg.zyx && /finer detail/.test(reg.note) && reg.button.includes("New details") && !/inherited\(/.test(read(REG) ?? ""), problems: (await state()).problems });
+  await shot("09c-region.png");
+  await c.eval(`const f = app.vault.getAbstractFileByPath('${MAP}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
+  await waitFor(() => c.eval(`return window.__v.genInfo?.source === 'locked'`), 15000); await sleep(600);
+
   // ---- 9. export
   await c.eval(`app.commands.executeCommandById('zyx-maps:export-svg')`); await sleep(700);
   step("Export dialog", { settings: await c.eval(`return [...document.querySelectorAll('.modal .setting-item-name')].map(e => e.textContent)`) });
@@ -253,7 +276,7 @@ try {
   await c.eval(`document.querySelector('.modal-close-button')?.click()`);
 } finally {
   // the checks that must hold: a false (or missing) one fails the run, so a regression cannot pass unseen
-  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city", "noUnlock", "snapshotKept", "confirmAsked", "randomWorld", "statesDrawn", "allTicks", "typeLine", "toRandom", "undone"];
+  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city", "noUnlock", "snapshotKept", "confirmAsked", "randomWorld", "statesDrawn", "allTicks", "typeLine", "toRandom", "undone", "worldRegion"];
   const failed = [];
   for (const st of report.steps) {
     for (const k of MUST) if (k in st && st[k] === false) failed.push(`${st.name}: ${k}`);
@@ -261,7 +284,7 @@ try {
     if (st.settlementsMoved && st.expected && !st.settlementsMoved.every((m) => m && Math.abs(m[0] - st.expected[0]) <= 1 && Math.abs(m[1] - st.expected[1]) <= 1)) failed.push(`${st.name}: settlementsMoved`);
     if (st.problems?.length && !st.name.startsWith("A mistake")) failed.push(`${st.name}: problems ${st.problems.join("; ")}`);
   }
-  if (report.steps.length < 18) failed.push(`only ${report.steps.length} of 18 steps ran`);
+  if (report.steps.length < 19) failed.push(`only ${report.steps.length} of 19 steps ran`);
   report.failed = failed;
   console.log(failed.length ? "FAILED:\n  " + failed.join("\n  ") : `PASSED: ${report.steps.length} steps`);
   if (failed.length) process.exitCode = 1;

@@ -9,7 +9,7 @@ import { serialize } from "../src/engine/format/serializer.ts";
 import { check, formatProblems } from "../src/engine/format/validator.ts";
 import type { Node, Stmt } from "../src/engine/format/ast.ts";
 
-const EX = path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana");
+const EX = path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade");
 const files = ["thettana.zyxm", "cities/zyx.zyxm"];
 
 /** Lines changed between two texts (simple LCS diff): removed + added. */

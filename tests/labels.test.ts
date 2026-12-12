@@ -12,7 +12,7 @@ import { buildModel } from "../src/engine/model/map.ts";
 import { renderSvg } from "../src/engine/export/svg.ts";
 import { pointInPolygon } from "../src/engine/geometry/polygon.ts";
 
-const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Thettana/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
+const THETTANA = fs.readFileSync(path.resolve(import.meta.dirname, "fixtures/TestMaps/Handmade/thettana.zyxm"), "utf8").replace(/\r\n/g, "\n");
 const model = (t: string) => buildModel(parse(t).doc);
 const errors = (t: string) => check(t).problems.filter((p) => p.severity === "error");
 
