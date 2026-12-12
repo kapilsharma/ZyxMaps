@@ -137,6 +137,17 @@ export class MapEditor {
 
   // ---- tools
 
+  /** Step 1 of a map (ADR 0009, issue #10): nothing is edited yet, so the toolbar is hidden and the map can only be
+   * looked at, panned and zoomed; Ctrl+Z and Ctrl+Y still work (they undo a new world or a changed option). */
+  private viewOnly = false;
+  setViewOnly(on: boolean) {
+    if (on === this.viewOnly) return;
+    this.viewOnly = on;
+    if (on) { this.setTool("select"); this.select(null); }
+    this.toolbar.toggle(!on); this.options.toggle(!on && this.tool !== "select");
+  }
+  get isViewOnly() { return this.viewOnly; }
+
   setTool(t: Tool) {
     this.tool = t; this.cancelDraft(); this.host.renderer?.setCursor(null);
     if (t !== "select") this.select(null);
@@ -375,7 +386,7 @@ export class MapEditor {
     this.host.mapEl.focus({ preventScroll: true });
     this.host.mapEl.setPointerCapture(e.pointerId);
     const base = { sx: e.clientX, sy: e.clientY, moved: false };
-    if (e.button !== 0) { this.drag = { mode: "pan", ...base, hit: null }; return; }
+    if (e.button !== 0 || this.viewOnly) { this.drag = { mode: "pan", ...base, hit: null }; return; }
     const [wx, wy] = this.world(e);
     if (this.tool === "brush") { this.drag = { mode: "stroke", ...base, points: [wx, wy], alt: e.altKey }; this.brushPreview([wx, wy], e.altKey); return; }
     if (this.tool === "journey") { this.journeyClick(wx, wy); return; }
@@ -462,6 +473,7 @@ export class MapEditor {
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); this.undo(); return; }
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); this.redo(); return; }
     if (mod) return;
+    if (this.viewOnly) return; // step 1: no tools
     if (e.key === "Escape" && this.reattaching) { this.reattaching = null; this.hint.toggle(false); return; }
     if (e.key === "Escape") { if (this.clicks.length) this.cancelDraft(); else if (this.tool !== "select") this.setTool("select"); else this.select(null); return; }
     if (e.key === "Enter" && this.tool !== "select") { e.preventDefault(); this.finishDraft(); return; }

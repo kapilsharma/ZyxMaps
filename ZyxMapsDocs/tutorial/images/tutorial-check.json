@@ -1,7 +1,7 @@
 {
  "steps": [
   {
-   "name": "New map project 'Eldmoor' with seed 48213: a folder, a project file and a generated world",
+   "name": "New map project 'Eldmoor' with seed 48213: a folder, a project file and a random world, with states",
    "seedField": true,
    "seedUsed": true,
    "files": [
@@ -10,19 +10,48 @@
    ],
    "file": "Eldmoor/eldmoor.zyxm",
    "seed": 48213,
-   "generated": 183,
+   "generated": 1453,
+   "land": 11,
+   "problems": [],
+   "randomWorld": true,
+   "statesDrawn": true,
+   "allTicks": true,
+   "ticks": "States, Provinces, Cultures, Religions, Towns, Roads, Rivers, Lakes, Markers, Relief",
+   "sub": "Seed 48213 · High Island, 17 states"
+  },
+  {
+   "name": "Pick the world type in the panel: a type line under world:, and a new kind of world",
+   "typeLine": true,
+   "sub": "Seed 48213 · Pangea, 17 states",
+   "before": 1453,
+   "file": "Eldmoor/eldmoor.zyxm",
+   "seed": 48213,
+   "generated": 2598,
    "land": 5,
    "problems": []
   },
   {
-   "name": "Describe the world: two continents, a range; saved and generated again",
-   "before": 183,
+   "name": "Land of your own: two continents, a range; saved and generated again",
+   "before": 2598,
    "file": "Eldmoor/eldmoor.zyxm",
    "seed": 48213,
    "generated": 207,
    "land": 4,
    "problems": [],
-   "saved": true
+   "saved": true,
+   "ownTicks": "Towns, Roads, Rivers, Lakes",
+   "note": true
+  },
+  {
+   "name": "Use a random world instead: the land lines go (states come); Ctrl+Z brings them back",
+   "toRandom": true,
+   "randomStates": 17,
+   "undone": true,
+   "file": "Eldmoor/eldmoor.zyxm",
+   "seed": 48213,
+   "generated": 207,
+   "land": 4,
+   "problems": []
   },
   {
    "name": "Change only the intent: the map stays, and a notice says to change the lines or ask an AI",
@@ -35,11 +64,11 @@
    "dice": true,
    "seedBefore": 48213,
    "file": "Eldmoor/eldmoor.zyxm",
-   "seed": 791788,
-   "generated": 188,
+   "seed": 959078,
+   "generated": 190,
    "land": 4,
    "problems": [],
-   "inFile": "seed: 791788"
+   "inFile": "seed: 959078"
   },
   {
    "name": "Ctrl+Z brings the previous seed back",
@@ -48,12 +77,18 @@
   },
   {
    "name": "Lock generated map: a snapshot file; another seed in the text changes nothing generated",
-   "snapshot": 979480,
+   "snapshot": 979463,
    "line": true,
    "source": "locked",
    "same": true,
    "seedRefused": "This map is locked, so it keeps its world. For another world, make a new map.",
-   "problems": []
+   "problems": [],
+   "panelBefore": {
+    "panel": true,
+    "toolbar": "none"
+   },
+   "confirmAsked": true,
+   "badge": "Locked"
   },
   {
    "name": "Click a generated village, rename it in the inspector: an override in the text",
@@ -158,7 +193,7 @@
   {
    "name": "The city opens generated, inside the world's coast and rivers",
    "file": "Eldmoor/cities/capital.zyxm",
-   "seed": 365423,
+   "seed": 600605,
    "generated": 75,
    "land": 1,
    "problems": []

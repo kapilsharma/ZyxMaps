@@ -1,0 +1,9 @@
+{
+  "_": "Managed by Zyx Maps. Edit the .zyxm maps, not this file.",
+  "zyxmaps": 1,
+  "id": "eb76f5daa2302155",
+  "name": "Test3",
+  "root": "test3.zyxm",
+  "units": "1 unit = 10 km",
+  "style": "atlas"
+}

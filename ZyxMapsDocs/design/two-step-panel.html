@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- A sketch of the two-step map view (issue #10), drawn over a real screenshot of the map. Not plugin code. -->
+<html><head><meta charset="utf-8"><title>Zyx Maps — two-step panel sketch</title>
+<style>
+  body { margin: 0; background: #1e1e1e; font: 13px/1.35 "Segoe UI", system-ui, sans-serif; color: #dcddde; }
+  h2 { font-weight: 600; font-size: 18px; margin: 18px 24px 8px; color: #fff; }
+  .note { margin: 0 24px 10px; color: #a8a8a8; max-width: 1150px; }
+  .frame { position: relative; width: 1200px; height: 750px; margin: 0 24px 28px; overflow: hidden; border-radius: 6px; box-shadow: 0 2px 12px #0008; }
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 34px; background: #262626; border-bottom: 1px solid #333; display: flex; align-items: center; padding: 0 12px; gap: 10px; color: #bbb; }
+  .bar .title { flex: 1; } .bar .act { width: 22px; text-align: center; color: #aaa; }
+  .map { position: absolute; left: 0; right: 0; top: 35px; bottom: 0; background: url(sketch-map.png) center / cover no-repeat, #a9c7d9; }
+  .dim { position: absolute; inset: 35px 0 0 0; background: #0007; }
+  .toolbar { position: absolute; left: 10px; top: 50px; width: 30px; background: #2b2b2b; border-radius: 6px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 7px; color: #ccc; }
+  .toolbar span { width: 22px; height: 20px; text-align: center; border-radius: 4px; } .toolbar .on { background: #7c5cff; color: #fff; }
+  .panel { position: absolute; right: 12px; top: 48px; width: 300px; background: #262626f2; border: 1px solid #3a3a3a; border-radius: 8px; box-shadow: 0 4px 18px #0009; padding: 10px 12px 12px; }
+  .panel h3 { margin: 0 0 6px; font-size: 14px; color: #fff; display: flex; justify-content: space-between; }
+  .panel .sub { color: #9a9a9a; font-size: 12px; margin-bottom: 8px; }
+  .sec { margin: 9px 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #8f8f8f; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .row label { width: 92px; color: #cfcfcf; }
+  .ctl { flex: 1; background: #1b1b1b; border: 1px solid #444; border-radius: 4px; padding: 3px 7px; color: #ddd; display: flex; justify-content: space-between; }
+  .rnd { color: #8a8a8a; font-style: italic; } .val { color: #fff; }
+  .x { color: #777; font-size: 11px; cursor: pointer; }
+  .more { color: #9db7ff; font-size: 12px; margin: 6px 0; }
+  .btn { display: block; width: 100%; box-sizing: border-box; text-align: center; border-radius: 5px; padding: 7px; margin-top: 8px; border: 1px solid #555; background: #333; color: #eee; font-weight: 600; }
+  .primary { background: #7c5cff; border-color: #7c5cff; color: #fff; }
+  .link { text-align: center; margin-top: 8px; color: #9db7ff; font-size: 12px; }
+  .tab { position: absolute; right: 0; top: 60px; background: #262626f2; border: 1px solid #3a3a3a; border-right: none; border-radius: 6px 0 0 6px; padding: 8px 6px; writing-mode: vertical-rl; color: #ddd; }
+  .badge { position: absolute; right: 12px; top: 48px; background: #262626e6; border: 1px solid #3a3a3a; border-radius: 14px; padding: 4px 10px; color: #ddd; }
+  .layers { position: absolute; right: 12px; top: 84px; width: 180px; background: #262626f2; border: 1px solid #3a3a3a; border-radius: 8px; padding: 8px 10px; }
+  .layers div { margin: 3px 0; } .ck { display: inline-block; width: 12px; height: 12px; border: 1px solid #888; border-radius: 2px; margin-right: 6px; vertical-align: -1px; } .ck.on { background: #7c5cff; border-color: #7c5cff; }
+  .modal { position: absolute; left: 340px; top: 240px; width: 520px; background: #262626; border: 1px solid #444; border-radius: 10px; padding: 18px 20px; box-shadow: 0 8px 30px #000a; }
+  .modal h3 { margin: 0 0 10px; color: #fff; font-size: 17px; }
+  .modal p { margin: 6px 0; color: #cfcfcf; }
+  .modal .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .modal .btn { width: auto; display: inline-block; padding: 7px 16px; margin: 0; }
+  .callout { position: absolute; background: #fff6c8; color: #3a2e00; border-radius: 6px; padding: 5px 8px; font-size: 12px; box-shadow: 0 2px 6px #0006; max-width: 230px; }
+</style></head><body>
+
+<h2>Step 1 — Generate</h2>
+<p class="note">A new map is generated for ideas. The edit toolbar on the left is hidden. The panel on the right holds the options; it can be folded into a tab at the edge. Every option is "random" until you set it; the grey text says what random gave this time.</p>
+<div class="frame">
+  <div class="bar"><span class="title">Thessaly / thessaly</span><span class="act">⟨/⟩</span><span class="act">⤓</span><span class="act">⋮</span></div>
+  <div class="map"></div>
+  <div class="panel">
+    <h3><span>Generate a world</span><span class="x">fold ⟩</span></h3>
+    <div class="sub">Seed 48213 · Random: Archipelago, 12 states</div>
+    <div class="sec">Land</div>
+    <div class="row"><label>World type</label><div class="ctl"><span class="rnd">random → Archipelago</span><span>▾</span></div></div>
+    <div class="sec">Peoples</div>
+    <div class="row"><label>Culture set</label><div class="ctl"><span class="val">High fantasy</span><span>▾</span></div><span class="x">↺</span></div>
+    <div class="row"><label>Cultures</label><div class="ctl"><span class="rnd">random → 11</span></div></div>
+    <div class="row"><label>Religions</label><div class="ctl"><span class="rnd">random → 6</span></div></div>
+    <div class="sec">Politics</div>
+    <div class="row"><label>States</label><div class="ctl"><span class="val">12</span></div><span class="x">↺</span></div>
+    <div class="row"><label>Provinces</label><div class="ctl"><span class="rnd">random → 20 %</span></div></div>
+    <div class="row"><label>Towns</label><div class="ctl"><span class="rnd">auto → 640</span></div></div>
+    <div class="more">▸ More: size variety, growth, climate, globe</div>
+    <div class="sec">Show</div>
+    <div class="row" style="flex-wrap:wrap;gap:4px 10px"><span><span class="ck on"></span>States</span><span><span class="ck on"></span>Towns</span><span><span class="ck on"></span>Roads</span><span><span class="ck"></span>Provinces</span><span><span class="ck"></span>Religions</span><span><span class="ck on"></span>Markers</span><span><span class="ck on"></span>Relief</span></div>
+    <div class="btn primary">🎲  New world</div>
+    <div class="btn">🔒  Lock and start editing…</div>
+    <div class="link">Start with an empty map instead</div>
+  </div>
+  <div class="callout" style="left:560px; top:130px">No edit toolbar in step 1: there is nothing to keep yet</div>
+  <div class="callout" style="left:620px; top:600px">↺ puts an option back to random</div>
+</div>
+
+<h2>Step 1, panel folded</h2>
+<p class="note">Folded, the panel is a tab at the right edge, so the whole map can be looked at. The dice stays at the top right as today.</p>
+<div class="frame">
+  <div class="bar"><span class="title">Thessaly / thessaly</span><span class="act">🎲</span><span class="act">⟨/⟩</span><span class="act">⤓</span><span class="act">⋮</span></div>
+  <div class="map"></div>
+  <div class="tab">⟨ Generate</div>
+</div>
+
+<h2>Lock: asked first</h2>
+<p class="note">Lock is final, so it asks. Ctrl+Z right after locking still goes back to step 1.</p>
+<div class="frame">
+  <div class="bar"><span class="title">Thessaly / thessaly</span><span class="act">⟨/⟩</span><span class="act">⤓</span><span class="act">⋮</span></div>
+  <div class="map"></div><div class="dim"></div>
+  <div class="modal">
+    <h3>Lock this world and start editing?</h3>
+    <p>It can't be generated again. You can still rename, move, delete and draw anything on it.</p>
+    <p style="color:#9a9a9a">The world is saved next to the map as <b>thessaly.locked.json</b>; keep that file with it. Changed your mind right after? Press Ctrl+Z.</p>
+    <div class="buttons"><span class="btn">Cancel</span><span class="btn primary">Lock and edit</span></div>
+  </div>
+</div>
+
+<h2>Step 2 — Edit</h2>
+<p class="note">After locking: the edit toolbar is back on the left, unchanged. The generation panel is gone; a small "Locked" badge says so, and a Layers button keeps the "Show" choices.</p>
+<div class="frame">
+  <div class="bar"><span class="title">Thessaly / thessaly</span><span class="act">⟨/⟩</span><span class="act">⤓</span><span class="act">⋮</span></div>
+  <div class="map"></div>
+  <div class="toolbar"><span class="on">↖</span><span>≋</span><span>⇶</span><span>∿</span><span>T</span><span>🖌</span><span>△</span><span>⬚</span><span>👣</span></div>
+  <div class="badge">🔒 Locked · ☰ Layers</div>
+  <div class="layers">
+    <div><span class="ck on"></span>States</div><div><span class="ck"></span>Provinces</div><div><span class="ck"></span>Cultures</div><div><span class="ck on"></span>Religions</div>
+    <div><span class="ck on"></span>Towns</div><div><span class="ck on"></span>Roads</div><div><span class="ck on"></span>Rivers and lakes</div><div><span class="ck on"></span>Markers</div><div><span class="ck on"></span>Relief</div>
+  </div>
+  <div class="callout" style="left:860px; top:330px">Each tick changes the map's <b>show:</b> line; Ctrl+Z undoes it</div>
+</div>
+</body></html>

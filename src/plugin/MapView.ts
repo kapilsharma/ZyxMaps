@@ -12,6 +12,7 @@ import { GENERATOR_VERSION, INTENT_WORDS, generatesAt, readsIntent, templateFor,
 import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
 import { CACHE_DIR, projectOf } from "../engine/project.ts";
 import { lockProblems, lockedPath, setLocked, setWorldLines } from "../engine/lock.ts";
+import { GenerationPanel, confirmLock } from "./GenerationPanel.ts";
 import type { Generator } from "./generator.ts";
 import { MapEditor } from "./MapEditor.ts";
 import { generationText } from "../engine/generate/result.ts";
@@ -54,6 +55,8 @@ export class MapView extends TextFileView {
   private lastResult: GenResult | null = null;
   private progressEl!: HTMLElement;
   private emptyEl!: HTMLElement;
+  /** The two steps (ADR 0009, issue #10): the generation panel in step 1, the Locked badge in step 2 */
+  private panel!: GenerationPanel;
 
   constructor(leaf: WorkspaceLeaf, private service: MapService) { super(leaf); }
   private get generator(): Generator { return this.service.generator; }
@@ -91,6 +94,12 @@ export class MapView extends TextFileView {
       setText: (next) => { view.setViewData(next, false); view.requestSave(); },
       redraw: () => { view.dirty = true; }, goToLine: (l) => view.goToLine(l), panned: () => { view.userMoved = true; },
     }, (el, type, fn, opts) => this.registerDomEvent(el as HTMLElement, type as "click", fn as (e: MouseEvent) => void, opts));
+    this.panel = new GenerationPanel({
+      app: this.app, mapEl: this.mapEl, text: () => view.data, apply: (text) => view.mapEditor.apply({ text }),
+      model: () => view.model, rolled: () => view.lastResult?.world ?? null,
+      newWorld: () => view.newSeed(), lock: () => view.lock(),
+    });
+    this.register(() => this.panel.destroy());
     this.levels = new LevelLink({
       get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; }, get model() { return view.model; }, get path() { return view.file?.path ?? null; },
       resolve: (link) => { const here = view.file?.path; if (!here) return null; return resolveMapLink(link, here, view.app.vault.getFiles().map((f) => f.path)).path ?? null; },
@@ -161,6 +170,7 @@ export class MapView extends TextFileView {
       void this.generateFor(authored, this.problems.slice());
     } else { this.genSeq++; this.adopted = null; }
     this.mapEditor?.refresh();
+    this.updateStep();
     this.renderProblems();
     this.emptyEl.toggle(!this.model.features.some((f) => f.kind !== "none"));
     if (adopted) return; // the renderer already shows this map
@@ -249,6 +259,7 @@ export class MapView extends TextFileView {
     const same = this.adopted?.text === this.data && source === "memory"; this.adopted = null; // after a switch, the same result: already drawn
     if (this.renderer && !same) { if (!this.fitted) this.fit(); this.renderer.setModel(merged); this.dirty = true; }
     this.mapEditor?.refresh();
+    this.updateStep();
     this.genInfo.steps = { mergeMs, setModelMs: performance.now() - ts, cacheWriteSyncMs: this.lastWriteMs, ...this.renderer?.lastTimings };
   }
   private lastWriteMs = 0;
@@ -376,8 +387,25 @@ export class MapView extends TextFileView {
   private readCache(key: string, path = this.file?.path): Promise<GenResult | null> { return path ? this.service.readCache(key, path) : Promise.resolve(null); }
   private writeCache(key: string, res: GenResult, path = this.file?.path) { return path ? this.service.writeCache(key, res, path) : Promise.resolve(); }
 
-  /** Lock the map (ADR 0008, 0009): save what is generated now next to it, then add `generation: locked`. There is no unlock. */
+  /** Step 1 or step 2 (ADR 0009): a map that generates and is neither locked nor started empty is in step 1, where
+   * nothing is edited: the edit toolbar is hidden and the generation panel shown. */
+  private updateStep() {
+    const authored = this.model; if (!authored || !this.mapEditor) return;
+    const generates = generatesAt(authored.level);
+    this.mapEditor.setViewOnly(generates && !authored.locked && !authored.empty);
+    this.panel?.update(authored, generates);
+    this.emptyEl.setText(authored.empty ? "This map was started empty: draw it with the tools on the left, or describe it in the text with the </> button." : "Nothing on this map yet. Open the text with the </> button: describe the map in its intent lines and name what it should have; whatever you do not draw is generated.");
+  }
+
+  /** Lock, asked first (ADR 0009): locking is final. */
   async lock() {
+    const file = this.file; if (!file || !this.model) return;
+    if (this.model.locked) { new Notice("This map is already locked."); return; }
+    confirmLock(this.app, lockedPath(file.name), () => void this.lockNow());
+  }
+
+  /** Lock the map (ADR 0008, 0009): save what is generated now next to it, then add `generation: locked`. There is no unlock. */
+  async lockNow() {
     const file = this.file; if (!file || !this.model) return;
     const authored = buildModel(parse(this.data).doc);
     if (!generatesAt(authored.level) || authored.empty) { new Notice("Only maps that are generated (world, region and city maps) can be locked; this one was started empty."); return; }

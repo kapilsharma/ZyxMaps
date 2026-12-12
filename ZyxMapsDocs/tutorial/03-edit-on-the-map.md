@@ -4,6 +4,8 @@
 
 Everything on the map can be changed with the mouse, including what the generator made. Every change becomes a line in the text, so you can always see and undo it.
 
+The tools appear once the map is locked or was started empty (chapter 2); while it is still being generated, the map is only for looking at. Maps drawn by hand from the start, such as district maps, have the tools straight away.
+
 ## Select something and change it
 
 1. Make sure the **Select** tool (the arrow at the top of the toolbar, key **V**) is active.

@@ -248,6 +248,11 @@ Rules from the ADRs and the PRD:
     - Azgaar's biome trees;
     - labels avoiding each other;
     - colours toned for parchment.
+- **#10, the two-step map view** (2026-12-09). Design and decisions: `design/two-step-panel.md`.
+  - **Step 1** (a world, region or city map not locked yet): the map is for looking at; the toolbar is hidden and dragging pans. A panel at the top right shows the seed and what it rolled, the world options (Land, Peoples, Politics, More) for a random world, or districts, streets and wall gates for a city, the Show ticks, **New world**, **Lock and start editing…** and **Start with an empty map instead**. Every option is one line of the text (`world:`, `show:`, a `generate` count, the wall's `gates`), so Ctrl+Z undoes it and an AI can make the same change. The panel folds into a small tab.
+  - **Locking asks first**, then the panel goes and the toolbar comes back; a small Locked badge at the bottom right opens the Show ticks as Layers.
+  - **Found in testing, and fixed:** a new project still started with landmass lines, so every seed gave the same five islands, the world options never showed, and the States and Provinces ticks did nothing (that generator makes neither). Now a new project starts as a random world; a world with land of its own gets a **Use a random world instead** button; and the Show ticks offer only what the map can draw. Tutorial chapters 1 and 2 open with the random world and the panel; land of your own comes second.
+  - Map size (low-priority #14) and amount of land are left out, as decided in review.
   - **Speed, found in Obsidian:** drawing a world of 800 towns spent about a second on its labels.
     - Labels outside the view are now made when they first come into view.
     - Each font is built once, with every letter the map uses.

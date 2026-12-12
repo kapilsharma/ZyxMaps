@@ -23,7 +23,7 @@ A project is a folder for one world and all the maps inside it.
 
 You should see:
 - a new folder `Eldmoor` in the file explorer, with two files: `Eldmoor.zyxmaps` (the project file; leave it alone) and `eldmoor.zyxm` (your world map);
-- the world map open in a tab. For a moment it says *Generating…*, then a world appears: a large continent in the north named after your world, a few islands, mountains, rivers, forests, towns and villages, all with names.
+- the world map open in a tab. For a moment it says *Generating…*, then a world appears, made the way Azgaar's Fantasy Map Generator makes one: land of the kind the seed picked (continents, islands, one great landmass…), mountains, rivers and lakes, states with their borders, towns, roads and places with a story, all with names.
 
 ![A new world, just generated](images/02-new-world.png)
 
@@ -35,7 +35,7 @@ The project is created next to the note you had open; with nothing open, at the 
 - **Zoom:** scroll the mouse wheel or pinch the trackpad. The map zooms toward the mouse pointer. Names of smaller places appear as you zoom in.
 - **See the whole map again:** double-click an empty spot, or run **Zyx Maps: Fit map to view**.
 
-On the left is the **toolbar**, with the tools for changing the map (chapter 3). At the top right of the tab are three buttons: the **dice** makes another map from the same description (chapter 2), **</>** shows the map's text, and the **download** button exports the map as a picture.
+At the top right is the **generation panel**: while a map is still being generated it is for looking at, and the panel holds its options (chapter 2). Once you lock the map, the **toolbar** appears on the left, with the tools for changing it (chapter 3). At the top right of the tab are three buttons: the **dice** makes another map from the same description (chapter 2), **</>** shows the map's text, and the **download** button exports the map as a picture.
 
 ## Look at the text
 
@@ -56,26 +56,17 @@ scale: 1 unit = 10 km
 ---
 
 intent:
-  "A large continent in the north, and a few islands around it."
+  "Describe your world here, one sentence per line."
 
-terrain is layer():
-  heartland is landmass(name="Eldmoor", size=large, region=north)
-  generate landmass(count=4)
-  generate forest(count=10)
-
-water is layer():
-  generate river(count=30)
-
-political is layer():
-  capital is settlement(name="Capital", kind=capital, on=heartland)
-  generate settlement(count=30, kind=village)
+world:
+  # Leave a setting out, or write random, and the seed picks it. For example: type: continents, states: 12
 ```
 
 - **The part between the `---` lines** is the map's header: its name, its level (a world), its **seed**, and its size.
-- **`intent:`** holds sentences that say what the world should be like.
-- **The layers** (`terrain`, `water`, `political`) group what is on the map. `heartland is landmass(...)` asks for a continent called Eldmoor, in the north. `capital is settlement(...)` asks for a capital on it. The `generate` lines ask for more of something: 4 islands (of mixed sizes, as no size is given), 10 forests, 30 rivers, 30 villages.
+- **`intent:`** holds sentences that say what the world is like. They are for you, and for an AI assistant (chapter 4).
+- **`world:`** holds the world's settings: what kind of land, how many states, which peoples. It is empty, so the seed picks everything. The panel at the top right of the map writes these lines for you (chapter 2).
 - Lines starting with `#` are comments, notes for you that the map ignores.
 
-Nothing here has coordinates. Everything was placed by the generator. Press **</>** again to go back to the map.
+That is all. Nothing here has coordinates: everything on the map was made by the generator. Press **</>** again to go back to the map.
 
 Next: [describe your own world →](02-describe-and-generate.md)

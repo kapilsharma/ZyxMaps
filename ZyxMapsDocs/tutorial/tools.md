@@ -14,7 +14,27 @@ Every tool, button, key and command of the map view. The tutorial chapters show 
 | Go up to the parent map | The breadcrumb at the top, or **Go up to the parent map** |
 | Into a sub-map | Zoom into its area, or hold **Ctrl** and click its outline |
 
+## The generation panel (before locking)
+
+A world, region or city map that is still being generated is for looking at: no toolbar, and dragging pans. The panel at the top right holds:
+
+| Part | Does |
+| --- | --- |
+| Seed line | The seed, and what kind of world it made ("Seed 3 · Continents, 23 states") |
+| World options (random worlds) | *Land*, *Peoples*, *Politics* and *More*: each shows what the seed rolled; type or pick a value to fix it (a line in `world:`), ↺ back to random |
+| Use a random world instead (worlds with land of their own) | Removes the land lines and the lines asking the generator to place things; keeps the intent and what you placed (Ctrl+Z goes back) |
+| City options (city maps) | Districts, streets and wall gates (the `generate` lines and the wall's `gates`) |
+| Show | What is drawn (the `show:` line). A world with land of its own, or a region, offers only towns, roads, rivers and lakes |
+| New world / New city | A new seed; fixed options stay (Ctrl+Z goes back) |
+| Lock and start editing… | Asks first, then locks the map: the panel goes, the toolbar comes |
+| Start with an empty map instead | Nothing generated (`generation: none`); the toolbar comes (Ctrl+Z goes back) |
+| Fold button | Shrinks the panel to a **Generate** tab at the edge; click the tab to open it |
+
+After locking, a small **Locked** (or **Started empty**) badge sits at the bottom right; its **Layers** button opens the Show ticks.
+
 ## The toolbar
+
+Shown once the map is locked or started empty, and always on district maps.
 
 | Tool | Key | How it works | Options in its panel |
 | --- | --- | --- | --- |
@@ -60,7 +80,7 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 | New map project | A folder with a project file and a world map, generated from a starting description. Asks for a name and, optionally, a seed (empty: random) |
 | New seed for this map | Another map from the same description (Ctrl+Z goes back). Not on a locked map. Also the **dice** button at the top right of a map |
 | Regenerate map | Generate again from the same text and seed (the same map, freshly made). A locked map reads its saved file again |
-| Lock generated map | Save what the generator made next to the map (`<map>.locked.json`); from then on it never changes, and it is never generated again (there is no unlock: Ctrl+Z right after locking undoes it). A random world's `world:` section gets what each setting rolled. Hand edits still work |
+| Lock generated map | Asks first (as **Lock and start editing…** in the panel), then saves what the generator made next to the map (`<map>.locked.json`); from then on it never changes, and it is never generated again (there is no unlock: Ctrl+Z right after locking undoes it). A random world's `world:` section gets what each setting rolled. Hand edits still work |
 | Copy map for an AI assistant | Copy the map's text with a request to make its lines match its intent, to paste into an AI chat |
 | Switch between map and text | Same as **</>** |
 | Fit map to view | Show the whole map |

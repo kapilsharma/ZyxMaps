@@ -16,7 +16,7 @@ Zyx Maps draws fantasy maps inside Obsidian, from a whole world down to a city d
 ## Chapters
 
 1. [Your first map](01-first-map.md): install, create a project, look around.
-2. [Describe your world and generate it](02-describe-and-generate.md): the intent, named places, what to do when you don't like the result, and locking the map once you do.
+2. [Describe your world and generate it](02-describe-and-generate.md): a random world and its settings in the generation panel, or land of your own; what to do when you don't like the result, and locking the map once you do.
 3. [Change the map by hand](03-edit-on-the-map.md): select, rename, move (whole islands too), draw and paint.
 4. [Work with an AI assistant](04-working-with-ai.md): let an AI write or change a map, and fix what it gets wrong.
 5. [Cities and other maps inside maps](05-cities-and-sub-maps.md): make a city from an area of the world and zoom into it.

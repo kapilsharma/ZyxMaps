@@ -1,5 +1,6 @@
 // The tutorial, walked through in a sandboxed Obsidian (ZyxMapsDocs/tutorial/HOME.md): a new project from
-// the command, describing the world, an intent-only change (the notice), a new seed, locking, renaming a
+// the command (a random world), its world type set in the generation panel, describing land of its own, the
+// "Use a random world instead" button and Ctrl+Z, an intent-only change (the notice), a new seed, locking, renaming a
 // generated place on the locked map, painting land, moving an island with what is on it, a city sub-map,
 // an edit from outside (as an AI agent makes it), a mistake in the text, a locked world staying locked, and the export dialog.
 // Checks each step does what the tutorial says, and writes its screenshots to ZyxMapsDocs/tutorial/images/.
@@ -38,25 +39,49 @@ try {
   await c.send("Input.insertText", { text: "48213" }); await key("Enter", "Enter", 13);
   await waitFor(() => read(MAP) !== null);
   await waitFor(() => c.eval(`const v = app.workspace.activeLeaf?.view; if (v?.getViewType?.() !== 'zyx-maps-map') return false; window.__v = v; return v.genInfo?.source !== 'none'`), 30000); await sleep(1200);
-  step("New map project 'Eldmoor' with seed 48213: a folder, a project file and a generated world", { seedField, seedUsed: /^seed: 48213$/m.test(read(MAP) ?? ""), files: await c.eval(`return app.vault.getFiles().filter(f => f.path.startsWith('${DIR}/')).map(f => f.path)`), ...(await state()) });
+  const realms = () => c.eval(`return { states: window.__v.model.features.filter(f => f.type === 'state').length, ticks: [...document.querySelectorAll('.zyx-maps-genticks label')].map(l => l.textContent.trim()) }`);
+  const r0 = await realms();
+  step("New map project 'Eldmoor' with seed 48213: a folder, a project file and a random world, with states", { seedField, seedUsed: /^seed: 48213$/m.test(read(MAP) ?? ""), files: await c.eval(`return app.vault.getFiles().filter(f => f.path.startsWith('${DIR}/')).map(f => f.path)`), ...(await state()), randomWorld: /^world:/m.test(read(MAP) ?? "") && !/landmass/.test(read(MAP) ?? ""), statesDrawn: r0.states > 0, allTicks: r0.ticks.length === 10, ticks: r0.ticks.join(", "), sub: await c.eval(`return document.querySelector('.zyx-maps-gensub')?.textContent`) });
   await shot("02-new-world.png");
+
+  // ---- 1b. the world type, set in the generation panel: one line in world:, and generated again
+  const lands0 = (await state()).generated;
+  await c.eval(`const s = [...document.querySelectorAll('.zyx-maps-genrow')].find(r => r.querySelector('label')?.textContent === 'World type')?.querySelector('select'); s.value = 'pangea'; s.dispatchEvent(new Event('change'));`);
+  const typeLine = await waitFor(() => /^  type: pangea$/m.test(read(MAP) ?? ""), 8000);
+  await waitFor(async () => (await c.eval(`return document.querySelector('.zyx-maps-gensub')?.textContent ?? ''`)).includes("Pangea"), 20000); await sleep(1500);
+  step("Pick the world type in the panel: a type line under world:, and a new kind of world", { typeLine, sub: await c.eval(`return document.querySelector('.zyx-maps-gensub')?.textContent`), before: lands0, ...(await state()) });
+  await shot("02b-world-type.png");
 
   // ---- 2. the text
   await c.eval(`window.__v.setMode('source')`); await sleep(800);
   await shot("03-the-text.png");
   await c.eval(`window.__v.setMode('map')`); await sleep(400);
 
-  // ---- 3. describe the world: change the intent and the land in the text (as typed in source mode)
+  // ---- 3. land of your own: the intent and the land in the text, in place of the world: section (as typed in source mode)
   const before = (await state()).generated;
-  const text = read(MAP)
-    .replace(/"A large continent in the north, and a few islands around it\."/, '"Two continents, east and west, divided by a narrow sea."\n  "The western land is cold and mountainous; the eastern one green and warm."')
-    .replace(/heartland is landmass\(name="Eldmoor", size=large, region=north\)/, 'heartland is landmass(name="Eldmoor", size=large, region=west)\n  varra is landmass(name="Varra", size=large, region=east)\n  peaks is mountain-range(name="The Grey Teeth", on=heartland, height=high)')
-    .replace(/generate landmass\(count=4\)/, "generate landmass(count=2, size=small)");
+  const OWN = [
+    'intent:', '  "Two continents, east and west, divided by a narrow sea."', '  "The western land is cold and mountainous; the eastern one green and warm."', '',
+    'terrain is layer():', '  heartland is landmass(name="Eldmoor", size=large, region=west)', '  varra is landmass(name="Varra", size=large, region=east)',
+    '  peaks is mountain-range(name="The Grey Teeth", on=heartland, height=high)', '  generate landmass(count=2, size=small)', '  generate forest(count=10)', '',
+    'water is layer():', '  generate river(count=30)', '',
+    'political is layer():', '  capital is settlement(name="Capital", kind=capital, on=heartland)', '  generate settlement(count=30, kind=village)', ''].join("\n");
+  const cur = read(MAP); const text = cur.slice(0, cur.indexOf("intent:")) + OWN;
   await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; e.dispatch({ changes: { from: 0, to: e.state.doc.length, insert: ${JSON.stringify(text)} } });`);
   await sleep(600); await c.eval(`window.__v.setMode('map')`);
   await waitFor(async () => (await state()).land >= 4, 20000); await sleep(1500);
-  step("Describe the world: two continents, a range; saved and generated again", { before, ...(await state()), saved: await waitFor(() => (read(MAP) ?? "").includes("Varra"), 8000) });
+  step("Land of your own: two continents, a range; saved and generated again", { before, ...(await state()), saved: await waitFor(() => (read(MAP) ?? "").includes("Varra"), 8000), ownTicks: (await realms()).ticks.join(", "), note: await c.eval(`return !!document.querySelector('.zyx-maps-gennote')`) });
   await shot("04-described.png");
+
+  // ---- 3a. "Use a random world instead", then Ctrl+Z back to the land of your own
+  const ownText = read(MAP);
+  await c.eval(`[...document.querySelectorAll('.zyx-maps-genbtn')].find(b => b.textContent.includes('random world'))?.click()`);
+  const toRandom = await waitFor(() => !/landmass/.test(read(MAP) ?? "") && /Two continents/.test(read(MAP) ?? ""), 8000);
+  await waitFor(async () => (await realms()).states > 0, 20000);
+  const randomStates = (await realms()).states;
+  await c.eval(`window.__v.mapEditor.undo()`);
+  const undone = await waitFor(() => read(MAP) === ownText, 8000);
+  await waitFor(async () => (await state()).land >= 4, 20000); await sleep(1500);
+  step("Use a random world instead: the land lines go (states come); Ctrl+Z brings them back", { toRandom, randomStates, undone, ...(await state()) });
 
   // ---- 3b. only the intent changes: the generator cannot follow it, and a notice says what to do instead
   const ids0 = await c.eval(`return window.__v.model.features.filter(f => f.section === 'generated').map(f => f.id + ':' + Math.round(f.points[0])).join(' ')`);
@@ -80,12 +105,14 @@ try {
   // ---- 4b. lock the map: a snapshot next to it; a new seed in the text changes nothing generated
   const genIds = () => c.eval(`return window.__v.model.features.filter(f => f.section === 'generated').map(f => f.id + ':' + Math.round(f.points[0]) + ',' + Math.round(f.points[1])).join(' ')`);
   const beforeLock = await genIds();
-  await c.eval(`app.commands.executeCommandById('zyx-maps:lock')`);
+  const panelBefore = await c.eval(`return { panel: !!document.querySelector('.zyx-maps-genpanel:not(.is-step2)'), toolbar: getComputedStyle(document.querySelector('.zyx-maps-toolbar')).display }`);
+  await c.eval(`app.commands.executeCommandById('zyx-maps:lock')`); await sleep(500);
+  const confirmAsked = await c.eval(`const b = document.querySelector('.modal button.mod-cta'); if (!b) return false; b.click(); return true`);
   await waitFor(() => read("Eldmoor/eldmoor.locked.json") !== null && /generation: locked/.test(read(MAP) ?? ""), 8000); await sleep(1500);
   await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; const t = e.state.doc.toString(); const m = /seed: (\\d+)/.exec(t); e.dispatch({ changes: { from: m.index, to: m.index + m[0].length, insert: 'seed: 1' } });`);
   await sleep(600); await c.eval(`window.__v.setMode('map')`); await sleep(3000);
   const seedRefused = await c.eval(`document.querySelectorAll('.notice').forEach(n => n.remove()); app.commands.executeCommandById('zyx-maps:new-seed'); return [...document.querySelectorAll('.notice')].map(n => n.textContent).join(' | ')`);
-  step("Lock generated map: a snapshot file; another seed in the text changes nothing generated", { snapshot: (read("Eldmoor/eldmoor.locked.json") ?? "").length, line: /generation: locked/.test(read(MAP) ?? ""), source: await c.eval(`return window.__v.genInfo.source`), same: beforeLock === (await genIds()), seedRefused, problems: (await state()).problems });
+  step("Lock generated map: a snapshot file; another seed in the text changes nothing generated", { snapshot: (read("Eldmoor/eldmoor.locked.json") ?? "").length, line: /generation: locked/.test(read(MAP) ?? ""), source: await c.eval(`return window.__v.genInfo.source`), same: beforeLock === (await genIds()), seedRefused, problems: (await state()).problems, panelBefore, confirmAsked, badge: await c.eval(`return document.querySelector('.zyx-maps-genpanel.is-step2')?.textContent ?? null`) });
   await c.eval(`const v = window.__v; v.setMode('source'); const e = v.editor; const t = e.state.doc.toString(); const i = t.search(/^seed: 1$/m); e.dispatch({ changes: { from: i, to: i + 7, insert: 'seed: ${seed0}' } }); v.setMode('map');`); await sleep(1500);
 
   // ---- 5. rename a generated village from the inspector
@@ -226,7 +253,7 @@ try {
   await c.eval(`document.querySelector('.modal-close-button')?.click()`);
 } finally {
   // the checks that must hold: a false (or missing) one fails the run, so a regression cannot pass unseen
-  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city", "noUnlock", "snapshotKept"];
+  const MUST = ["seedField", "seedUsed", "dice", "saved", "intentNotice", "same", "back", "line", "handles", "stillShifted", "outlineMovedOnce", "allContentsMoved", "reloaded", "city", "noUnlock", "snapshotKept", "confirmAsked", "randomWorld", "statesDrawn", "allTicks", "typeLine", "toRandom", "undone"];
   const failed = [];
   for (const st of report.steps) {
     for (const k of MUST) if (k in st && st[k] === false) failed.push(`${st.name}: ${k}`);

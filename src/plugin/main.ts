@@ -91,7 +91,7 @@ export default class ZyxMapsPlugin extends Plugin {
   }
 }
 
-/** A new project's world: generated from its intent and a few named features, nothing drawn yet. */
+/** A new project's world: a random world (ADR 0009, issue #10), its kind picked by the seed and the world settings. */
 const WORLD_TEMPLATE = (name: string, seed: number) => `---
 zyxm: 0.1
 name: ${name}
@@ -101,24 +101,14 @@ size: 4096 x 2048
 scale: 1 unit = 10 km
 ---
 
-# Describe your world in the intent lines, change the names below, and save: whatever you do not
-# draw is generated. Not happy with it? Press the dice button at the top right for another map (or run
-# "New seed for this map"), or change a line and save again.
+# Describe your world in the intent lines: they are for you, and for an AI assistant. The world itself comes from
+# its seed and its world settings: set them in the panel at the top right, or write them under world:. Not happy
+# with it? Press New world. Like it? Press Lock and start editing.
 intent:
-  "A large continent in the north, and a few islands around it."
+  "Describe your world here, one sentence per line."
 
-terrain is layer():
-  # Land you care about, by name. Without points, the generator places it; region says where.
-  heartland is landmass(name="${name}", size=large, region=north)
-  generate landmass(count=4)
-  generate forest(count=10)
-
-water is layer():
-  generate river(count=30)
-
-political is layer():
-  capital is settlement(name="Capital", kind=capital, on=heartland)
-  generate settlement(count=30, kind=village)
+world:
+  # Leave a setting out, or write random, and the seed picks it. For example: type: continents, states: 12
 `;
 
 /** A project's name, and optionally its world's seed (blank: a random one). */

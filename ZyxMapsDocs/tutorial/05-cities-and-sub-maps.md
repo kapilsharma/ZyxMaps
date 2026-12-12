@@ -53,7 +53,9 @@ districts is layer():
 
 The words the generator understands are listed in [the reference](../zyxm-for-ai.md#6-generation-leave-it-open): north bank, south bank, east bank, west bank, river mouth, harbour, coast, between the bridges, centre, edge. District kinds are market, harbour, noble, slums, temple, craft, residential, castle and farmland.
 
-For full control, draw a district with the **Brush** (B, then choose *District*), or draw the wall with the **Wall** tool (D).
+While the city is still being generated, its panel at the top right sets how many districts and streets and how many gates the wall has (each is one of the lines above). When you like it, press **Lock and start editing…**, as for the world (chapter 2).
+
+For full control, after locking, draw a district with the **Brush** (B, then choose *District*), or draw the wall with the **Wall** tool (D).
 
 ## Zoom from the world into the city
 

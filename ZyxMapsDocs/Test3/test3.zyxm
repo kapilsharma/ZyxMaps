@@ -1,0 +1,24 @@
+---
+zyxm: 0.1
+name: Test3
+level: world
+seed: 353147
+size: 4096 x 2048
+scale: 1 unit = 10 km
+show: states, provinces, towns, roads, rivers
+---
+
+# Describe your world in the intent lines, change the names below, and save: whatever you do not
+# draw is generated. Not happy with it? Press the dice button at the top right for another map (or run
+# "New seed for this map"), or change a line and save again.
+intent:
+  "A large continent in the north, and a few islands around it."
+
+world:
+  type: old-world
+  cultures: 3
+  religions: 1
+  states: 7
+  provinces: 5
+  culture-set: dark-fantasy
+  globe: "100, 0, 0"
