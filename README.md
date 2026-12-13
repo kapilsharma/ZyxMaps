@@ -125,6 +125,10 @@ node tools/zyxm.ts refresh maps/cities/port.zyxm         # a child map: copy its
 
 - **Desktop only** (`isDesktopOnly`). Generation runs in a Web Worker, and drawing uses WebGL through PixiJS.
 - **No network, no telemetry.**
+- **Vault enumeration** (`vault.getFiles`, `getMarkdownFiles`): file paths only, to resolve `[[map]]` links between maps (a city's parent, a world's sub-maps, embeds) the way Obsidian resolves links, to list a project's maps and journeys, to index the `.zyxm` maps for backlinks, and to offer notes in the Link a note dialog. The plugin reads its own files (`.zyxm` maps, `.zyxmaps` project files, a locked map's snapshot); other notes only when a map is moved or renamed, to update the `zyxmap` blocks that embed it (Obsidian does not update links inside code blocks), and those that contain such a block are changed.
+- **Clipboard:** written only, never read, and only when the user asks: the commands "Copy problems of this map" and "Copy map for an AI assistant", and the copy button under the map's problems.
+- **`new Function` in `main.js`:** it is in [PixiJS](https://pixijs.com/), which draws the map with WebGL. PixiJS builds small functions that upload shader values, from its own fixed templates; no map or vault content goes into them. The plugin's own code has no `eval` or `new Function`.
+- **Release files** are built by the [release workflow](.github/workflows/release.yml) with a build provenance attestation for each (from 0.3.0): `gh attestation verify main.js -R kapilsharma/ZyxMaps`.
 - **Disk cache:** generated content is cached in a hidden `.zyxmaps-cache/` folder in each map project. It is read and written through `vault.adapter`, because the vault API does not see dot-folders. It can be deleted at any time.
 - **Two internal Obsidian APIs**, so that a note's backlinks list the maps that link to it (as Canvas files do). Both are used defensively: if either is missing, only the maps are missing from the backlinks pane. Both are undone on unload.
   - A `metadataCache.linkUpdaters` entry for `.zyxm`.

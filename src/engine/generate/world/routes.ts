@@ -825,7 +825,7 @@ class RoutesModule {
 
     function getBurgName() {
       const priority = [points.at(-1), points.at(0), ...points.slice(1, -1).reverse()];
-      for (const [_x, _y, cellId] of priority as [number, number, number][]) {
+      for (const [, , cellId] of priority as [number, number, number][]) {
         const burgId = cells.burg[cellId];
         if (burgId) return getAdjective(burgs[burgId].name!);
       }

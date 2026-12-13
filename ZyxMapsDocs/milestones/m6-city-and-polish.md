@@ -295,6 +295,12 @@ Rules from the ADRs and the PRD:
   - **Tools:** `zyxm check` and the old M3/M4 bench scripts write through `process.stdout.write`, not `console.log`.
   - **Version 0.2.0** in `manifest.json`, `package.json`, `package-lock.json` and `versions.json` (same `minAppVersion`, 1.7.2).
   - **Checks:** the build, and 187 tests pass. In Obsidian the M4 (sub-maps, fades, Ctrl+Z/Ctrl+Y), M5 (notes, renames, PNG and SVG export, embeds, journeys) and M6 (cities, styles, export) checks run through; one Ctrl+Y step failed once on timing and passed on two more runs. The M3 check stops at its first click: it never locks its map, so since #10 the click selects nothing (to fix as M4 and M5 were). The tutorial is unchanged: nothing a user sees changed.
+- **#16, Obsidian's review of 0.2.0, fixed for 0.3.0** (2026-12-13). The review had recommendations and one CSS warning:
+  - **Artifact attestations:** the release workflow attests `main.js`, `manifest.json` and `styles.css` with `actions/attest@v4` before it drafts the release (permissions `id-token`, `attestations`, `artifact-metadata`). To be seen working on the 0.3.0 tag: `gh attestation verify main.js -R kapilsharma/ZyxMaps`.
+  - **CSS:** the map view's `padding: 0 !important` is now `padding: 0` on `.workspace-leaf-content .view-content.zyx-maps-view`, more specific than Obsidian's `.workspace-leaf-content .view-content`. Checked in Obsidian: the view's padding is 0 and the map fills the tab.
+  - **Source:** `_x`, `_y` in `routes.ts` are holes in the destructuring.
+  - **Behaviour** (vault enumeration, clipboard, dynamic code): explained in the README's notes for reviewers rather than changed. The plugin needs the file list to resolve links between maps, list projects, index backlinks and update embeds when a map is renamed; it writes the clipboard only on the user's copy commands and never reads it; every `new Function` in `main.js` is PixiJS's (shader value upload from fixed templates), none is the plugin's.
+  - **Version 0.3.0** in `manifest.json`, `package.json`, `package-lock.json` and `versions.json`. Build, lint and 187 tests pass.
 
 ## Ideas for later
 

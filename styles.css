@@ -1,4 +1,5 @@
-.zyx-maps-view { padding: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+.zyx-maps-view { display: flex; flex-direction: column; overflow: hidden; }
+.workspace-leaf-content .view-content.zyx-maps-view { padding: 0; } /* more specific than Obsidian's padding of a view: the map fills the tab */
 .zyx-maps-map { position: relative; background: var(--zyx-maps-sea, #a9c7d9); flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
 .zyx-maps-map:active { cursor: grabbing; }
 .zyx-maps-map > canvas { position: absolute; inset: 0; }
