@@ -24,8 +24,9 @@ A world, region or city map that is still being generated is for looking at: no 
 | World options (random worlds) | *Land*, *Peoples*, *Politics* and *More*: each shows what the seed rolled; type or pick a value to fix it (a line in `world:`), ↺ back to random |
 | Use a random world instead (worlds with land of their own) | Removes the land lines and the lines asking the generator to place things; keeps the intent and what you placed (Ctrl+Z goes back) |
 | City options (city maps) | Districts, streets and wall gates (the `generate` lines and the wall's `gates`) |
-| Show | What is drawn (the `show:` line). A world with land of its own, or a region, offers only towns, roads, rivers and lakes |
-| New world / New city | A new seed; fixed options stay (Ctrl+Z goes back) |
+| Region note (regions of a random world) | Says that the region is drawn from its world, at finer detail (chapter 5) |
+| Show | What is drawn (the `show:` line). A world with land of its own, or a region of one, offers only towns, roads, rivers and lakes |
+| New world / New city / New details | A new seed; fixed options stay (Ctrl+Z goes back). On a region of a random world, **New details** changes only the bends of the coast, the forests and the hills |
 | Lock and start editing… | Asks first, then locks the map: the panel goes, the toolbar comes |
 | Start with an empty map instead | Nothing generated (`generation: none`); the toolbar comes (Ctrl+Z goes back) |
 | Fold button | Shrinks the panel to a **Generate** tab at the edge; click the tab to open it |
@@ -59,9 +60,9 @@ Shown once the map is locked or started empty, and always on district maps.
 | Name | Rename; **Enter** to confirm |
 | Shown from rank | 1–5: from which zoom it is shown (1–2 always, 3 from 3×, 4 from 6×, 5 from 12×) |
 | Note | Link a note, open it (Ctrl-click: new tab), or unlink it |
-| Keep as hand-drawn | (Generated things) copy into your text; never changes again when generated |
+| Keep as hand-drawn | (Generated things) write it into your text as your own, with all its points |
 | Show in text | Jump to its line |
-| Delete | Remove (generated things: recorded as an override, kept on regeneration) |
+| Delete | Remove (generated things: recorded as an override, `delete generated.…`) |
 
 Things in a layer marked `locked=yes`, and outlines a sub-map copies from its parent, can be selected but not changed.
 
@@ -93,7 +94,7 @@ Things in a layer marked `locked=yes`, and outlines a sub-map copies from its pa
 ## Problems under the map
 
 Each problem shows its line and a message saying what to write instead. Click one to jump to the line. Some have buttons:
-- **Re-attach** or **Remove**: for an override that lost its feature.
+- **Re-attach** or **Remove**: for an override that lost its feature (only in maps made before locking existed, whose overrides have `at=`).
 - **Refresh**: for outlines that are out of date with the parent map.
 
 On a locked map, one warning is about the lock: its saved file is missing. Put it back next to the map; until then the map is generated from its text, and may differ.

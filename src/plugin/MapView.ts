@@ -296,7 +296,7 @@ export class MapView extends TextFileView {
     if (generatesAt(m.level) && !m.locked && !m.empty) { new Notice("Lock this map first: a sub-map is made from its part of a locked map."); return; }
     const level = childLevel(m.level, area[2], m.width);
     const town = isGeneratedWorld(m) ? townIn(m, area) : null; // a city of a generated world is named after its town
-    new SubmapModal(this.app, level, (r) => { if (r) void this.writeSubmap(m, file.path, area.map((v) => Math.round(v * 10) / 10) as Area, r.name, r.level); }, level === "city" && town?.label ? town.label : undefined).open();
+    new SubmapModal(this.app, level, (r) => { if (r) void this.writeSubmap(m, file.path, area.map((v) => Math.round(v * 10) / 10) as Area, r.name, r.level); }, level === "city" && town?.label ? town.label : undefined, isGeneratedWorld(m)).open();
   }
   private async writeSubmap(m: MapModel, parentPath: string, area: Area, name: string, level: SubLevel) {
     const dir = this.projectDir(); const folder = (dir ? dir + "/" : "") + LEVEL_FOLDER[level];

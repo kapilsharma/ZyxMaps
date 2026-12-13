@@ -280,6 +280,14 @@ Rules from the ADRs and the PRD:
   - **Snapshots are large:** 2.4 MB for the world, 1.8 MB for the region. Decided in review: the generated test maps are for local testing only and stay out of git (`.gitignore`); the tests make them in memory, the bench checks on disk when missing. The hand-drawn `Handmade/` stays in git.
   - **Checks in Obsidian:** the tutorial check has a new step: the sub-map tool on the generated Thettana makes a region that opens drawn from it (states, 31 named towns, Zyx, the panel's New details), and passes (21 steps). The M4 and M5 checks had stopped since #10, as their tools do nothing on a map in step 1: they now lock the hand-drawn world (and, in M5, the city) first, and both run through.
   - **Tests** in `tests/region.test.ts`: towns in the same place and on land; realms, rivers, roads with their ids and names; the coast within half a world cell of the world's and finer; the seed moves bends, not towns; a new world region copies no outlines; Zyx's city file, its gates and its wall; no wall for an unwalled town.
+- **#13, the tutorial for the new flow** (2026-12-12). Most of it came with #10 (chapters 1 and 2: the panel, New world, locking) and #12 (chapter 5: regions and cities of a generated world). Checked chapter by chapter against step 1 and step 2; what still described editing a map that is generated again was rewritten:
+  - chapter 3: overrides on a locked map are by id (`edit generated.settlement.53(name="Hollow Ferry")`); `at=` is only in older maps; the note on painting a tenth of the map is gone;
+  - chapter 4: what an AI's change does before locking (a random world follows `world:`, not `generate` lines) and after;
+  - HOME: the intro, and the meanings of intent and override;
+  - tools.md: the inspector's rows, Re-attach, the region panel (New details, all Show ticks);
+  - chapter 1: the sample text has the new map's comment lines.
+  - **In the plugin:** the inspector's note for generated things ("your changes are saved as overrides, short lines at the end of the text") and the Keep as hand-drawn tooltip no longer speak of generating again; the sub-map dialog says what a region or city of a generated world gets.
+  - **Tutorial check:** 21 steps pass. Its region step now waits up to 30 s for the new file (it once read the world because the file came late).
 
 ## Ideas for later
 

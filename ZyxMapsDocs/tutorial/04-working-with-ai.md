@@ -24,9 +24,12 @@ Then ask in plain words. For example:
 - **The AI edited the file itself:** the open map reloads on its own, a moment after the file changes on disk. You don't need to do anything.
 - **The AI answered in a chat:** open the text with **</>**, select all, paste its new text over it, and go back to the map. Or copy only the lines it added into the right layer.
 
-The map is generated again from the new text, with the same seed. Places the AI added without coordinates are placed by the generator. Your overrides (renamed villages, painted land) are kept.
+What happens next depends on the map's step (chapter 2):
 
-On a **locked** map (chapter 2), nothing generated changes. What the AI draws with positions of its own appears, and so do its renames and other overrides. What it asks the generator for does not, as a locked map is never generated again: ask the AI to draw those things with positions instead. Useful requests on a locked world: "rename the kingdom of Preia to Varrenmark", "make Saltby a monastery", "show the religions". Each is one line of text.
+- **Not locked yet:** the map is generated again from the new text, with the same seed.
+  - On a **random world**, the generator follows the `world:` settings, and `generate` lines are not read: ask the AI to change those settings ("make it an archipelago with 8 states"), or lock first and then ask for changes.
+  - On a world with **land of its own**, places the AI added without coordinates are placed by the generator.
+- **Locked:** nothing generated changes. What the AI draws with positions of its own appears, and so do its renames and other overrides. What it asks the generator for does not, as a locked map is never generated again: ask the AI to draw those things with positions instead. Useful requests on a locked world: "rename the kingdom of Preia to Varrenmark", "make Saltby a monastery", "show the religions". Each is one line of text.
 
 ## When something is wrong
 

@@ -16,6 +16,7 @@ A map you have not locked yet is still being generated. While it is, the map is 
 - On a random world, the **world options**: *Land* (world type), *Peoples* (culture set, cultures, religions) and *Politics* (states, provinces, towns), with more under *More* (climate, globe). Each shows what the seed rolled, greyed. Pick or type a value to fix it, and ↺ puts it back to random. Each change is one line in the `world:` section (see [below](#a-random-world-and-its-world-settings)), and **Ctrl+Z** undoes it.
 - On a world with land of its own, a note, and a **Use a random world instead** button (see [below](#back-to-a-random-world)).
 - On a city map, the **city options**: districts, streets and wall gates.
+- On a region of a random world, a note that it is drawn from its world, and **New details** in place of New world (chapter 5).
 - **Show**: ticks for what is drawn, the same as the `show:` line. A world with land of its own has no states, provinces, cultures, religions or markers, so it shows only towns, roads, rivers and lakes.
 - **New world** (or **New city**): another one from a new seed. Options you fixed stay; random ones roll again. **Ctrl+Z** goes back.
 - **Lock and start editing…**: when you like it, see [Lock it](#happy-with-it-lock-it).

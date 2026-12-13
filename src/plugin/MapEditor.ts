@@ -538,14 +538,14 @@ export class MapEditor {
       if (!readOnly) { const x = noteRow.createSpan({ cls: "zyx-maps-note-unlink", attr: { title: "Unlink the note" } }); setIcon(x, "x"); x.onclick = () => this.apply(setNote(this.host.text(), f, null)); }
     } else if (!readOnly) { const b = noteRow.createEl("button", { text: "Link a note…" }); b.onclick = () => this.host.pickNote(f); }
     else noteRow.createSpan({ cls: "zyx-maps-muted", text: "none" });
-    if (f.section === "generated") p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Generated: your changes are saved as overrides, and kept when the map is generated again." });
+    if (f.section === "generated") p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Generated: your changes are saved as overrides, short lines at the end of the text." });
     if (f.locked) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: `In the locked layer ${f.layer}: unlock it in the text to change it.` });
     if (this.handlesFor(f)) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Drag a point to move it; Alt-click a point to remove it." });
     else if ((f.kind === "line" || f.kind === "area") && f.section !== "inherited" && !f.locked) p.createDiv({ cls: "zyx-maps-muted zyx-maps-inspector-note", text: "Zoom in close to see its points: then drag one to move it, or Alt-click it to remove it." });
     const buttons = p.createDiv({ cls: "zyx-maps-inspector-row" });
     if (!readOnly) { const del = buttons.createEl("button", { text: "Delete" }); del.onclick = () => this.deleteSelected(); }
     if (f.section === "generated") {
-      const keep = buttons.createEl("button", { text: "Keep as hand-drawn", attr: { title: "Move it into the file as your own feature: generation will not change it again." } });
+      const keep = buttons.createEl("button", { text: "Keep as hand-drawn", attr: { title: "Write it into the text as your own feature, with all its points: you, or an AI assistant, can then read and change it there." } });
       keep.onclick = () => { const r = keepAsDrawn(this.host.text(), f); if ("refused" in r) { new Notice(r.refused); return; } this.apply({ text: r.text }); this.selected = r.id; };
     }
     if (f.line > 0) { const go = buttons.createEl("button", { text: "Show in text" }); go.onclick = () => this.host.goToLine(f.line); }

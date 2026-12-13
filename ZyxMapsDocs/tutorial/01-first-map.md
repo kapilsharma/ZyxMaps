@@ -55,6 +55,9 @@ size: 4096 x 2048
 scale: 1 unit = 10 km
 ---
 
+# Describe your world in the intent lines: they are for you, and for an AI assistant. The world itself comes from
+# its seed and its world settings: set them in the panel at the top right, or write them under world:. Not happy
+# with it? Press New world. Like it? Press Lock and start editing.
 intent:
   "Describe your world here, one sentence per line."
 

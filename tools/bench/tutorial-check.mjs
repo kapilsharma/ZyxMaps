@@ -260,11 +260,12 @@ try {
   await c.send("Input.insertText", { text: "Cora Coast" }); await sleep(200);
   await shot("09b-region-dialog.png");
   await key("Enter", "Enter", 13);
-  await waitFor(() => read(REG) !== null, 8000);
-  await c.eval(`const f = app.vault.getAbstractFileByPath('${REG}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
+  const regionMade = await waitFor(() => read(REG) !== null, 30000);
+  if (regionMade) await waitFor(() => c.eval(`return !!app.vault.getAbstractFileByPath('${REG}')`), 10000);
+  await c.eval(`const f = app.vault.getAbstractFileByPath('${REG}'); if (!f) return; const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
   await waitFor(() => c.eval(`return (window.__v.model?.features.filter(f => f.type === 'state').length ?? 0) > 0`), 30000); await sleep(1500); await c.eval(`window.__v.fit()`); await sleep(600);
   const reg = await c.eval(`const v = window.__v, fs = v.model.features; return { states: fs.filter(f => f.type === 'state').length, towns: fs.filter(f => f.type === 'settlement' && f.label).length, zyx: fs.some(f => f.type === 'settlement' && f.label === 'Zyx'), note: document.querySelector('.zyx-maps-gennote')?.textContent ?? '', button: [...document.querySelectorAll('.zyx-maps-genbtn')].map(b => b.textContent.trim()) }`);
-  step("A region of a generated world: drawn from it at finer detail, with its kingdoms and towns", { level: regionLevel, copied: /inherited\(/.test(read(REG) ?? ""), ...reg, worldRegion: reg.states > 0 && reg.towns > 10 && reg.zyx && /finer detail/.test(reg.note) && reg.button.includes("New details") && !/inherited\(/.test(read(REG) ?? ""), problems: (await state()).problems });
+  step("A region of a generated world: drawn from it at finer detail, with its kingdoms and towns", { regionMade, level: regionLevel, copied: /inherited\(/.test(read(REG) ?? ""), ...reg, worldRegion: regionMade && reg.states > 0 && reg.towns > 10 && reg.zyx && /finer detail/.test(reg.note) && reg.button.includes("New details") && !/inherited\(/.test(read(REG) ?? ""), problems: (await state()).problems });
   await shot("09c-region.png");
   await c.eval(`const f = app.vault.getAbstractFileByPath('${MAP}'); const leaf = app.workspace.getLeaf(false); await leaf.openFile(f); window.__v = leaf.view;`);
   await waitFor(() => c.eval(`return window.__v.genInfo?.source === 'locked'`), 15000); await sleep(600);

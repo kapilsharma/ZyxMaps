@@ -22,7 +22,7 @@ What the inspector offers:
 | Name | The name shown on the map |
 | Shown from rank | How important the place is. Rank 1 and 2 are shown on the whole map; rank 3 from 3× zoom, 4 from 6×, 5 from 12×. Raise a village to rank 2 to see it on the overview |
 | Note | Link this place to a note in your vault (chapter 6) |
-| Keep as hand-drawn | Generated things only: copy it into your text as if you had drawn it. It then never changes when the map is generated again |
+| Keep as hand-drawn | Generated things only: write it into your text as if you had drawn it, with all its points, so that you or an AI assistant can read and change it there |
 | Show in text | Jump to its line in the text |
 | Delete | Remove it (the **Delete** key does the same) |
 
@@ -39,18 +39,20 @@ What the inspector offers:
 
 **Undo** with **Ctrl+Z**, redo with **Ctrl+Y** (Cmd on a Mac). Click the map first, so that it has the keyboard.
 
-### Changes to generated things are kept
+### Changes to generated things
 
 The village you renamed was made by the generator, so it has no line of its own in your text. Zyx Maps records your change at the end of the text instead, in a section called `overrides`:
 
 ```text
 overrides:
-  edit generated.settlement.37(at="1332.8,657.4", name="Hollow Ferry")
+  edit generated.settlement.53(name="Hollow Ferry")
 ```
 
-This is an **override**. `at=` says where the village was. When the map is generated again (another seed, a changed description), the override goes to whatever village is now at that place. If nothing of that kind is there any more, the override is kept, and a problem under the map says so. It offers **Re-attach** (pick another feature) and **Remove**.
+This is an **override**: `generated.settlement.53` is the village's id, and the rest is what you changed. A deletion is `delete generated.marker.17`. The map is locked, so what the generator made never changes, and the override always finds its village. Delete the line to undo the change.
 
-The inspector says when you are changing something generated: *"Generated: your changes are saved as overrides, and kept when the map is generated again."*
+The inspector says when you are changing something generated: *"Generated: your changes are saved as overrides, short lines at the end of the text."*
+
+> Maps made before locking existed may have overrides with `at="x,y"`: where the feature was, so that the override could find it after the map was generated again. They still work. If one can't find its feature, a problem under the map offers **Re-attach** (pick another feature) and **Remove**.
 
 ## Draw and paint
 
@@ -67,8 +69,6 @@ Choose a tool in the toolbar, or press its key. A hint at the bottom of the map 
 - Hold **Alt** while painting to paint water instead: cut bays, channels and lakes.
 - **[** and **]** change the brush size.
 - The menu in the panel also paints **forest** (or clears it) and **regions**, such as a kingdom's territory.
-
-> If you paint a lot of land by hand (about a tenth of the map or more), the generator stops making land of its own and keeps exactly yours. It still adds mountains, rivers, forests and towns.
 
 ### The other tools
 
