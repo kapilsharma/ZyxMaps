@@ -288,6 +288,7 @@ Rules from the ADRs and the PRD:
   - chapter 1: the sample text has the new map's comment lines.
   - **In the plugin:** the inspector's note for generated things ("your changes are saved as overrides, short lines at the end of the text") and the Keep as hand-drawn tooltip no longer speak of generating again; the sub-map dialog says what a region or city of a generated world gets.
   - **Tutorial check:** 21 steps pass. Its region step now waits up to 30 s for the new file (it once read the world because the file came late).
+  - **README** (2026-12-13, found in the release check for 0.1.0): rewritten for the new flow: the intro, "Generate first" and "Then lock it and edit", Getting started (panel, New world, lock, sub-map) with a link to the tutorial, and a random-world example with `world:` next to the land-of-your-own one. Both examples pass `zyxm check`.
 
 ## Ideas for later
 

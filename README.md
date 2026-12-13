@@ -2,22 +2,24 @@
 
 An Obsidian plugin for fantasy maps, from a whole world down to a city district, stored as readable text in your vault.
 
-Describe a world in a few lines and Zyx Maps generates it. You can then draw over anything it made: coasts, rivers, roads, forests, names. Zoom into a city and keep going, down to a single district. Each map is a `.zyxm` text file in your vault: you can read it, diff it in Git, and have an AI agent write it.
+Choose the kind of world you want (continents, an archipelago, one great landmass…), how many states and which peoples, and Zyx Maps generates it, with world generation adapted from Azgaar's Fantasy Map Generator. Not happy with it? Press **New world** for another. When you like it, lock it: from then on it never changes by itself, and you can change anything by hand: coasts, rivers, roads, forests, names. Zoom into a region or a city and keep going, down to a single district. Each map is a `.zyxm` text file in your vault: you can read it, diff it in Git, and have an AI agent write it.
 
 This project is **AI-generated and human-guided**: the code and docs are written by Claude (Anthropic) under the direction of the author, who sets the goals, reviews the decisions and accepts each step. The whole journey is public in [`ZyxMapsDocs/`](ZyxMapsDocs/): the [product requirements](ZyxMapsDocs/prd.md), the [spike and its measurements](ZyxMapsDocs/spike/findings.md), the [architecture decisions](ZyxMapsDocs/adr/) and the [milestones](ZyxMapsDocs/milestones/).
 
 ## What it does
 
-**Generate**
-- Worlds and regions: terrain, relief, coasts, rivers, lakes, forests, settlements, roads, and names in several cultures' sounds.
-- Cities: districts, a wall with gates, main roads and streets, around the coast and rivers of the world they are in.
-- Generation follows what the file says: named features, hints like `place=river-mouth` or `hint="south bank"`, and `generate settlement(count=30)`. The same file and seed always give the same map.
-- Lock a map once you like it: what was generated is saved next to it and never changes again, while you go on editing by hand.
+**Generate first**
+- Worlds: fourteen kinds of land, with relief, rivers, lakes, climate and forests; states, provinces, cultures, religions, towns, roads, sea routes and markers; names in the sounds of each culture.
+- A generation panel at the top right of the map: set the world type, the peoples and the politics, or leave them to the seed. **New world** rolls another; the options you fixed stay.
+- Or write the land you want yourself, by name (`landmass(name="Eldmoor", region=west)`), and the generator fills in rivers, forests and towns around it.
+- Regions of a world are drawn from it at finer detail, with its towns, roads and borders. Cities get districts, a wall with gates, main roads and streets, around the coast and rivers of the world they are in.
+- The same text and seed always give the same map.
 
-**Draw**
+**Then lock it and edit**
+- **Lock and start editing**: what was generated is saved next to the map and never changes again. The toolbar appears.
 - Tools for rivers, roads, walls, borders, labels, a land/water/forest/region brush, map symbols (stamps) and journeys.
 - An inspector for any feature. Move a whole island, and everything on it comes along.
-- Every edit becomes plain text in the file, including changes to generated features.
+- Every edit becomes plain text in the file. A change to something generated is a short line at the end, such as `edit generated.settlement.53(name="Hollow Ferry")`.
 
 **Zoom through levels**
 - Mark an area as a sub-map (region, city or district) and zoom into it.
@@ -53,11 +55,35 @@ Desktop only. No network access and no telemetry: everything stays in your vault
 ## Getting started
 
 1. Install the plugin. Until it is listed in Obsidian's community plugins, copy `main.js`, `manifest.json` and `styles.css` from a [release](../../releases) into `<vault>/.obsidian/plugins/zyx-maps/`, then enable it in Settings → Community plugins.
-2. Run the command **Zyx Maps: New map project**. It creates a folder with a project file and a world map.
-3. Write a few intent lines and named features in the map's text (the `</>` button), or paint land with the brush. The map regenerates as you type.
-4. Select the sub-map tool (M), drag an area around a city, and zoom in.
+2. Run the command **Zyx Maps: New map project**. It creates a folder with a project file and a world map, generated from a random seed.
+3. In the generation panel at the top right, choose the kind of world, its peoples and its politics, or leave them random. Press **New world** until you like what you see.
+4. Press **Lock and start editing**. The toolbar appears: rename, draw, paint and delete.
+5. Press **M** (the sub-map tool), drag an area around a town, and zoom into its region or city.
 
-A small world, complete:
+The [tutorial](ZyxMapsDocs/tutorial/HOME.md) walks through all of it, one step at a time.
+
+A random world, as text. Any setting left out, or written as `random`, comes from the seed:
+
+```text
+---
+zyxm: 0.1
+name: Thettana
+level: world
+seed: 48213
+size: 4096 x 2048
+---
+
+intent:
+  "An island realm of feuding sea-kingdoms."
+
+world:
+  type: archipelago
+  culture-set: high-fantasy
+  states: 12
+  religions: 5
+```
+
+A world with land of its own, named and placed by you, the rest generated around it:
 
 ```text
 ---
@@ -81,7 +107,7 @@ political is layer():
   generate settlement(count=40, kind=village)
 ```
 
-The format is described in full in [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md). Complete test maps (a world, a city and a district) are in [ZyxMapsDocs/TestMaps/](ZyxMapsDocs/TestMaps/).
+The format is described in full in [ZyxMapsDocs/zyxm-for-ai.md](ZyxMapsDocs/zyxm-for-ai.md). Test maps (a hand-drawn world, a city and a district) are in [ZyxMapsDocs/TestMaps/](ZyxMapsDocs/TestMaps/).
 
 ## For AI agents and scripts
 
