@@ -1,7 +1,7 @@
 {
   "id": "zyx-maps",
   "name": "Zyx Maps",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.7.2",
   "description": "Generate and hand-draw fantasy maps, from world to district, stored as readable .zyxm text.",
   "author": "Kapil Sharma",

@@ -47,7 +47,7 @@ export class JourneyView extends ItemView {
       const sec = el.createDiv({ cls: "zyx-maps-journey" }); sec.createDiv({ cls: "zyx-maps-journey-who", text: who });
       let n = 0;
       for (const part of parts) {
-        const map = this.app.vault.getAbstractFileByPath(part.mapPath) as TFile | null;
+        const found = this.app.vault.getAbstractFileByPath(part.mapPath); const map = found instanceof TFile ? found : null;
         const head = sec.createDiv({ cls: "zyx-maps-journey-map", text: `${part.mapName} · ${part.level}` });
         head.onclick = () => { if (map) void this.host.openMap(map, undefined, false); };
         const ol = sec.createEl("ol", { cls: "zyx-maps-journey-stops", attr: { start: String(n + 1) } });

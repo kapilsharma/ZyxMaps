@@ -334,7 +334,7 @@ class RiverModule {
           }
 
           depressions++;
-          l.height = (minHeight as number) + 0.2;
+          l.height = minHeight + 0.2;
           touchBanks(l.i);
         }
       }
@@ -401,7 +401,7 @@ class RiverModule {
     const { fl } = w.pack.cells;
     const { points, anchorIndices } = this.getCourse(w, riverCells, riverPoints);
 
-    const flux: number[] = new Array(points.length).fill(0);
+    const flux = new Array<number>(points.length).fill(0);
     anchorIndices.forEach((pointIndex, anchorIndex) => {
       const cellId = riverCells[anchorIndex];
       const fluxCell = cellId === -1 ? riverCells[anchorIndex - 1] : cellId;

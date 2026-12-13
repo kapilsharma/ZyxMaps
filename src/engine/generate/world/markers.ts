@@ -100,45 +100,45 @@ class MarkersModule {
   private getDefaultConfig(w: World): MarkerConfig[] {
     const isFantasy = w.options.cultures.set.includes("Fantasy");
     const m = (type: string, icon: string, min: number, each: number, multiplier: number, list: (pack: Pack) => number[], add: (marker: Marker, cell: number) => void): MarkerConfig =>
-      ({ type, icon, min, each, multiplier, list: list.bind(this), add: add.bind(this) });
+      ({ type, icon, min, each, multiplier, list, add });
 
     // Azgaar's default config, in his order: type, icon, min (candidates needed for one), each (one per so many
     // candidates), multiplier, candidates and legend
     return [
-      m("volcanoes", "🌋", 10, 500, 1, this.listVolcanoes, this.addVolcano),
-      m("hot-springs", "♨️", 30, 1200, 1, this.listHotSprings, this.addHotSpring),
-      m("water-sources", "💧", 1, 1000, 1, this.listWaterSources, this.addWaterSource),
-      m("bridges", "🌉", 1, 5, 1, this.listBridges, this.addBridge),
-      m("inns", "🍻", 1, 10, 1, this.listInns, this.addInn),
-      m("lighthouses", "🚨", 1, 2, 1, this.listLighthouses, this.addLighthouse),
-      m("waterfalls", "💦", 1, 5, 1, this.listWaterfalls, this.addWaterfall),
-      m("battlefields", "⚔️", 50, 700, 1, this.listBattlefields, this.addBattlefield),
-      m("dungeons", "🗝️", 30, 200, 1, this.listDungeons, this.addDungeon),
-      m("lake-monsters", "🐉", 2, 10, 1, this.listLakeMonsters, this.addLakeMonster),
-      m("sea-monsters", "🦑", 50, 700, 1, this.listSeaMonsters, this.addSeaMonster),
-      m("hill-monsters", "👹", 30, 600, 1, this.listHillMonsters, this.addHillMonster),
-      m("sacred-mountains", "🗻", 1, 5, 1, this.listSacredMountains, this.addSacredMountain),
-      m("sacred-forests", "🌳", 30, 1000, 1, this.listSacredForests, this.addSacredForest),
-      m("sacred-pineries", "🌲", 30, 800, 1, this.listSacredPineries, this.addSacredPinery),
-      m("sacred-palm-groves", "🌴", 1, 100, 1, this.listSacredPalmGroves, this.addSacredPalmGrove),
-      m("brigands", "💰", 50, 100, 1, this.listBrigands, this.addBrigands),
-      m("pirates", "🏴‍☠️", 40, 400, 1, this.listPirates, this.addPirates),
-      m("statues", "🗿", 80, 1200, 1, this.listStatues, this.addStatue),
-      m("ruins", "🏺", 80, 1200, 1, this.listRuins, this.addRuins),
-      m("libraries", "📚", 10, 1200, 1, this.listLibraries, this.addLibrary),
-      m("circuses", "🎪", 80, 1000, 1, this.listCircuses, this.addCircus),
-      m("jousts", "🤺", 5, 500, 1, this.listJousts, this.addJoust),
-      m("fairs", "🎠", 50, 1000, 1, this.listFairs, this.addFair),
-      m("canoes", "🛶", 500, 2000, 1, this.listCanoes, this.addCanoe),
-      m("migration", "🐗", 20, 1000, 1, this.listMigrations, this.addMigration),
-      m("dances", "💃🏽", 50, 1000, 1, this.listDances, this.addDances),
-      m("mirage", "꩜", 10, 600, 1, this.listMirage, this.addMirage),
-      m("caves", "🦇", 60, 1000, 1, this.listCaves, this.addCave),
-      m("portals", "🌀", 16, 8, +isFantasy, this.listPortals, this.addPortal),
-      m("rifts", "🎆", 5, 3000, +isFantasy, this.listRifts, this.addRift),
-      m("disturbed-burials", "💀", 20, 3000, +isFantasy, this.listDisturbedBurial, this.addDisturbedBurial),
-      m("necropolises", "🪦", 20, 1000, 1, this.listNecropolis, this.addNecropolis),
-      m("encounters", "🧙", 10, 600, 1, this.listEncounters, this.addEncounter)
+      m("volcanoes", "🌋", 10, 500, 1, (p) => this.listVolcanoes(p), (mk, c) => this.addVolcano(mk, c)),
+      m("hot-springs", "♨️", 30, 1200, 1, (p) => this.listHotSprings(p), (mk, c) => this.addHotSpring(mk, c)),
+      m("water-sources", "💧", 1, 1000, 1, (p) => this.listWaterSources(p), (mk, c) => this.addWaterSource(mk, c)),
+      m("bridges", "🌉", 1, 5, 1, (p) => this.listBridges(p), (mk, c) => this.addBridge(mk, c)),
+      m("inns", "🍻", 1, 10, 1, (p) => this.listInns(p), (mk, c) => this.addInn(mk, c)),
+      m("lighthouses", "🚨", 1, 2, 1, (p) => this.listLighthouses(p), (mk, c) => this.addLighthouse(mk, c)),
+      m("waterfalls", "💦", 1, 5, 1, (p) => this.listWaterfalls(p), (mk, c) => this.addWaterfall(mk, c)),
+      m("battlefields", "⚔️", 50, 700, 1, (p) => this.listBattlefields(p), (mk, c) => this.addBattlefield(mk, c)),
+      m("dungeons", "🗝️", 30, 200, 1, (p) => this.listDungeons(p), (mk, c) => this.addDungeon(mk, c)),
+      m("lake-monsters", "🐉", 2, 10, 1, (p) => this.listLakeMonsters(p), (mk, c) => this.addLakeMonster(mk, c)),
+      m("sea-monsters", "🦑", 50, 700, 1, (p) => this.listSeaMonsters(p), (mk, c) => this.addSeaMonster(mk, c)),
+      m("hill-monsters", "👹", 30, 600, 1, (p) => this.listHillMonsters(p), (mk, c) => this.addHillMonster(mk, c)),
+      m("sacred-mountains", "🗻", 1, 5, 1, (p) => this.listSacredMountains(p), (mk, c) => this.addSacredMountain(mk, c)),
+      m("sacred-forests", "🌳", 30, 1000, 1, (p) => this.listSacredForests(p), (mk, c) => this.addSacredForest(mk, c)),
+      m("sacred-pineries", "🌲", 30, 800, 1, (p) => this.listSacredPineries(p), (mk, c) => this.addSacredPinery(mk, c)),
+      m("sacred-palm-groves", "🌴", 1, 100, 1, (p) => this.listSacredPalmGroves(p), (mk, c) => this.addSacredPalmGrove(mk, c)),
+      m("brigands", "💰", 50, 100, 1, (p) => this.listBrigands(p), (mk, c) => this.addBrigands(mk, c)),
+      m("pirates", "🏴‍☠️", 40, 400, 1, (p) => this.listPirates(p), (mk, c) => this.addPirates(mk, c)),
+      m("statues", "🗿", 80, 1200, 1, (p) => this.listStatues(p), (mk, c) => this.addStatue(mk, c)),
+      m("ruins", "🏺", 80, 1200, 1, (p) => this.listRuins(p), (mk, c) => this.addRuins(mk, c)),
+      m("libraries", "📚", 10, 1200, 1, (p) => this.listLibraries(p), (mk, c) => this.addLibrary(mk, c)),
+      m("circuses", "🎪", 80, 1000, 1, (p) => this.listCircuses(p), (mk, c) => this.addCircus(mk, c)),
+      m("jousts", "🤺", 5, 500, 1, (p) => this.listJousts(p), (mk, c) => this.addJoust(mk, c)),
+      m("fairs", "🎠", 50, 1000, 1, (p) => this.listFairs(p), (mk, c) => this.addFair(mk, c)),
+      m("canoes", "🛶", 500, 2000, 1, (p) => this.listCanoes(p), (mk, c) => this.addCanoe(mk, c)),
+      m("migration", "🐗", 20, 1000, 1, (p) => this.listMigrations(p), (mk, c) => this.addMigration(mk, c)),
+      m("dances", "💃🏽", 50, 1000, 1, (p) => this.listDances(p), (mk, c) => this.addDances(mk, c)),
+      m("mirage", "꩜", 10, 600, 1, (p) => this.listMirage(p), (mk, c) => this.addMirage(mk, c)),
+      m("caves", "🦇", 60, 1000, 1, (p) => this.listCaves(p), (mk, c) => this.addCave(mk, c)),
+      m("portals", "🌀", 16, 8, +isFantasy, (p) => this.listPortals(p), (mk, c) => this.addPortal(mk, c)),
+      m("rifts", "🎆", 5, 3000, +isFantasy, (p) => this.listRifts(p), (mk, c) => this.addRift(mk, c)),
+      m("disturbed-burials", "💀", 20, 3000, +isFantasy, (p) => this.listDisturbedBurial(p), (mk, c) => this.addDisturbedBurial(mk, c)),
+      m("necropolises", "🪦", 20, 1000, 1, (p) => this.listNecropolis(p), (mk, c) => this.addNecropolis(mk, c)),
+      m("encounters", "🧙", 10, 600, 1, (p) => this.listEncounters(p), (mk, c) => this.addEncounter(mk, c))
     ];
   }
 
@@ -254,7 +254,7 @@ class MarkersModule {
   }
 
   private listBridges({ cells, burgs }: Pack) {
-    const meanFlux = mean(cells.fl.filter(fl => fl)) as number;
+    const meanFlux = mean(cells.fl.filter(fl => fl));
     return Array.from(cells.i).filter(
       i =>
         !this.occupied[i] &&
@@ -556,7 +556,7 @@ class MarkersModule {
 
     const variant = ra(STATUE_VARIANTS);
     const name = `${names.getBase(baseOf(culture))} ${variant}`;
-    const script = STATUE_SCRIPTS[ra(Object.keys(STATUE_SCRIPTS)) as keyof typeof STATUE_SCRIPTS] as string;
+    const script = STATUE_SCRIPTS[ra(Object.keys(STATUE_SCRIPTS)) as keyof typeof STATUE_SCRIPTS];
     const inscription = Array(rand(40, 100))
       .fill(null)
       .map(() => ra(script.split("")))

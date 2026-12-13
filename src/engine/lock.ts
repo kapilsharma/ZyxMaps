@@ -29,7 +29,7 @@ export function snapshotText(res: GenResult, m: MapModel): string {
 /** Read a snapshot file; null if it is not one. Any generator version: that is the point of locking. */
 export function readSnapshot(text: string): Snapshot | null {
   let j: { zyxmLocked?: number; version?: string; requests?: string[] };
-  try { j = JSON.parse(text); } catch { return null; }
+  try { j = JSON.parse(text) as typeof j; } catch { return null; }
   if (j.zyxmLocked !== 1 || typeof j.version !== "string") return null;
   const r = deserializeResult(text, j.version); if (!r) return null;
   return { ...r, requests: Array.isArray(j.requests) ? j.requests : [] };

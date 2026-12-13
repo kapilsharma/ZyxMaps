@@ -57,7 +57,7 @@ class ReliefModel {
     const radius = (2 / (rule.density / 100) / DENSITY) * k;
     let tree = placed.get(rule);
     if (!tree) placed.set(rule, (tree = new PointIndex(radius * 4)));
-    const points = [...this.samplePoints(w, i, radius, random)].filter(([x, y]) => !tree!.has(x, y, radius));
+    const points = [...this.samplePoints(w, i, radius, random)].filter(([x, y]) => !tree.has(x, y, radius));
     for (const p of points) tree.add(p);
     if (!points.length) return;
     const s = Math.min(Math.max(rule.size.min + SIZE_GROWTH * (cells.h[i] - rule.height.min), rule.size.min), rule.size.max) * k;
@@ -94,7 +94,7 @@ function* poissonDiscSampler(x0: number, y0: number, x1: number, y1: number, r: 
   const cellSize = r * Math.SQRT1_2;
   const gridWidth = Math.ceil(width / cellSize);
   const gridHeight = Math.ceil(height / cellSize);
-  const grid: (Point | undefined)[] = new Array(gridWidth * gridHeight);
+  const grid = new Array<Point | undefined>(gridWidth * gridHeight);
   const queue: Point[] = [];
 
   function far(x: number, y: number) {

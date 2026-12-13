@@ -159,7 +159,7 @@ function packGraph(w: World): CellGraph {
 /** A feature's outline from its vertices, smoothed into curves as Azgaar draws coasts (his curveBasisClosed; here
  * two passes of Chaikin's corner cutting, issue #9), then clipped to the map */
 const ring = (w: World, vs: number[]): number[] => {
-  const smooth = chaikin(vs.flatMap((v) => w.pack.vertices.p[v] as Point), 2);
+  const smooth = chaikin(vs.flatMap((v) => w.pack.vertices.p[v]), 2);
   const pts: Point[] = []; for (let i = 0; i < smooth.length; i += 2) pts.push([smooth[i], smooth[i + 1]]);
   return clipPoly(pts, w.options.width, w.options.height).flat();
 };

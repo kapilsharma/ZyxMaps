@@ -29,7 +29,7 @@ export function parseTemplate(text: string): Step[] {
     else if (o === "mask") steps.push({ op: "mask", power: Number(a[0] ?? 1) });
     else if (o === "add") steps.push({ op: "add", value: Number(a[0]), land: a[1] === "land" });
     else if (o === "noise") steps.push({ op: "noise", amount: Number(a[0] ?? 10), scale: Number(a[1] ?? 6) });
-    else if (o === "hill" || o === "pit" || o === "range" || o === "trough") steps.push({ op: o, count: range(a[0]), height: range(a[1]), x: range(a[2]), y: range(a[3]), ...(a[4] ? { radius: Number(a[4]) } : {}) } as Step);
+    else if (o === "hill" || o === "pit" || o === "range" || o === "trough") steps.push({ op: o, count: range(a[0]), height: range(a[1]), x: range(a[2]), y: range(a[3]), ...(a[4] ? { radius: Number(a[4]) } : {}) });
     else throw new Error(`Unknown heightmap step \`${op}\``);
   }
   return steps;

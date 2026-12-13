@@ -468,7 +468,7 @@ export class MapEditor {
   }
 
   private key(e: KeyboardEvent) {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    const tag = (e.target as Partial<Element> | null)?.tagName; if (tag === "INPUT" || tag === "SELECT") return; // typing in a field (by tag name: instanceof fails for popout windows)
     const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); this.undo(); return; }
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); this.redo(); return; }

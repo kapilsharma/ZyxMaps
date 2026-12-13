@@ -144,7 +144,7 @@ export const min = <T>(values: readonly T[], accessor?: (v: T) => number): numbe
   let m: number | undefined;
   for (const v of values) {
     const n = accessor ? accessor(v) : (v as unknown as number);
-    if (n != null && n === n && (m === undefined || n < m)) m = n;
+    if (n != null && !Number.isNaN(n) && (m === undefined || n < m)) m = n;
   }
   return m;
 };

@@ -56,7 +56,7 @@ export class MapEmbed extends MarkdownRenderChild {
     if (spec.height) frame.setCssStyles({ height: `${spec.height}px` }); else frame.setCssStyles({ aspectRatio: `${area[2]} / ${area[3]}` });
     // parsed as SVG, not set as HTML: nothing in it runs, and the document only holds what the engine wrote
     const svgDoc = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
-    const s = svgDoc.nodeName === "svg" ? (frame.appendChild(document.importNode(svgDoc, true)) as unknown as SVGSVGElement) : null;
+    const s = svgDoc.nodeName === "svg" ? (frame.appendChild(frame.doc.importNode(svgDoc, true)) as unknown as SVGSVGElement) : null;
     if (!s) frame.createDiv({ cls: "zyx-maps-embed-error", text: "Zyx Maps: the map could not be drawn." });
     if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.setAttribute("preserveAspectRatio", "xMidYMid meet"); }
     const cap = el.createDiv({ cls: "zyx-maps-embed-caption", text: m.name + (spec.area ? " · area" : "") });

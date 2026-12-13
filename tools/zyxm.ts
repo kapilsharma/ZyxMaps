@@ -94,9 +94,9 @@ if (cmd === "check") {
   for (const f of args) {
     const { problems } = checkFile(f);
     errors += problems.filter((p) => p.severity === "error").length;
-    if (json) all.push({ file: f, problems }); else if (problems.length) console.log(formatProblems(f, problems));
+    if (json) all.push({ file: f, problems }); else if (problems.length) process.stdout.write(formatProblems(f, problems) + "\n");
   }
-  if (json) console.log(JSON.stringify(all, null, 1)); else if (!errors) console.error(`no errors in ${args.length} file${args.length === 1 ? "" : "s"}`);
+  if (json) process.stdout.write(JSON.stringify(all, null, 1) + "\n"); else if (!errors) console.error(`no errors in ${args.length} file${args.length === 1 ? "" : "s"}`);
   process.exit(errors ? 1 : 0);
 } else if (cmd === "refresh") {
   if (args.length !== 1) { console.error(USAGE); process.exit(2); }

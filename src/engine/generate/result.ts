@@ -40,7 +40,7 @@ export function serializeResult(r: GenResult): string {
 /** Read a cached result; null if it is not a cache file of this format and generator version. */
 export function deserializeResult(text: string, version: string): GenResult | null {
   let j: Record<string, unknown>;
-  try { j = JSON.parse(text); } catch { return null; }
+  try { j = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
   if (j.zyxmCache !== 1 || j.version !== version) return null;
   const t = j.terrain as Record<string, number[] | number | null>;
   return {

@@ -3,7 +3,7 @@
 import type { MapModel, Feature } from "../model/map.ts";
 import { labelPoint } from "../model/map.ts";
 import { outlineRuns } from "../geometry/polygon.ts";
-import { labelScale, BORDER_COLOR, borderDash, realmLook, ROAD_DASH, roadColor, markerSymbol, styleNamed, cellColor, isTown, AREA_ORDER, LINE_ORDER, ROAD_WIDTH, REALM_TYPES, realmDash, areaParts, areaFill, hexColor, lineColor, mountainMarks, reliefColor, riverDrawWidths, lineDrawWidth, terrainColor, type Style } from "../style.ts";
+import { labelScale, BORDER_COLOR, borderDash, realmLook, ROAD_DASH, roadColor, markerSymbol, styleNamed, cellColor, isTown, AREA_ORDER, LINE_ORDER, REALM_TYPES, areaParts, areaFill, hexColor, lineColor, mountainMarks, riverDrawWidths, lineDrawWidth, type Style } from "../style.ts";
 import { taperPolygon } from "../geometry/line.ts";
 import { realmLabelPath, realmLabelSize } from "../geometry/labelpath.ts";
 import { SYMBOLS, stampJitter, stampSize } from "../stamps.ts";

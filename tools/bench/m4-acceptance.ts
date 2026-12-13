@@ -64,4 +64,4 @@ function align(parent: MapModel, childText: string) {
 }
 const report = { zyxWasInStep: wasInStep, zyxChanged: r.changed, links: [align(th, zyx), align(model(zyx), district)] };
 fs.writeFileSync(path.join(ROOT, "ZyxMapsDocs/milestones/m4-data/align.json"), JSON.stringify(report, null, 1));
-console.log(JSON.stringify(report, null, 1));
+process.stdout.write(JSON.stringify(report, null, 1) + "\n");

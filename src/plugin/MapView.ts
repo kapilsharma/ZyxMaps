@@ -9,8 +9,7 @@ import { check, formatProblems } from "../engine/format/validator.ts";
 import type { Problem } from "../engine/format/ast.ts";
 import { buildModel, type MapModel } from "../engine/model/map.ts";
 import { GENERATOR_VERSION, INTENT_WORDS, generatesAt, readsIntent, templateFor, withGenerated } from "../engine/generate/pipeline.ts";
-import { cacheKey, deserializeResult, serializeResult, type GenResult } from "../engine/generate/result.ts";
-import { CACHE_DIR, projectOf } from "../engine/project.ts";
+import { cacheKey, type GenResult } from "../engine/generate/result.ts";
 import { lockProblems, lockedPath, setLocked, setWorldLines } from "../engine/lock.ts";
 import { GenerationPanel, confirmLock } from "./GenerationPanel.ts";
 import type { Generator } from "./generator.ts";
@@ -82,9 +81,9 @@ export class MapView extends TextFileView {
     this.addAction("code-2", "Show the text (source mode)", () => this.setMode(this.mode === "map" ? "source" : "map"));
     this.addAction("dices", "Try another map: a new seed (Ctrl+Z goes back)", () => this.newSeed());
     this.zoom = new ZoomInput(this.cam, () => (this.dirty = true));
-    this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); this.mapEditor?.zoomed(); }, { passive: false } as AddEventListenerOptions);
+    this.registerDomEvent(this.mapEl, "wheel", (e: WheelEvent) => { this.userMoved = true; this.zoom.wheel(e, this.mapEl.getBoundingClientRect()); this.mapEditor?.zoomed(); }, { passive: false });
     // select, move, rename, delete, undo; dragging on empty map pans (M3)
-    const view = this; // eslint-disable-line @typescript-eslint/no-this-alias
+    const view = this; // eslint-disable-line @typescript-eslint/no-this-alias -- the editor's host object below has methods of its own, so `this` there is not the view
     this.mapEditor = new MapEditor({
       get mapEl() { return view.mapEl; }, get cam() { return view.cam; }, get renderer() { return view.renderer; },
       model: () => view.model, text: () => view.data, customStamps: () => view.customStamps(), createSubmap: (area) => view.createSubmap(area),
@@ -120,15 +119,15 @@ export class MapView extends TextFileView {
     this.registerEvent(this.app.vault.on("modify", async (f) => {
       if (f.path.startsWith(this.stampsDir()) && f.path.endsWith(".svg")) { this.renderer?.clearStamps(); this.dirty = true; return; } // a custom stamp was redrawn
       if (this.parentPath && f.path === this.parentPath) { void this.checkInherited(true); return; } // the parent changed: still in step?
-      if (f !== this.file) return;
-      const text = await this.app.vault.read(f as TFile);
+      if (f !== this.file || !(f instanceof TFile)) return;
+      const text = await this.app.vault.read(f);
       if (text !== this.data) this.setViewData(text, false);
     }));
     this.setMode("map");
     this.loop();
   }
 
-  async onClose() { this.levels?.dispose(); cancelAnimationFrame(this.raf); window.clearTimeout(this.rebuildTimer); this.editor?.destroy(); this.renderer?.destroy(); this.renderer = null; }
+  async onClose() { this.levels?.dispose(); window.cancelAnimationFrame(this.raf); window.clearTimeout(this.rebuildTimer); this.editor?.destroy(); this.renderer?.destroy(); this.renderer = null; }
 
   getViewData() { return this.data; }
   setViewData(data: string, clear: boolean) {
@@ -380,17 +379,18 @@ export class MapView extends TextFileView {
   /** Link a feature to a note chosen in the vault, or to a new note made for it (M5, O3). */
   pickNote(f: Feature) {
     const here = this.file?.path ?? "";
-    new NotePicker(this.app, async (c) => {
+    new NotePicker(this.app, (c) => void (async () => {
       let file: TFile;
       if ("file" in c) file = c.file;
       else {
         const parent = this.app.fileManager.getNewFileParent(here); const name = c.create.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim() || "Untitled"; // characters a note name cannot have
         const path = normalizePath(`${parent.path === "/" ? "" : parent.path + "/"}${name}.md`);
-        file = (this.app.vault.getAbstractFileByPath(path) as TFile | null) ?? (await this.app.vault.create(path, ""));
+        const existing = this.app.vault.getAbstractFileByPath(path);
+        file = existing instanceof TFile ? existing : await this.app.vault.create(path, "");
       }
       const fresh = this.model?.features.find((x) => x.id === f.id) ?? f;
       this.mapEditor.apply(setNote(this.data, fresh, this.app.metadataCache.fileToLinktext(file, here, true)));
-    }).open();
+    })()).open();
   }
 
   /** `<project>/stamps/`: custom stamp sets, one folder of SVG files per set (D8). */
@@ -505,7 +505,7 @@ export class MapView extends TextFileView {
     this.cam.ox = cx - w / 2 / this.cam.scale; this.cam.oy = cy - h / 2 / this.cam.scale; this.dirty = true;
   }
   private loop = () => {
-    this.raf = requestAnimationFrame((now) => {
+    this.raf = window.requestAnimationFrame((now) => {
       if (this.zoom.step()) { this.dirty = true; this.mapEditor?.zoomed(); }
       if (this.nav.step(now)) { this.dirty = true; this.userMoved = true; }
       if (this.dirty && this.renderer && this.mode === "map") { this.dirty = false; if (this.renderer.draw(this.cam, now)) this.dirty = true; this.levels.frame(now); this.nav.place(); }

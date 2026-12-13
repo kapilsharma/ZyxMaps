@@ -161,7 +161,7 @@ export function generateRegion(m: MapModel, part: ParentPart, cells = 12000): Ge
       // the largest piece of a parent's land keeps its name; smaller pieces of it (islets the bends cut off) go unnamed
       const first = from && !used.has(from.id); if (from) used.set(from.id, (used.get(from.id) ?? 0) + 1);
       const attrs = { ...(from?.attrs ?? {}), ...extra };
-      features.push(gen(type, `generated.${type}.${++n}`, "area", rings[0], attrs, first ? from!.label : "", from?.rank ?? 2));
+      features.push(gen(type, `generated.${type}.${++n}`, "area", rings[0], attrs, first ? from.label : "", from?.rank ?? 2));
     }
   };
   outlines(land, landOf, "landmass", {});

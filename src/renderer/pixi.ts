@@ -258,7 +258,7 @@ export class PixiRenderer implements MapRenderer {
         if (svg) {
           const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await img.decode();
           const w = img.naturalWidth || 128, h = img.naturalHeight || 128, k = 256 / Math.max(w, h); // a 256 px bitmap: sharp at the usual zoom
-          const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          const c = createEl("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
           c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); tex = Texture.from(c);
         }
       } catch { tex = null; }
@@ -289,7 +289,7 @@ export class PixiRenderer implements MapRenderer {
       rt.destroy(true);
     };
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
-    if (idle) idle(run); else setTimeout(run, 50);
+    if (idle) idle(run); else window.setTimeout(run, 50);
   }
 
   /** Ripple lines in the sea along the coasts (parchment); the land drawn next covers their inner half. */
@@ -307,7 +307,7 @@ export class PixiRenderer implements MapRenderer {
   private paperTex: Texture | null = null;
   private paper(m: MapModel, px: number, strength: number): TilingSprite {
     if (!this.paperTex) {
-      const N = 512, c = document.createElement("canvas"); c.width = c.height = N; const x = c.getContext("2d")!;
+      const N = 512, c = createEl("canvas"); c.width = c.height = N; const x = c.getContext("2d")!;
       let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       for (let k = 0; k < 70; k++) { // stains, drawn in all nine copies of the tile so it repeats without seams
         const cx = rnd() * N, cy = rnd() * N, r = 30 + rnd() * 110, a = 0.02 + rnd() * 0.035;
@@ -367,7 +367,7 @@ export class PixiRenderer implements MapRenderer {
   private symbol(ch: string): Texture {
     const key = "sym" + ch; let t = this.dots.get(key);
     if (!t) {
-      const D = 22, c = document.createElement("canvas"); const n = Math.ceil((D + 2) * this.dpr); c.width = c.height = n;
+      const D = 22, c = createEl("canvas"); const n = Math.ceil((D + 2) * this.dpr); c.width = c.height = n;
       const x = c.getContext("2d")!; x.scale(this.dpr, this.dpr);
       x.fillStyle = this.style.halo; x.strokeStyle = this.style.label; x.lineWidth = 1.2;
       x.beginPath(); x.arc(D / 2 + 1, D / 2 + 1, D / 2, 0, Math.PI * 2); x.fill(); x.stroke();
@@ -380,7 +380,7 @@ export class PixiRenderer implements MapRenderer {
   private dot(d: number, color: string): Texture {
     const key = d + color; let t = this.dots.get(key);
     if (!t) {
-      const c = document.createElement("canvas"); const n = Math.ceil((d + 3) * this.dpr); c.width = c.height = n;
+      const c = createEl("canvas"); const n = Math.ceil((d + 3) * this.dpr); c.width = c.height = n;
       const x = c.getContext("2d")!; x.scale(this.dpr, this.dpr);
       x.fillStyle = color; x.strokeStyle = this.style.halo; x.lineWidth = 1.5;
       x.beginPath(); x.arc((d + 3) / 2, (d + 3) / 2, d / 2, 0, Math.PI * 2); x.fill(); x.stroke();
@@ -482,7 +482,7 @@ export class PixiRenderer implements MapRenderer {
         const mid = Math.floor(sp.length / 4) * 2; const total = adv.reduce((p, q) => p + q, 0); let x = sp[mid] - total / 2; at = [];
         for (const w of adv) { at.push(x + w / 2, sp[mid + 1], 0); x += w; }
       }
-      c.glyphs.forEach((g, i) => { g.alpha = a; g.scale.set(k); g.position.set(at![i * 3], at![i * 3 + 1]); g.rotation = at![i * 3 + 2]; });
+      c.glyphs.forEach((g, i) => { g.alpha = a; g.scale.set(k); g.position.set(at[i * 3], at[i * 3 + 1]); g.rotation = at[i * 3 + 2]; });
     }
     this.drawSelection(cam);
     this.app.renderer.render(this.app.stage);

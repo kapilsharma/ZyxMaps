@@ -16,9 +16,9 @@ export interface PngOptions { width: number; density: number; stampSource?: (set
 export async function renderPng(model: MapModel, area: Area, o: PngOptions): Promise<Blob> {
   const W = Math.round(o.width), H = Math.round((o.width * area[3]) / area[2]);
   const cssW = W / o.density, cssH = H / o.density; const TILE = 1024; // CSS px
-  const out = document.createElement("canvas"); out.width = W; out.height = H;
+  const out = createEl("canvas"); out.width = W; out.height = H;
   const ctx = out.getContext("2d")!; ctx.fillStyle = styleNamed(model.style).sea; ctx.fillRect(0, 0, W, H);
-  const host = document.body.createDiv(); host.setCssStyles({ position: "fixed", left: "-20000px", top: "0", width: `${TILE}px`, height: `${TILE}px` });
+  const host = activeDocument.body.createDiv({ cls: "zyx-maps-export-host" }); // off screen, TILE px square (styles.css)
   const r = new PixiRenderer(undefined, o.density); // in the map's own style
   try {
     await r.mount(host, TILE, TILE);
@@ -34,7 +34,7 @@ export async function renderPng(model: MapModel, area: Area, o: PngOptions): Pro
       cam.ox = area[0] + (tx * TILE) / scale; cam.oy = area[1] + (ty * TILE) / scale;
       r.draw(cam, performance.now());
       ctx.drawImage(r.snapshot(Math.ceil(tw), Math.ceil(th)), Math.round(tx * TILE * o.density), Math.round(ty * TILE * o.density));
-      await new Promise((res) => setTimeout(res, 0)); // let the window breathe between tiles
+      await new Promise((res) => window.setTimeout(res, 0)); // let the window breathe between tiles
     }
   } finally { r.destroy(); host.remove(); }
   return await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("The PNG could not be made."))), "image/png"));

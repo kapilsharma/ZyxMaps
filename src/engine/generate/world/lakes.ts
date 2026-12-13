@@ -60,7 +60,7 @@ class LakesModule {
       if (feature.closed) return; // no outlet for lakes in depressed areas
 
       feature.outCell = getLowestShoreCell(feature);
-      lakeOutCells[feature.outCell as number] = feature.i;
+      lakeOutCells[feature.outCell] = feature.i;
     });
 
     return lakeOutCells;

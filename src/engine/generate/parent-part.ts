@@ -71,7 +71,7 @@ export function parentPart(parent: MapModel, area: Area, width: number, height: 
   const box: [number, number, number, number] = [area[0] - M, area[1] - M, area[0] + area[2] + M, area[1] + area[3] + M];
   const inside: [number, number, number, number] = [area[0], area[1], area[0] + area[2], area[1] + area[3]];
   const toX = (x: number) => (x - area[0]) * k, toY = (y: number) => (y - area[1]) * k;
-  const scaled = (p: number[]) => { const out: number[] = new Array(p.length); for (let i = 0; i < p.length; i += 2) { out[i] = r1(toX(p[i])); out[i + 1] = r1(toY(p[i + 1])); } return out; };
+  const scaled = (p: number[]) => { const out = new Array<number>(p.length); for (let i = 0; i < p.length; i += 2) { out[i] = r1(toX(p[i])); out[i + 1] = r1(toY(p[i + 1])); } return out; };
   // land cells: the centre of each cell polygon
   const xs: number[] = [], ys: number[] = [], hs: number[] = [], bs: number[] = [];
   if (T) for (let c = 0; c + 1 < T.starts.length; c++) {

@@ -761,7 +761,7 @@ class RoutesModule {
     const links = new Map<number, Map<number, number>>();
     const link = (a: number, b: number, id: number) => {
       let m = links.get(a);
-      if (!m) links.set(a, (m = new Map()));
+      if (!m) links.set(a, (m = new Map<number, number>()));
       m.set(b, id);
     };
 

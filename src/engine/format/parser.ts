@@ -59,7 +59,7 @@ function splitAttrs(body: string, line: number, col: number, problems: Problem[]
       continue;
     }
     const key = t.slice(0, eq).trim();
-    if (!/^[A-Za-z][A-Za-z0-9\-]*$/.test(key)) problems.push({ line: pl, col: pc, severity: "error", code: "ZYXM010", message: `\`${key}\` is not a valid attribute name. Write attributes as name=value, for example kind=city.` });
+    if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(key)) problems.push({ line: pl, col: pc, severity: "error", code: "ZYXM010", message: `\`${key}\` is not a valid attribute name. Write attributes as name=value, for example kind=city.` });
     out.push({ key, raw: t.slice(eq + 1).trim(), pos: { line: pl, col: pc } });
   }
   return out;
@@ -78,7 +78,7 @@ export function parse(text: string): ParseResult {
       if (l === "---") { closed = true; i++; break; }
       const [content, comment] = splitComment(l);
       if (!content.trim()) { front.push({ kind: "comment", text: l }); continue; }
-      const m = /^([A-Za-z][\w\-]*)\s*:\s*(.*)$/.exec(content);
+      const m = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(content);
       if (!m) { problems.push({ line: i + 1, col: 1, severity: "error", code: "ZYXM001", message: `Frontmatter lines are \`key: value\`. Could not read: ${l.trim()}` }); front.push({ kind: "comment", text: l }); continue; }
       front.push({ kind: "entry", key: m[1], value: m[2].trim(), pos: { line: i + 1, col: 1 }, comment });
     }
@@ -147,7 +147,7 @@ function readStatement(src: string, line: number, col: number, problems: Problem
   const kw = /^(generate|edit|delete)\s+/.exec(rest);
   if (kw) { base.form = kw[1] as Stmt["form"]; rest = rest.slice(kw[0].length); }
   if (base.form === "feature") {
-    const named = /^([A-Za-z_][A-Za-z0-9_\-]*)\s+is\s+/.exec(rest);
+    const named = /^([A-Za-z_][A-Za-z0-9_-]*)\s+is\s+/.exec(rest);
     if (named) { base.name = named[1]; rest = rest.slice(named[0].length); }
   }
   const id = IDENT.exec(rest);

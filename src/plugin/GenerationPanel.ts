@@ -132,11 +132,11 @@ export class GenerationPanel {
       const sel = row.createEl("select", { cls: "dropdown" });
       sel.createEl("option", { value: "", text: `Random${rolled ? ` → ${title(rolled)}` : ""}` });
       for (const v of key === "type" ? WORLD_TYPES : Object.keys(CULTURE_SETS_BY_NAME)) sel.createEl("option", { value: v, text: title(v) });
-      sel.value = isSet ? written! : "";
+      sel.value = isSet ? written : "";
       sel.onchange = () => set(sel.value || null);
     } else {
       const box = row.createEl("input", { type: "text" });
-      box.value = isSet ? written! : "";
+      box.value = isSet ? written : "";
       box.placeholder = (key === "towns" ? "auto" : "random") + (rolled && rolled !== "auto" ? ` → ${rolled.replace(/"/g, "")}` : "");
       const commit = () => { const v = box.value.trim(); if (v === (isSet ? written : "")) return; set(v ? (spec.triple ? `"${v.replace(/"/g, "")}"` : v) : null); };
       box.addEventListener("change", commit);

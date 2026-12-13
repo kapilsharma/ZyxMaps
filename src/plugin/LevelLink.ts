@@ -28,6 +28,9 @@ export interface LevelHost {
 
 const POOL = 3;
 
+/** A neighbour map fades in and out each frame as the view zooms, so its opacity is set here, not in styles.css. */
+function fadeTo(el: HTMLElement, opacity: number) { el.setCssStyles({ opacity: String(opacity) }); }
+
 export class LevelLink {
   /** The parent behind the active map, and the child it is zooming into. */
   parent: Neighbour | null = null;
@@ -70,7 +73,7 @@ export class LevelLink {
     while (this.pool.size > POOL && spare.length) { const l = spare.shift()!; l.renderer.destroy(); this.pool.delete(l.path); }
   }
 
-  private hide(path: string) { const l = this.pool.get(path); if (l) l.renderer.canvas.setCssStyles({ opacity: "0" }); }
+  private hide(path: string) { const l = this.pool.get(path); if (l) fadeTo(l.renderer.canvas, 0); }
 
   /** Called after each draw of the active map: load, draw and fade the neighbours, and switch when it is time. */
   frame(now: number) {
@@ -127,7 +130,7 @@ export class LevelLink {
   private async load(path: string, role: "child" | "parent", area: Area) {
     this.loading.add(path); const t0 = performance.now(); const epoch = this.epoch;
     // the work is spread over frames (load and merge, build, first draw), so no single frame pays for all of it
-    const nextFrame = () => new Promise<void>((res) => requestAnimationFrame(() => res()));
+    const nextFrame = () => new Promise<void>((res) => window.requestAnimationFrame(() => res()));
     try { await this.build(path, role, area, epoch, t0, nextFrame); } finally { if (epoch === this.epoch) this.loading.delete(path); } // until it is in the pool, or failed
   }
 
@@ -137,7 +140,7 @@ export class LevelLink {
     if (!model || !this.host.renderer || !this.host.model) { this.failed.add(path); return; }
     const { w: W, h: H } = this.host.size(); const r = new PixiRenderer();
     try { await r.mount(this.host.mapEl, W, H); } catch { this.failed.add(path); return; }
-    r.canvas.setCssStyles({ pointerEvents: "none", opacity: "0" });
+    r.canvas.addClass("zyx-maps-neighbour"); fadeTo(r.canvas, 0); // drawn under or over the active map, hidden until its fade starts
     await nextFrame(); if (epoch !== this.epoch || !this.host.model) { r.destroy(); return; }
     const tb = performance.now();
     r.setFitScale(Math.min(W / model.width, H / model.height)); r.setModel(model);

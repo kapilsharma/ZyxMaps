@@ -93,7 +93,7 @@ function capitalizeWords(name: string, joining: readonly string[]): string {
     .map((part, index) => {
       if (index % 2) return part;
       if (index && index < parts.length - 1 && isJoining(part, parts[index - 1])) return part;
-      if (index && elided?.test(part)) return part.replace(/'(.)/u, (_, letter) => `'${letter.toUpperCase()}`);
+      if (index && elided?.test(part)) return part.replace(/'(.)/u, (_: string, letter: string) => `'${letter.toUpperCase()}`);
       return upper(part);
     })
     .join("");

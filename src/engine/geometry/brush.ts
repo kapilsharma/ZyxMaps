@@ -56,7 +56,7 @@ export function strokeShape(points: number[], radius: number, bounds?: [number, 
   const shape = strokeOnly(points, radius).map((poly) => poly.map((r) => simplifyRing(r, radius * 0.06)));
   if (!bounds) return shape;
   const [w, h] = bounds; // nothing is painted past the edge of the map
-  return pc.intersection(shape, [[[0, 0], [w, 0], [w, h], [0, h], [0, 0]]]) as Multi;
+  return pc.intersection(shape, [[[0, 0], [w, 0], [w, h], [0, h], [0, 0]]]);
 }
 
 function strokeOnly(points: number[], radius: number): Multi {
@@ -69,7 +69,7 @@ function strokeOnly(points: number[], radius: number): Multi {
     parts.push([[[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny], [ax + nx, ay + ny]]]);
   }
   if (parts.length === 1) return [parts[0]];
-  return pc.union(parts[0], ...parts.slice(1)) as Multi;
+  return pc.union(parts[0], ...parts.slice(1));
 }
 
 const area = (r: Ring) => { let a = 0; for (let i = 0; i + 1 < r.length; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return Math.abs(a / 2); };

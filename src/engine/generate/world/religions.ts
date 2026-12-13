@@ -717,7 +717,7 @@ class ReligionsModule {
 
       const stateId = cells.state[center];
 
-      let [name, expansion] = this.generateReligionName(type, form, supreme!, center);
+      let [name, expansion] = this.generateReligionName(type, form, supreme, center);
       if (expansion === "state" && !stateId) expansion = "global";
 
       const expansionism = this.expansionism(type);
@@ -1078,7 +1078,7 @@ class ReligionsModule {
     if (m === "Supreme + ism" && deity) return [`${trimVowels(supreme)}ism`, "global"];
     if (m === "Faith of + Supreme" && deity) return [`${this.ra(["Faith", "Way", "Path", "Word", "Witnesses"])} of ${supreme}`, "global"];
     if (m === "Place + ism") return [`${place()}ism`, "state"];
-    if (m === "Culture + ism") return [`${trimVowels(culture!)}ism`, "culture"];
+    if (m === "Culture + ism") return [`${trimVowels(culture)}ism`, "culture"];
     if (m === "Place + ian + type") return [`${place(true)} ${type}`, "state"];
     if (m === "Culture + type") return [`${culture} ${type}`, "culture"];
     if (m === "Burg + ian + type") return [`${place(true)} ${type}`, "global"];

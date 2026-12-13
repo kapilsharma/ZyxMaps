@@ -149,7 +149,7 @@ export function paintFeatures(text: string, features: Feature[], target: BrushTa
     for (const id of res.removed) { const r = deleteFeatureOnMap(t, byId.get(id)!); byId.delete(id); if ("text" in r) { t = r.text; touched++; } }
     for (const pts of res.created) {
       const id = freeId(t, base); t = addToLayer(t, layer, [`${id} is ${newType}:`, ...coordLinesFor(pts)]); touched++;
-      byId.set(id, { id, type: newType.split("(")[0], label: "", section: "layer", layer: null, kind: "area", points: pts, rank: 2, hidden: false, attrs: newType.includes("lake") ? { kind: "lake" } : {}, line: 0 } as Feature);
+      byId.set(id, { id, type: newType.split("(")[0], label: "", section: "layer", layer: null, kind: "area", points: pts, rank: 2, hidden: false, attrs: newType.includes("lake") ? { kind: "lake" } : {}, line: 0 });
     }
   };
   const current = (type: string, lake = false) => [...byId.values()].filter((f) => f.type === type && editable(f) && (!lake || f.attrs.kind === "lake"));
@@ -169,7 +169,7 @@ export function paintFeatures(text: string, features: Feature[], target: BrushTa
       let s = shape;
       if (type === "region" && land.length && !target.startsWith("clear-")) { // regions are painted on land only (D5)
         const rings = land.map((f) => [ringOf(f.points)]);
-        s = pc.intersection(shape, rings.length > 1 ? pc.union(rings[0], ...rings.slice(1)) : rings[0]) as typeof shape;
+        s = pc.intersection(shape, rings.length > 1 ? pc.union(rings[0], ...rings.slice(1)) : rings[0]);
         if (!s.length) return { refused: "Regions are painted on land." };
       }
       const layer = type === "forest" ? "terrain" : type === "district" ? "districts" : "political";

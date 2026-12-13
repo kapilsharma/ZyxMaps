@@ -2,6 +2,8 @@
 .zyx-maps-map { position: relative; background: var(--zyx-maps-sea, #a9c7d9); flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
 .zyx-maps-map:active { cursor: grabbing; }
 .zyx-maps-map > canvas { position: absolute; inset: 0; }
+.zyx-maps-map > canvas.zyx-maps-neighbour { pointer-events: none; } /* a parent or child map drawn under or over the active one */
+.zyx-maps-export-host { position: fixed; left: -20000px; top: 0; width: 1024px; height: 1024px; } /* PNG export draws off screen, in tiles of 1024 px (exporter.ts) */
 .zyx-maps-source { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .zyx-maps-source .cm-editor { height: 100%; font-family: var(--font-monospace); font-size: var(--font-ui-small); }
 .zyx-maps-source .cm-gutters { background: var(--background-secondary); color: var(--text-faint); border-right: 1px solid var(--background-modifier-border); }

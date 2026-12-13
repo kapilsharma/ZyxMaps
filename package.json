@@ -1,6 +1,6 @@
 {
   "name": "zyx-maps",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Generate and hand-draw fantasy maps in Obsidian, from world to district, stored as .zyxm text.",
   "type": "module",

@@ -111,7 +111,6 @@ function generateTerrain(m: MapModel, g: CellGraph, seed: number, rnd: Random, h
   // Each one is built on its own layer; a cell belongs to the layer that is highest there, and where
   // two owners meet a strait is cut, so separately requested lands stay separate.
   const seeds = new Map<string, number>();
-  const X = (p: number) => (p / 100) * g.width, Y = (p: number) => (p / 100) * g.height;
   const aspect = g.width / g.height; // 1 % of the width is `aspect` % of the height
   type Req = { id: string | null; shape: string; region?: string; size: string };
   const reqs: Req[] = requests.map((f) => ({ id: f.id, shape: f.attrs.shape ?? "round", region: f.attrs.region, size: f.attrs.size ?? "medium" }));

@@ -213,7 +213,7 @@ class StatesModule {
     const naval = { Monarchy: 25, Republic: 8, Union: 3 };
 
     const medianState = median(pack.states.map((s) => s.area!));
-    const empireMin = states.map((s) => s.area!).sort((a = 0, b = 0) => b - a)[Math.max(Math.ceil(states.length ** 0.4) - 2, 0)]!;
+    const empireMin = states.map((s) => s.area!).sort((a = 0, b = 0) => b - a)[Math.max(Math.ceil(states.length ** 0.4) - 2, 0)];
     const expTiers = pack.states.map((s) => {
       let tier = this.getTier(s.area, medianState);
       if (tier === 4 && s.area! < empireMin) tier = 3;

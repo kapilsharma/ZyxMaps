@@ -106,7 +106,7 @@ class FeatureModule {
     const defineHaven = (cellId: number) => {
       const waterCells = neighbors[cellId].filter((index: number) => isWater(index));
       const distances = waterCells.map((neibCellId: number) => distanceSquared(cells.p[cellId], cells.p[neibCellId]));
-      const closest = distances.indexOf(Math.min.apply(Math, distances));
+      const closest = distances.indexOf(Math.min(...distances));
 
       haven[cellId] = waterCells[closest];
       harbor[cellId] = waterCells.length;
